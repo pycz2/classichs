@@ -83,7 +83,10 @@ Neonfall (the default game) and Classic ship. `--default-pack <manifest id>` (de
 **Media extensions** (docs/packs/format.md §14: manifest `"kind": "media"`, `"extends": "<game id>"`) carry
 pictures, sounds, music and looks for one game and no rules. They are uploaded, stored and downloaded like packs
 (`POST /packs`, the admin's upload, `GET /packs/<content_hash>.cardpack`), but only when the server has that game:
-a server pack of this sub-server or the library, or the uploader's own pack. The `packs` message lists them next to
+a server pack of this sub-server or the library, or the uploader's own pack (else 422 `no_game`; a bundled one is
+refused the same way). The admin panel does not delete a game pack while extensions need it (409 `has_extensions`,
+naming them): delete them first. The admin's `GET packs` gives each extension `game`: the game pack it is listed
+under (`{id, pack_id, version, name, library, owner}`, null when the server has no such game). The `packs` message lists them next to
 the games with `extends` (null for a game), so the client groups them under their game. An extension is never a
 game: its `rules_hash` is "", it is never played, never the default and has no versions. The bundled folder holds
 Classic's game (`eras.cardpack`, `hs-eras`) and its media extension (`eras-media.cardpack`, `hs-eras-media`); games
@@ -227,8 +230,8 @@ also needs the `X-CSRF-Token` header with the token from `login`/`me`):
 | `GET games?user&mode&reason&page&size` · `GET games/{id}` | finished games · one game with its timeline and its replay's actions (`replay: {actions, hash, first}` or null) |
 | `GET games/{id}/replay` | the game's replay as a `<id>.chsreplay` download (the replay JSON) |
 | `GET packs` | `{server: [pack], players: [pack], stats: {server, enabled, players, uploaders, files, bytes, downloads, storage, games, live, default_rules, builtin: {rules_hash, default}, limits: {player, server, per_player}}}`; a pack is `{id, pack_id, version, name, rules_hash, content_hash, size, enabled, default, created, downloads, games, live, owner: {id, user} \| null}` (`games`/`live`: finished and live games in its rules) |
-| `POST packs` (the `.cardpack` as the raw body, up to 1 GiB) | a new server pack, enabled → `{pack}`; 409 `exists`, 413 `too_large`, 422 `invalid` (`{error, code}`) |
-| `POST packs/{id}/{enable\|disable\|delete\|default}` | any pack, a player's too (the player's game gets a new `packs`); `default`: a server pack becomes the default game |
+| `POST packs` (the `.cardpack` as the raw body, up to 1 GiB) | a new server pack, enabled → `{pack}`; 409 `exists`, 413 `too_large`, 422 `invalid` or `no_game` (`{error, code}`) |
+| `POST packs/{id}/{enable\|disable\|delete\|default}` | any pack, a player's too (the player's game gets a new `packs`); `delete` of a game its media extensions need: 409 `has_extensions`; `default`: a server pack becomes the default game |
 | `GET settings` · `POST settings {autobot_wait_ms?, signup_invite_only?, chat_keep_days?}` | `{autobot_wait_ms, signup_invite_only, chat_keep_days}`; the wait 0..600000 ms (default 30000), invite-only default false, the chats' keeping time 0..36500 days (default 14, 0 = unlimited; the super level, `settings.retention`); the fields given change at once |
 | `GET chats` · `GET chats/{channel}` | the tournament chats: `{chats: [{channel, title, status, count, last, open}]}` (the list's chat first, then the tournaments' with messages or still open, the latest active first) · `{channel, title, open, closes, list}` (the last 500 messages; a deleted one also has `deleted_text`) |
 | `POST chats/{channel} {text}` · `POST chat_messages/{id}/delete` | writes as the admin (`chats.write_as_admin`; 400 on a closed chat) · deletes a message (`chats.moderate`) |
@@ -735,7 +738,7 @@ A pack is `{id, name: {lang: text}, version, rules_hash, content_hash, size, def
   for its owner and (while enabled) the owner's friends. Otherwise 404; no or a bad token 401.
 - `POST /packs` with the token, the `.cardpack` as the raw body → `201 {pack}`; refusals
   are `{error, code}`: 401 `auth_required`/`bad_token`, 409 `exists` (already yours) or
-  `too_many` (10), 413 `too_large` (1 GiB), 422 `invalid` (the reason), 400 `empty`.
+  `too_many` (10), 413 `too_large` (1 GiB), 422 `invalid` (the reason) or `no_game` (a media extension without its game here), 400 `empty`.
 - Both answer CORS (`Access-Control-Allow-Origin: *`, preflight included) for the web build.
 
 The check (`packs::inspect` and `packs::trial`, on every upload and bundled pack): the zip
