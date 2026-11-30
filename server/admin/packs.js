@@ -102,8 +102,37 @@ function defaultName (data) {
   return d ? `${title(d)} ${d.version}` : 'built-in Classic'
 }
 
+/** A game: its name and id. A media pack (docs/packs/format.md §14): whose pictures and sounds, under its game. */
 function PackCell ({ p }) {
-  return html`<div class="pack-cell"><${Cover} p=${p} /><span><b>${title(p)}</b><small class="mono">${p.pack_id}</small>${p.extends ? html`<small>extension of <span class="mono">${p.extends}</span></small>` : ''}</span></div>`
+  if (!p.extends) return html`<div class="pack-cell"><${Cover} p=${p} /><span><b>${title(p)}</b><small class="mono">${p.pack_id}</small></span></div>`
+  return html`<div class="pack-cell"><span class="branch" aria-hidden="true">└</span><${Cover} p=${p} /><span>
+    <b>Pictures and sounds for ${p.game ? title(p.game) : p.extends}</b><small>${title(p)} · <span class="mono">${p.pack_id}</span></small></span></div>`
+}
+
+/** The rows in order: each game, then the media packs under it (`game`: the game row the server picked for each, see
+ * packs_list in server/src/admin.rs); media packs whose game is in another list or the common library go last under a
+ * row with that game's name; those whose game is not on this server go after them under a warning. */
+function rows (list) {
+  const media = list.filter((p) => p.extends)
+  const of = (id) => media.filter((m) => m.game && m.game.id === id)
+  const out = []
+  for (const p of list) if (!p.extends) out.push(p, ...of(p.id))
+  for (const m of media) {
+    if (m.game && !out.includes(m) && !out.some((r) => r.head && r.head.id === m.game.id)) out.push({ head: m.game }, ...of(m.game.id))
+  }
+  const lost = media.filter((m) => !m.game)
+  if (lost.length) out.push({ head: null }, ...lost)
+  return out
+}
+
+/** The row above media packs whose game is not in this list (or not on this server). */
+function GroupRow ({ g }) {
+  if (!g) {
+    return html`<tr class="group lost"><td></td><td colspan="11"><span class="warn-mark"><${Icon} name="alert" size=${15} /></span>
+      <b>No game on this server</b> <span class="muted small">these pictures and sounds belong to no game here: upload their game or delete them</span></td></tr>`
+  }
+  return html`<tr class="group"><td></td><td colspan="11"><b>${title(g)}</b> <span class="ver">${g.version}</span>
+    <span class="muted small">${g.library ? 'in the common library' : g.owner ? "the player's own game" : 'a server pack (listed above)'}</span></td></tr>`
 }
 
 /** The default game's star: on for the default, a button that makes a server pack the default. */
@@ -131,13 +160,13 @@ function PackTable ({ list, players, busy, sel, onSel, onToggle, onDelete, onDef
       ${players ? html`<th>Player</th>` : html`<th title="The default game">Default</th>`}<th>Pack</th><th>Version</th><th class="num">Size</th><th>Rules hash</th><th>Content hash</th>
       <th class="num" title="Finished games in these rules (and live now)">Games</th><th class="num">Downloads</th><th>${players ? 'Uploaded' : 'Added'}</th><th>${players ? 'Shared' : 'Enabled'}</th><th></th>
     </tr></thead>
-    <tbody>${list.map((p) => html`<tr key=${p.id} class=${(p.enabled ? '' : 'off') + (sel.has(p.id) ? ' picked' : '')}>
+    <tbody>${rows(list).map((p) => 'head' in p ? html`<${GroupRow} key=${'g' + (p.head ? p.head.id : '-')} g=${p.head} />` : html`<tr key=${p.id} class=${(p.enabled ? '' : 'off') + (sel.has(p.id) ? ' picked' : '') + (p.extends ? ' media' : '')}>
       <td class="pick-cell">${can('packs.delete') && html`<${Pick} list=${[p]} sel=${sel} onSel=${onSel} label=${'Select ' + title(p)} />`}</td>
       ${players ? html`<td><${UserLink} ...${p.owner} /></td>` : html`<td><${DefaultStar} p=${p} onDefault=${onDefault} /></td>`}
       <td><${PackCell} p=${p} /></td>
       <td><span class="ver">${p.version}</span></td>
       <td class="num nowrap">${bytes(p.size)}</td>
-      <td><${Hash} value=${p.rules_hash} label="Rules hash" /></td>
+      <td>${p.extends ? html`<span class="muted" title="Pictures and sounds have no rules">—</span>` : html`<${Hash} value=${p.rules_hash} label="Rules hash" />`}</td>
       <td><${Hash} value=${p.content_hash} label="Content hash" /></td>
       <td class="num nowrap">${num(p.games || 0)}${p.live ? html` <span class="live-count" title="Live now">· ${p.live} live</span>` : ''}</td>
       <td class="num">${num(p.downloads)}</td>
@@ -189,7 +218,7 @@ export function Packs () {
   })
   /** One request per pack, so the server's own rules apply to each; what fails stays selected. */
   const removeMany = async () => {
-    const list = picked
+    const list = [...picked].sort((a, b) => !!b.extends - !!a.extends) // media packs first: a game they need is not deleted
     setBulk(false)
     setDeleting(true)
     const failed = []

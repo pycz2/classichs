@@ -209,7 +209,8 @@ const ICONS = {
   stats: 'M4 20V10m6 10V4m6 16v-7m4 7H2',
   settings: 'M4 6h9m4 0h3M4 12h3m4 0h9M4 18h11m4 0h1M15 4v4M9 10v4M17 16v4',
   roles: 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3zM9 12l2 2 4-4',
-  audit: 'M8 3h8l4 4v14H4V3h4zm0 8h8M8 15h8M8 7h4'
+  audit: 'M8 3h8l4 4v14H4V3h4zm0 8h8M8 15h8M8 7h4',
+  alert: 'M12 3l10 18H2L12 3zm0 7v5m0 3h.01'
 }
 
 export function Icon ({ name, size = 18 }) {

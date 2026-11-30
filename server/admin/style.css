@@ -535,6 +535,11 @@ g.s4, .leg.s4, .sw.s4 { --c: var(--s4); }
 .hash span { color: var(--muted); }
 .hash:hover { background: var(--surface-2); border-color: var(--border); color: var(--text); }
 .table.packs tr.off td { color: var(--muted); }
+.table.packs tr.media .pack-cell { padding-left: 14px; }
+.branch { color: var(--muted); font-size: 15px; margin-right: -4px; }
+.table.packs tr.group td { background: var(--surface-2); padding-top: 6px; padding-bottom: 6px; }
+.warn-mark { color: var(--warn); margin-right: 4px; }
+.warn-mark .icon { display: inline-block; vertical-align: -2px; }
 .table.packs tr.off .cover { filter: grayscale(1); opacity: .55; }
 .right-cell { text-align: right; width: 1%; }
 .pick-cell { width: 1%; padding-right: 0 !important; }
