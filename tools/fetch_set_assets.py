@@ -4,7 +4,8 @@ distributed pack: they belong to Blizzard Entertainment).
 
 Usage: python3 tools/fetch_set_assets.py --set gvg [--out ~/ClassicHS-local] [--only art|sounds|music] [--no-ru]
        python3 tools/fetch_set_assets.py --set gvg --build      the local pack ~/ClassicHS-local/<set>-custom-art.cardpack
-       python3 tools/fetch_set_assets.py --set eras --build     the megapack's (packs/eras): every level its versions use
+       python3 tools/fetch_set_assets.py --set eras --build     Classic's (packs/eras): a local media extension
+                                                                 ~/ClassicHS-local/classic-blizzard-media.cardpack
 
 Sets: classic, naxx and the later ones of tools/extract_cards.py SETS (gvg, brm, tgt, loe, og, kara, msg, ungoro,
 icc, loot, gil, boom). Result in <out>/<set>/:
@@ -24,6 +25,9 @@ the sound set `original` and the voice of every pack it is built on and its own 
 music set `original` of the nearest level that has one (a whole playlist, never merged): a pack
 stands alone, it never takes pictures or sounds from another installed pack. An existing file is kept as
 <set>-custom-art.before-<date>.cardpack. Needs ImageMagick (`magick`) and ffmpeg.
+--set eras --build makes no copy of Classic: <out>/classic-blizzard-media.cardpack is a media extension of it
+(docs/packs/format.md §14: `tools/pack.py media` on the built packs/eras.cardpack) with only these pictures, sounds,
+voice and music of every level its versions use; install it next to Classic.
 """
 import argparse
 import concurrent.futures as cf
@@ -102,8 +106,11 @@ def chain(name):
     return [b.name for b in reversed(bases)] + [name]
 
 
+MEDIA = {"eras": ("classic-blizzard-media", "hs-eras-blizzard", "Classic: Blizzard pictures and sounds (local)")}
+
+
 def build(name, out):
-    dst = out / f"{name}-custom-art.cardpack"
+    dst = out / (f"{MEDIA[name][0]}.cardpack" if name in MEDIA else f"{name}-custom-art.cardpack")
     local = []
     for level in chain(name):  # every level's pictures, sounds and voice (a later level wins)
         if (out / level / "art").is_dir():
@@ -118,10 +125,17 @@ def build(name, out):
     before = dst.stat().st_size if dst.exists() else 0
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t) / dst.name
-        if pack.main(["build", str(ROOT / "packs" / name), "-o", str(tmp)] + local) != 0:
+        if name in MEDIA:  # a media extension of the built pack (tools/build_packs.sh), never a copy of it
+            base = ROOT / "packs" / f"{name}.cardpack"
+            if not base.exists():
+                raise SystemExit(f"{base} is missing: run tools/build_packs.sh first")
+            cmd = ["media", str(base), "-o", str(tmp), "--id", MEDIA[name][1], "--name", MEDIA[name][2]]
+        else:
+            cmd = ["build", str(ROOT / "packs" / name), "-o", str(tmp)]
+        if pack.main(cmd + local) != 0:
             raise SystemExit(f"{name}: the build failed, {dst} is as it was")
         if dst.exists():
-            keep = out / f"{name}-custom-art.before-{datetime.date.today():%Y%m%d}.cardpack"
+            keep = dst.with_name(f"{dst.stem}.before-{datetime.date.today():%Y%m%d}.cardpack")
             if not keep.exists():
                 shutil.copy2(dst, keep)
             print(f"the old pack is kept as {keep}")

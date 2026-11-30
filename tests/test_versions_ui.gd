@@ -9,10 +9,12 @@ static func root() -> Window:
 	return (Engine.get_main_loop() as SceneTree).root
 
 
-## Hearthstone 2014–2019 straight from its file (not installed).
+## Hearthstone 2014–2019 straight from its file (not installed), with its media extension (its pictures).
 func _eras() -> Pack:
 	var p := Pack.open(ProjectSettings.globalize_path(ERAS), "imported")
 	check(p != null, ERAS + " (tools/build_packs.sh)")
+	if p:
+		p.extensions = [Pack.open(ProjectSettings.globalize_path("res://packs/eras-media.cardpack"), "imported")]
 	return p
 
 

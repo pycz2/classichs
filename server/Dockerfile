@@ -2,7 +2,7 @@
 # The game server. The rules engine (../rust/engine, ../rust/script), the bots (../rust/brain) and what they embed
 # (../data/cards.json, ../docs/packs/schema/keywords.json, the Classic pack source ../packs/classic) are outside server/, so
 # build from the repository root, after building the packs (tools/build_packs.sh: the
-# image bundles packs/*.cardpack: Neonfall the default game and Classic):
+# image bundles packs/*.cardpack: Neonfall the default game, Classic and its media extension):
 #   tools/build_packs.sh && docker build -f server/Dockerfile -t classichs-server .
 # (docker-compose.yml in this directory does that.)
 

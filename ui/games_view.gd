@@ -4,7 +4,8 @@ extends Control
 ## downloaded, imported, received from a player) as big tiles, the last played one marked; the
 ## selected one's details with its art, sound and music sets, "Play this game" (its game menu),
 ## Delete (not a built-in one; its decks on this device go too) and Import a pack file. A pack with versions opens
-## its Versions (VersionsView: main shows it) instead of its menu.
+## its Versions (VersionsView: main shows it) instead of its menu. A game's media extension packs (docs/packs/format.md
+## §14) are listed in its details (their sets are in its pickers), each with Delete; an imported one selects its game.
 
 signal back
 ## A game was chosen (main opens its menu).
@@ -180,6 +181,21 @@ func _build_details() -> void:
 		pick.name = row[2]
 		grid.add_child(Palette.label(tr(row[0]), 17))
 		grid.add_child(pick)
+	var exts := Packs.extensions(p)
+	if not exts.is_empty():
+		box.add_child(Palette.label(tr("Pictures and sounds"), 19, Palette.ATTACK))
+	for e: Pack in exts:
+		var line := HBoxContainer.new()
+		line.name = "Extension_" + e.id().replace(".", "_")
+		var l := Palette.label("%s\n%s  ·  %s" % [e.title(), Packs.size_text(e.size), tr(ORIGINS.get(e.origin, "Imported"))], 15, Color("d8c8a0"))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(l)
+		if not e.builtin():
+			var del_e := Palette.button(tr("Delete"), "DeleteExtension")
+			del_e.pressed.connect(_confirm_delete.bind(e))
+			line.add_child(del_e)
+		box.add_child(line)
 	var play := Palette.button(tr("Play this game"), "Activate")
 	play.pressed.connect(activate.bind(p))
 	outer.add_child(play)
@@ -231,8 +247,9 @@ func _confirm_delete(p: Pack) -> void:
 
 func delete_pack(p: Pack) -> void:
 	var title := p.title()
+	var base := Packs.base_of(p) if p.is_media() else null
 	Packs.remove(p)
-	selected = Packs.active()
+	selected = base if base else Packs.active()
 	_build()
 	show_message(tr("Deleted: %s") % title, true)
 
@@ -339,9 +356,13 @@ func _installed(r: Dictionary, file_name: String) -> void:
 	if r.has("error"):
 		show_message(tr(str(r.error)) + (": " + str(r.detail) if r.has("detail") else "") + (" (%s)" % file_name if file_name != "" else ""))
 		return
-	selected = r.pack
+	var p: Pack = r.pack
+	if p.is_media() and Packs.base_of(p) == null:
+		show_message(tr("Added: %s") % p.title() + ". " + tr("Its game is not on this device: %s") % p.extends_id())
+		return
+	selected = Packs.base_of(p) if p.is_media() else p
 	_build()
-	show_message(tr("Added: %s") % selected.title(), true)
+	show_message(tr("Added: %s") % p.title(), true)
 
 
 ## A pack as a big tile: its picture (ui/tile as it is; else its menu picture, or its champions, with

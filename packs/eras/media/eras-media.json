@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "hs-eras-media",
+  "version": "1.0.0",
+  "engine": "0.77.0",
+  "name": {
+    "en": "Classic: pictures and music",
+    "ru": "Классика: картинки и музыка",
+    "de": "Klassik: Bilder und Musik",
+    "fr": "Classique : images et musique",
+    "es": "Clásico: imágenes y música",
+    "pt_BR": "Clássico: imagens e música",
+    "it": "Classico: immagini e musica",
+    "pl": "Klasyka: obrazy i muzyka"
+  },
+  "description": {
+    "en": "Our card art for Classic (simple painted, generated, cartoon and photoreal), the backgrounds, boards and result screens of every expansion, and open music.",
+    "ru": "Наши картинки карт для Классики (простые рисованные, сгенерированные, мультяшные и фотореалистичные), фоны, игровые столы и экраны итогов каждого дополнения и открытая музыка.",
+    "de": "Unsere Kartenbilder für Klassik (einfach gemalt, generiert, Cartoon und fotorealistisch), die Hintergründe, Spielbretter und Ergebnisbildschirme jeder Erweiterung und freie Musik.",
+    "fr": "Nos illustrations de cartes pour Classique (peint simple, générées, dessin animé et photoréalistes), les fonds, plateaux et écrans de résultat de chaque extension, et de la musique libre.",
+    "es": "Nuestras ilustraciones de cartas para Clásico (pintado simple, generadas, dibujos y fotorrealistas), los fondos, tableros y pantallas de resultado de cada expansión y música libre.",
+    "pt_BR": "Nossas ilustrações de cards para o Clássico (pintura simples, geradas, desenho e fotorrealistas), os fundos, tabuleiros e telas de resultado de cada expansão e música aberta.",
+    "it": "Le nostre illustrazioni delle carte per Classico (dipinto semplice, generate, cartone e fotorealistiche), gli sfondi, i tavoli e le schermate di risultato di ogni espansione e musica libera.",
+    "pl": "Nasze obrazy kart do Klasyki (prosty malowany, generowane, kreskówkowe i fotorealistyczne), tła, plansze i ekrany wyników każdego dodatku oraz otwarta muzyka."
+  },
+  "authors": ["Classic HS"],
+  "license": "Generated art and backgrounds: Classic HS. Open music: CC0 (music/open/CREDITS.md).",
+  "redistributable": true
+}

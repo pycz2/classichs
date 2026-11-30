@@ -4,7 +4,9 @@
   tools/pack.py build packs/classic -o build/packs/classic.cardpack [--art-set id=path ...]
                 [--sound-set id=path ...] [--music-set id=path ...] [--voice path]
                 (local: the builder's own, never distributed; audio: .opus preferred, .ogg/.wav/.mp3 too)
-  tools/pack.py check build/packs/classic.cardpack
+  tools/pack.py check build/packs/classic.cardpack [--base <its base>.cardpack]   (a media extension, format.md §14)
+  tools/pack.py media packs/eras.cardpack -o mine.cardpack --id my.media --name "My pictures" [--art-set id=path ...]
+                [--sound-set ...] [--music-set ...] [--voice path]   (a local media extension of a built pack)
   tools/pack.py info  build/packs/classic.cardpack
   tools/pack.py hash  build/packs/classic.cardpack
 
@@ -302,6 +304,7 @@ class Report:
     def __init__(self):
         self.errors = []
         self.warnings = []
+        self.extensions = {}  # build: the media extensions taken out of the pack (format.md §14), name -> files
 
     def error(self, msg):
         self.errors.append(msg)
@@ -435,9 +438,57 @@ def image_size(data):
     return None
 
 
-def check_files(files):
+SET_DIRS = (("art_sets", "art"), ("sound_sets", "sounds"), ("music_sets", "music"))
+
+
+def _check_sets(files, man, r):
+    """The art, sound and music sets of the manifest <-> the folders of art/, sounds/, music/."""
+    for kind, top in SET_DIRS:
+        listed = {s["id"] for s in man.get(kind, [])}
+        present = {p.split("/")[1] for p in files if p.startswith(top + "/")}
+        for s in sorted(listed - present):
+            r.error(f"manifest.json: {kind} {s} has no files in {top}/{s}/")
+        for s in sorted(present - listed):
+            r.error(f"{top}/{s}/ is not listed in manifest.json {kind}")
+        if len([s for s in man.get(kind, []) if s.get("default")]) > 1:
+            r.error(f"manifest.json: more than one default in {kind}")
+
+
+def _check_stored_once(files, man, r):
+    """Every picture, sound and font once (a pack with versions, a media extension): the manifest's `files` names the
+    one kept for the other paths."""
+    for p, src in man.get("files", {}).items():
+        if src not in files or p in files:
+            r.error(f"manifest.json: files: {p} -> {src}: {src} is not in the pack" if src not in files
+                    else f"manifest.json: files: {p} is in the pack too")
+    first = {}
+    for p, d in sorted(files.items()):
+        if p.lower().endswith(MEDIA):
+            other = first.setdefault(hashlib.sha256(d).digest(), p)
+            if other != p:
+                r.error(f"{p}: the same bytes as {other} (this pack stores each picture, sound and font once)")
+
+
+def _manifest(files):
+    """The manifest as a dict ({} when it is missing or broken)."""
+    try:
+        m = load_json(files["manifest.json"], "manifest.json")
+    except (KeyError, PackError):
+        return {}
+    return m if isinstance(m, dict) else {}
+
+
+def is_media(files):
+    """Whether the files are a media extension (manifest `kind` "media", format.md §14)."""
+    return _manifest(files).get("kind") == "media"
+
+
+def check_files(files, base=None):
     """Every rule of format.md on the unpacked files. Returns a Report. A pack with versions (format.md §13): its paths,
-    its version list, its top = the default version, then every version's view as a one-version pack."""
+    its version list, its top = the default version, then every version's view as a one-version pack. A media
+    extension (§14): check_media (base: its base pack's files, when known)."""
+    if is_media(files):
+        return check_media(files, base)
     ids = version_ids(files)
     if not ids:
         return check_version(linked(files))
@@ -454,16 +505,7 @@ def check_files(files):
         for p, src in v.get("files", {}).items():
             if src not in files:
                 r.error(f"manifest.json: version {v['id']}: files: {src} (its {p}) is not in the pack")
-    for p, src in man.get("files", {}).items():
-        if src not in files or p in files:
-            r.error(f"manifest.json: files: {p} -> {src}: {src} is not in the pack" if src not in files
-                    else f"manifest.json: files: {p} is in the pack too")
-    first = {}  # every picture, sound and font once: a version or the manifest's `files` names the one kept
-    for p, d in sorted(files.items()):
-        if p.lower().endswith(MEDIA):
-            other = first.setdefault(hashlib.sha256(d).digest(), p)
-            if other != p:
-                r.error(f"{p}: the same bytes as {other} (a pack with versions stores each picture, sound and font once)")
+    _check_stored_once(files, man, r)
     default = man.get("default_version")
     if default not in ids:
         r.error(f"manifest.json: default_version {default!r} is not one of the versions")
@@ -654,15 +696,7 @@ def check_version(files):
         for f in refs:
             if f and f not in files:
                 r.error(f"ui/theme.json: {f} is not in the pack")
-    for kind, top in (("art_sets", "art"), ("sound_sets", "sounds"), ("music_sets", "music")):
-        listed = {s["id"] for s in man.get(kind, [])}
-        present = {p.split("/")[1] for p in files if p.startswith(top + "/")}
-        for s in sorted(listed - present):
-            r.error(f"manifest.json: {kind} {s} has no files in {top}/{s}/")
-        for s in sorted(present - listed):
-            r.error(f"{top}/{s}/ is not listed in manifest.json {kind}")
-        if len([s for s in man.get(kind, []) if s.get("default")]) > 1:
-            r.error(f"manifest.json: more than one default in {kind}")
+    _check_sets(files, man, r)
     # a card with no picture in any set is drawn on purpose (the cards after Naxxramas): no warning for it
     pictured = {p.split("/")[2].rsplit(".", 1)[0] for p in files if p.startswith("art/") and p.count("/") == 2
                 and p.lower().endswith(IMAGES)}
@@ -1141,9 +1175,10 @@ def up_to_date(src, out):
     folders its steps name (data/*.json, art/…), the schemas and this script (build --if-changed); a pack with versions:
     its folder and what each version's base pack is built from."""
     out = Path(out)
-    if not out.exists():
+    outs = [out] + [out.with_name(f"{m['name']}.cardpack") for m in _recipe(src).get("media", [])]  # (its extensions)
+    if not all(o.exists() for o in outs):
         return False
-    built = out.stat().st_mtime
+    built = min(o.stat().st_mtime for o in outs)
 
     def stamped(p):  # a folder's own time changes when a file in it is added or removed
         if p.is_dir():
@@ -1171,17 +1206,28 @@ def _inputs(src):
 
 
 def build(src, out=None, art_sets=(), sound_sets=(), voice=None, music_sets=()):
-    """Builds the pack in folder src; writes it to out if given. Returns (files, report)."""
+    """Builds the pack in folder src; writes it to out if given. Returns (files, report). A recipe's `media` (format.md
+    §14) takes media extensions out of it: report.extensions is {name: its files}, written next to out as
+    <name>.cardpack; their errors are the report's too."""
     src = Path(src)
-    versions = "versions" in _recipe(src)
+    recipe = _recipe(src)
+    versions = "versions" in recipe
     files, manifest = build_versions(src) if versions else _build_one(src)
+    media = [split_media(files, manifest, src, spec) for spec in recipe.get("media", [])]
     add_local_sets(files, manifest, art_sets, sound_sets, voice, music_sets)
     if versions:
         link_duplicates(files, manifest)
     files["manifest.json"] = pretty(manifest)
     report = check_files(files)
+    for name, ext in media:
+        sub = check_files(ext, files)
+        report.errors += [f"{name}: {e}" for e in sub.errors]
+        report.warnings += [f"{name}: {w}" for w in sub.warnings]
+        report.extensions[name] = ext
     if out and not report.errors:
         write_pack(files, out)
+        for name, ext in media:
+            write_pack(ext, Path(out).with_name(f"{name}.cardpack"))
     return files, report
 
 
@@ -1192,7 +1238,7 @@ def _build_one(src):
     skip = {"recipe.json"}
     for f in sorted(src.rglob("*")):
         rel = f.relative_to(src).as_posix()
-        if not f.is_file() or rel in skip or rel.endswith((".patch.json", ".texts.json")) or f.name.startswith(".") \
+        if not f.is_file() or rel in skip or rel.startswith("media/") or rel.endswith((".patch.json", ".texts.json")) or f.name.startswith(".") \
                 or f.name.endswith(".import"):
             continue
         if rel.startswith("locales/") and rel.endswith(".json"):
@@ -1473,7 +1519,7 @@ def build_versions(src):
     for f in sorted(src.rglob("*")):  # the source's own files: manifest.json, ui/ …
         rel = f.relative_to(src).as_posix()
         if f.is_file() and not f.name.startswith(".") and rel not in ("recipe.json", "formats.json", "ranked.json", "README.md") \
-                and not rel.startswith("versions/"):
+                and not rel.startswith(("versions/", "media/")):
             files[rel] = f.read_bytes()
     man = load_json(files.pop("manifest.json"), "manifest.json")
     bases, looks = {}, {}
@@ -1538,11 +1584,176 @@ def era_looks(files, looks):
     return out
 
 
+# --- media extensions (format.md §14) ------------------------------------------------------------
+
+MEDIA_DIRS = ("art", "sounds", "music", "voice", "ui")
+MEDIA_TOP = ("manifest.json", "README.md", "CREDITS.md", "LICENSE.txt")
+
+
+def check_media(files, base=None):
+    """check_files of a media extension: only pictures, sounds, music, voice and ui/ looks (no rules, texts or decks),
+    the base pack it extends named, its sets <-> folders, its looks present, each picture, sound and font once. With its
+    base's files (base): made for that pack, its set ids not the base's, its versions and eras the base's, no file the
+    base has."""
+    r = Report()
+    for p in sorted(files):
+        if p not in MEDIA_TOP and ("/" not in p or p.split("/")[0] not in MEDIA_DIRS):
+            r.error(f"{p}: a media extension carries only pictures, sounds, music, voice and ui/ (no rules, texts or decks)")
+    if r.errors:
+        return r
+    check_paths(files, r)
+    man = _json(files, "manifest.json", r, "media.schema.json")
+    if man is None or r.errors:
+        return r
+    if man["extends"] == man["id"]:
+        r.error("manifest.json: extends names the pack itself")
+    _check_stored_once(files, man, r)
+    _check_sets(files, man, r)
+    every = linked(files)
+    for era, look in man.get("looks", {}).items():
+        for p, src in look.items():
+            if src not in every:
+                r.error(f"manifest.json: looks.{era}: {src} (its {p}) is not in the pack")
+    for p in sorted(x for x in every if x.split("/")[-1] == "theme.json"):
+        theme = _json(every, p, r, "theme.schema.json")
+        refs = [] if theme is None else [theme.get(k, {}).get(f) for k, f in (("fonts", "title"), ("fonts", "body"),
+                                                                           ("button", "texture"), ("panel", "texture"), ("menu", "crest"))]
+        for f in refs:
+            if f and f not in every and (base is None or f not in linked(base)):
+                r.error(f"{p}: {f} is not in the pack{'' if base is None else ' or its base'}")
+    if base is not None:
+        check_media_base(files, man, base, r)
+    return r
+
+
+def check_media_base(files, man, base, r):
+    """The checks of a media extension against its base pack's files (check_media)."""
+    bm = _manifest(base)
+    if bm.get("kind") == "media":
+        r.error(f"the base {bm.get('id')} is a media extension itself")
+        return
+    if bm.get("id") != man["extends"]:
+        r.error(f"manifest.json: extends {man['extends']}, but the base is {bm.get('id')}")
+    for kind, _ in SET_DIRS:
+        same = {s["id"] for s in man.get(kind, [])} & {s.get("id") for s in bm.get(kind, [])}
+        for s in sorted(same):
+            r.error(f"manifest.json: {kind} {s} is a set of the base too")
+    vids = [str(v.get("id")) for v in bm.get("versions") or [] if isinstance(v, dict)]
+    for k, vid in man.get("versions", {}).items():
+        if vid not in vids:
+            r.error(f"manifest.json: versions.{k} {vid} is not a version of {bm.get('id')}")
+    eras = {v.get("era") for v in bm.get("versions") or [] if isinstance(v, dict)}
+    for era in sorted(set(man.get("looks", {})) - eras):
+        r.warn(f"manifest.json: looks.{era}: no version of {bm.get('id')} is of that era")
+    have = {hashlib.sha256(d).digest(): p for p, d in base.items() if p.lower().endswith(MEDIA)}
+    for p, d in sorted(files.items()):
+        if p.lower().endswith(MEDIA) and hashlib.sha256(d).digest() in have:
+            r.error(f"{p}: the same bytes as the base's {have[hashlib.sha256(d).digest()]} (an extension never copies "
+                    f"its base's files)")
+    cards = set()
+    for p, d in base.items():
+        if p.split("/")[-1] == "cards.json":
+            cards |= {c.get("id") for c in load_json(d, p) if isinstance(c, dict)}
+    for s in man.get("art_sets", []):
+        stems = {p.split("/")[2].rsplit(".", 1)[0] for p in files if p.startswith(f"art/{s['id']}/") and p.lower().endswith(IMAGES)}
+        unknown = sorted(stems - cards)
+        if unknown:
+            r.warn(f"art/{s['id']}/: {len(unknown)} pictures of no card of {bm.get('id')} ({', '.join(unknown[:5])})")
+
+
+def in_range(base_manifest, ext_manifest, version_id):
+    """Whether a media extension fits a version of its base (its `versions` {from, to}, by the base's order of versions;
+    no range or no version: yes)."""
+    rng = ext_manifest.get("versions")
+    ids = [str(v.get("id")) for v in base_manifest.get("versions") or [] if isinstance(v, dict)]
+    if not isinstance(rng, dict) or not version_id or version_id not in ids:
+        return True
+    at = ids.index(version_id)
+    lo = ids.index(rng["from"]) if rng.get("from") in ids else 0
+    hi = ids.index(rng["to"]) if rng.get("to") in ids else len(ids) - 1
+    return lo <= at <= hi
+
+
+def with_media(files, extensions=(), version_id=None):
+    """The files a game sees with its media extensions (format.md §14; the client's Pack does the same): the pack's own
+    (the view of version_id), then each extension's (the first that has a path wins), and over both the era look of
+    that version from the first extension whose `looks` has its era. The extensions whose `versions` leave the version
+    out are not used."""
+    man = _manifest(files)
+    out = version_view(files, version_id) if version_id else dict(linked(files))
+    era = next((v.get("era") for v in man.get("versions") or [] if isinstance(v, dict) and v.get("id") == version_id), None)
+    exts = [(linked(e), _manifest(e)) for e in extensions]
+    exts = [(e, m) for e, m in exts if in_range(man, m, version_id)]
+    for e, _ in exts:
+        for p, d in e.items():
+            if p != "manifest.json":
+                out.setdefault(p, d)
+    for e, m in reversed(exts):
+        for p, src in (m.get("looks", {}).get(era) or {}).items():
+            if src in e:
+                out[p] = e[src]
+    return out
+
+
+def split_media(files, manifest, src, spec):
+    """Takes a media extension out of a built pack (recipe `media`, format.md §14): the files matching spec `take` (globs
+    of pictures, sounds, music, voice and ui/) leave `files`, with their sets (`art_sets`…: a set goes whole) and the
+    versions' looks that name them (a version's `files` -> the extension's `looks` of its era). Its manifest is the
+    file spec `manifest` (in src) with `kind` and `extends`. Returns (spec `name`, its files)."""
+    taken = {p for p in files if _match(p, spec["take"])}
+    wrong = sorted(p for p in taken if p.split("/")[0] not in MEDIA_DIRS)
+    if wrong:
+        raise PackError(f"{src}/recipe.json: media {spec['name']} takes {wrong[0]}: only pictures, sounds, music, voice, ui/")
+    em = load_json((Path(src) / spec["manifest"]).read_bytes(), spec["manifest"])
+    em.update(kind="media", extends=manifest["id"])
+    for kind, top in SET_DIRS:
+        moved = []
+        for s in manifest.get(kind, []):
+            mine = {p for p in files if p.startswith(f"{top}/{s['id']}/")}
+            if mine and mine <= taken:
+                moved.append(s)
+            elif mine & taken:
+                raise PackError(f"{src}/recipe.json: media {spec['name']} takes a part of {top}/{s['id']}/ (a set goes whole)")
+        if moved:
+            em[kind] = moved
+            manifest[kind] = [s for s in manifest[kind] if s not in moved]
+            if not manifest[kind]:
+                del manifest[kind]
+    looks = {}
+    for v in manifest.get("versions", []):
+        look = v.get("files", {})
+        if any(s in taken for s in look.values()):
+            looks.setdefault(v.get("era", v["id"]), {}).update((p, s) for p, s in look.items() if s in taken)
+            v["files"] = {p: s for p, s in look.items() if s not in taken}
+            if not v["files"]:
+                del v["files"]
+    if looks:
+        em["looks"] = looks
+    ext = {p: files.pop(p) for p in sorted(taken)}
+    link_duplicates(ext, em)
+    ext["manifest.json"] = pretty(em)
+    return spec["name"], ext
+
+
+def build_media(base, ext_id, name, art_sets=(), sound_sets=(), voice=None, music_sets=()):
+    """A local media extension of a built pack (base: its files) made of the builder's own sets and recordings
+    (tools/pack.py media: the owner's own pictures, sounds, voice and music, never distributed). Returns (files, report)."""
+    bm = _manifest(base)
+    man = {"format": 1, "kind": "media", "id": ext_id, "version": bm.get("version", "1.0.0"), "extends": bm.get("id", ""),
+           "name": {"en": name}, "redistributable": False,
+           "license": "Local: the builder's own pictures, sounds and music (tools/pack.py media), never to be uploaded or sent."}
+    files = {}
+    add_local_sets(files, man, art_sets, sound_sets, voice, music_sets)
+    link_duplicates(files, man)
+    files["manifest.json"] = pretty(man)
+    return files, check_files(files, base)
+
+
 # --- info --------------------------------------------------------------------------------------
 
 def info(files, packed_size=None):
     man = load_json(files["manifest.json"], "manifest.json")
-    cards = load_json(files["cards.json"], "cards.json")
+    cards = load_json(files["cards.json"], "cards.json") if "cards.json" in files else []
     sizes = {}
     for p, d in files.items():
         top = p.split("/")[0] if "/" in p else "(top)"
@@ -1553,14 +1764,15 @@ def info(files, packed_size=None):
     types = {}
     for c in cards:
         types[c["type"]] = types.get(c["type"], 0) + 1
-    lines = [f"{man['id']} {man['version']} ({man['name'].get(man['default_locale'], '')})"]
+    lines = [f"{man['id']} {man['version']} ({man['name'].get(man.get('default_locale', 'en'), '')})"
+             + (f", a media extension of {man['extends']}" if man.get("kind") == "media" else "")]
     if packed_size is not None:
         lines.append(f"file: {packed_size} bytes ({packed_size / MiB:.1f} MiB)")
     lines.append(f"files: {len(files)}, unpacked {sum(len(d) for d in files.values()) / MiB:.1f} MiB")
     lines += [f"  {k:<20} {n:>5} files {s / MiB:8.2f} MiB" for k, (n, s) in sorted(sizes.items())]
     lines.append(f"cards: {len(cards)} ({', '.join(f'{k} {v}' for k, v in sorted(types.items()))}), "
                  f"collectible {sum(1 for c in cards if c.get('collectible'))}")
-    lines.append(f"locales: {', '.join(man['locales'])}")
+    lines.append(f"locales: {', '.join(man.get('locales', []))}")
     for kind in ("art_sets", "sound_sets", "music_sets"):
         lines.append(f"{kind}: {', '.join(s['id'] + (' (local)' if s.get('local') else '') for s in man.get(kind, []))}")
     lines.append(f"decks: {sum(1 for p in files if p.startswith('decks/'))}, "
@@ -1602,6 +1814,15 @@ def main(argv=None):
                          "several folders: a later one wins); an --art-set, --sound-set or --music-set id given twice takes both folders")
     for name, text in (("check", "validate a pack"), ("info", "sizes, counts, hashes"), ("hash", "rules_hash and content_hash")):
         sub.add_parser(name, help=text).add_argument("pack")
+    sub.choices["check"].add_argument("--base", metavar="PACK", help="a media extension: check it against its base pack too")
+    pm = sub.add_parser("media", help="a local media extension of a built pack from your own folders (never distributed)")
+    pm.add_argument("base", help="the built pack it extends (.cardpack)")
+    pm.add_argument("-o", "--out", required=True)
+    pm.add_argument("--id", required=True, help="the extension's pack id")
+    pm.add_argument("--name", required=True, help="its name (English)")
+    for opt in ("--art-set", "--sound-set", "--music-set"):
+        pm.add_argument(opt, action="append", default=[], metavar="ID=FOLDER")
+    pm.add_argument("--voice", metavar="FOLDER", action="append", default=[])
     sub.add_parser("bundled", help="yes/no: the game's builds carry this pack source (recipe bundle_in_client)").add_argument("src")
     a = ap.parse_args(argv)
     if a.cmd == "bundled":
@@ -1617,10 +1838,20 @@ def main(argv=None):
             if r.errors:
                 return 1
             print(info(files, Path(a.out).stat().st_size))
+            for name, ext in r.extensions.items():
+                print(info(ext, Path(a.out).with_name(f"{name}.cardpack").stat().st_size))
+            return 0
+        if a.cmd == "media":
+            files, r = build_media(read_pack(a.base), a.id, a.name, a.art_set, a.sound_set, a.voice, a.music_set)
+            _print_report(r, "media")
+            if r.errors:
+                return 1
+            write_pack(files, a.out)
+            print(info(files, Path(a.out).stat().st_size))
             return 0
         files = read_pack(a.pack)
         if a.cmd == "check":
-            r = check_files(files)
+            r = check_files(files, read_pack(a.base) if a.base else None)
             _print_report(r, a.pack)
             return 1 if r.errors else 0
         if a.cmd == "info":

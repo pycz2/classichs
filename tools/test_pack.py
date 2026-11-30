@@ -1215,12 +1215,143 @@ class Versions(unittest.TestCase):
         import os
         with tempfile.TemporaryDirectory() as t:
             out = Path(t) / "eras.cardpack"
-            out.write_bytes(b"x")
-            os.utime(out, (2e9, 2e9))  # newer than every file
+            for f in (out, out.with_name("eras-media.cardpack")):  # (and its media extension, format.md §14)
+                f.write_bytes(b"x")
+                os.utime(f, (2e9, 2e9))  # newer than every file
             self.assertTrue(pack.up_to_date(pack.REPO / "packs/eras", out))
             inputs = pack._inputs(pack.REPO / "packs/eras")
             self.assertIn(pack.REPO / "packs/naxx", inputs)
             self.assertIn((pack.REPO / "packs/classic").resolve(), inputs)  # naxx's base
+
+
+class Media(unittest.TestCase):
+    """Media extension packs (format.md §14): only pictures, sounds, music, voice and ui/ looks for a base pack."""
+
+    def ext(self, x="x", **man):
+        """An extension of tiny(): an art set x (M1 and M2) and a board picture."""
+        m = {"format": 1, "kind": "media", "id": "test.tiny.media", "version": "1.0.0", "extends": "test.tiny",
+             "name": {"en": "Tiny pictures"}, "art_sets": [{"id": x, "default": True}], **man}
+        return {"manifest.json": json.dumps(m).encode(), f"art/{x}/M1.png": b"m1", f"art/{x}/M2.png": b"m2",
+                "ui/board.jpg": b"board"}
+
+    def test_an_extension_is_checked(self):
+        self.assertEqual(pack.check_files(self.ext()).errors, [])
+        self.assertEqual(pack.check_files(self.ext(), as_files(tiny())).errors, [])
+        self.assertTrue(pack.is_media(self.ext()) and not pack.is_media(as_files(tiny())))
+
+        def errs(files, base=None):
+            return pack.check_files(files, base).errors
+        for p in ("cards.json", "rules.json", "scripts/a.lua", "locales/en.json", "decks/red.json", "versions/a/cards.json",
+                  "tutorial.json", "missions/1.json", "layout/en.json"):  # no rules, texts or decks
+            self.assertTrue(any(e.startswith(p + ": a media extension carries only") for e in errs({**self.ext(), p: b"[]"})), p)
+        man = json.loads(self.ext()["manifest.json"])
+        del man["extends"]
+        self.assertTrue(any("missing 'extends'" in e for e in errs({**self.ext(), "manifest.json": json.dumps(man).encode()})))
+        self.assertTrue(any("names the pack itself" in e for e in errs(self.ext(extends="test.tiny.media"))))
+        self.assertTrue(any("art/y/ is not listed" in e for e in errs({**self.ext(), "art/y/M1.png": b"y"})))
+        self.assertTrue(any("looks.e: ui/eras/e/board.jpg" in e for e in errs(self.ext(looks={"e": {"ui/board.jpg": "ui/eras/e/board.jpg"}}))))
+
+    def test_checked_against_its_base(self):
+        base = as_files(tiny())
+
+        def errs(files):
+            return pack.check_files(files, base).errors
+        self.assertTrue(any("extends other.pack, but the base is test.tiny" in e for e in errs(self.ext(extends="other.pack"))))
+        with_x = {**base, "art/x/M1.png": b"other",
+                  "manifest.json": json.dumps({**tiny()["manifest.json"], "art_sets": [{"id": "x"}]}).encode()}
+        self.assertTrue(any("art_sets x is a set of the base too" in e for e in pack.check_files(self.ext(), with_x).errors))
+        self.assertTrue(any("the same bytes as the base's ui/board.jpg" in e
+                            for e in pack.check_files(self.ext(), {**base, "ui/board.jpg": b"board"}).errors))
+        self.assertTrue(any("versions.from z is not a version" in e for e in errs(self.ext(versions={"from": "z"}))))
+        self.assertTrue(any("2 pictures of no card" in e for e in pack.check_files(
+            {**self.ext(), "art/x/Q1.png": b"q1", "art/x/Q2.png": b"q2"}, base).warnings))
+        ext_of_ext = self.ext(id="b.media", extends="test.tiny.media")
+        self.assertTrue(any("is a media extension itself" in e for e in pack.check_files(ext_of_ext, self.ext()).errors))
+
+    def test_each_picture_once_and_never_the_bases(self):
+        files = {**self.ext(), "art/x/M2.png": b"m1"}  # the same bytes as M1
+        self.assertTrue(any("art/x/M2.png: the same bytes as art/x/M1.png" in e for e in pack.check_files(files).errors))
+        man = json.loads(files["manifest.json"])
+        pack.link_duplicates(files, man)
+        files["manifest.json"] = json.dumps(man).encode()
+        self.assertEqual(pack.check_files(files).errors, [])
+        self.assertEqual(pack.with_media(as_files(tiny()), [files])["art/x/M2.png"], b"m1")
+
+    def test_a_game_sees_its_extensions_and_their_era_looks(self):
+        files, _ = Versions().mega()
+        man = json.loads(files["manifest.json"])
+        man["versions"][0]["era"], man["versions"][1]["era"] = "old", "new"
+        man["id"] = "test.tiny"
+        files.update({"manifest.json": json.dumps(man).encode(), "ui/tile.jpg": b"tile"})
+        ext = self.ext("y", looks={"new": {"ui/board.jpg": "ui/eras/new/board.jpg"}})
+        ext["ui/eras/new/board.jpg"] = b"new board"
+        self.assertEqual(pack.check_files(ext, files).errors, [])
+        a, b = pack.with_media(files, [ext], "a"), pack.with_media(files, [ext], "b")
+        self.assertEqual((a["ui/board.jpg"], b["ui/board.jpg"], a["art/x/M1.png"], a["art/y/M1.png"]),
+                         (b"board", b"new board", b"png", b"m1"))
+        self.assertEqual(b["ui/tile.jpg"], b"tile")  # the base's own
+        self.assertEqual(pack.with_media(files, [{**ext, "ui/tile.jpg": b"t2"}])["ui/tile.jpg"], b"tile")  # the base's wins
+        only_a = self.ext("y", versions={"to": "a"})
+        self.assertNotIn("art/y/M2.png", pack.with_media(files, [only_a], "b"))
+        self.assertIn("art/y/M2.png", pack.with_media(files, [only_a], "a"))
+        self.assertEqual(pack.with_media(files, []), pack.linked(files))  # a base alone: its own default look
+
+    def test_the_builder_takes_it_out_of_a_pack(self):
+        with tempfile.TemporaryDirectory() as t:
+            src = Path(t) / "src"
+            spec = {**tiny(), "art/x/M1.png": b"m1", "art/x/M2.png": b"m2", "ui/board.jpg": b"board", "ui/tile.jpg": b"tile",
+                    "sounds/s/attack.ogg": b"ogg", "media/m.json": {"format": 1, "id": "test.tiny.media", "version": "1.0.0",
+                                                                     "name": {"en": "Tiny pictures"}, "redistributable": True}}
+            spec["manifest.json"] = {**spec["manifest.json"], "art_sets": [{"id": "x", "default": True}],
+                                     "sound_sets": [{"id": "s"}]}
+            for p, v in as_files(spec).items():
+                (src / p).parent.mkdir(parents=True, exist_ok=True)
+                (src / p).write_bytes(v)
+            (src / "recipe.json").write_text(json.dumps({"steps": [], "media": [
+                {"name": "tiny-media", "manifest": "media/m.json", "take": ["art/*", "ui/board.jpg"]}]}))
+            out = Path(t) / "out" / "tiny.cardpack"
+            files, r = pack.build(src, out)
+            self.assertEqual(r.errors, [])
+            ext = pack.read_pack(out.with_name("tiny-media.cardpack"))
+            self.assertEqual(r.extensions["tiny-media"], ext)
+            self.assertEqual(pack.read_pack(out), files)
+            self.assertEqual(sorted(ext), ["art/x/M1.png", "art/x/M2.png", "manifest.json", "ui/board.jpg"])
+            self.assertFalse([p for p in files if p.startswith(("art/", "media/")) or p == "ui/board.jpg"])
+            self.assertIn("ui/tile.jpg", files)
+            em, bm = json.loads(ext["manifest.json"]), json.loads(files["manifest.json"])
+            self.assertEqual((em["kind"], em["extends"], em["art_sets"]), ("media", "test.tiny", [{"id": "x", "default": True}]))
+            self.assertEqual((bm.get("art_sets"), bm["sound_sets"]), (None, [{"id": "s"}]))
+            self.assertEqual(pack.check_files(ext, files).errors, [])
+            self.assertTrue(pack.up_to_date(src, out))
+            out.with_name("tiny-media.cardpack").unlink()
+            self.assertFalse(pack.up_to_date(src, out), "an extension's file is missing")
+            (src / "recipe.json").write_text(json.dumps({"steps": [], "media": [
+                {"name": "tiny-media", "manifest": "media/m.json", "take": ["art/*", "cards.json"]}]}))
+            with self.assertRaises(pack.PackError):  # never a rules file
+                pack.build(src)
+            (src / "recipe.json").write_text(json.dumps({"steps": [], "media": [
+                {"name": "tiny-media", "manifest": "media/m.json", "take": ["art/x/M1.png"]}]}))
+            with self.assertRaises(pack.PackError):  # a set goes whole
+                pack.build(src)
+
+    def test_a_local_extension_of_a_built_pack(self):
+        with tempfile.TemporaryDirectory() as t:
+            pics = Path(t) / "pics"
+            pics.mkdir()
+            (pics / "M1.webp").write_bytes(b"w1")
+            out = Path(t) / "mine.cardpack"
+            base = Path(t) / "tiny.cardpack"
+            pack.write_pack(as_files(tiny()), base)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(pack.main(["media", str(base), "-o", str(out), "--id", "my.media", "--name", "Mine",
+                                            "--art-set", f"custom={pics}"]), 0)
+            ext = pack.read_pack(out)
+            man = json.loads(ext["manifest.json"])
+            self.assertEqual((man["extends"], man["redistributable"], man["art_sets"]), ("test.tiny", False, [{"id": "custom", "local": True}]))
+            self.assertEqual(sorted(ext), ["art/custom/M1.webp", "manifest.json"])
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(pack.main(["check", str(out), "--base", str(base)]), 0)
+                self.assertEqual(pack.main(["info", str(out)]), 0)
 
 
 def own_rules(p):
@@ -1245,6 +1376,7 @@ class Eras(unittest.TestCase):
     def setUpClass(cls):
         cls.files, cls.report = pack.build(pack.REPO / "packs/eras")
         cls.man = json.loads(cls.files["manifest.json"])
+        cls.media = cls.report.extensions["eras-media"]  # its media extension (format.md §14)
 
     def card(self, vid, cid):
         v = pack.version_view(self.files, vid)
@@ -1272,13 +1404,30 @@ class Eras(unittest.TestCase):
         naxx, _ = pack.build(pack.REPO / "packs/naxx")
         dal, _ = pack.build(pack.REPO / "packs/dal")
         for vid, base in (("6024", naxx), ("31761", dal)):
-            view = pack.version_view(self.files, vid)
+            view = pack.with_media(self.files, [self.media], vid)
             for p in [p for p in base if p.startswith("ui/") and not p.startswith("ui/fonts/")]:
                 self.assertEqual(view[p], base[p], f"{vid} {p}")
         self.assertNotEqual(naxx["ui/result_victory.jpg"], dal["ui/result_victory.jpg"])
         self.assertEqual(self.files["ui/tile.jpg"], (pack.REPO / "packs/eras/ui/tile.jpg").read_bytes(), "Classic's own")
-        media = [d for p, d in self.files.items() if p.lower().endswith(pack.MEDIA)]
+        media = [d for f in (self.files, self.media) for p, d in f.items() if p.lower().endswith(pack.MEDIA)]
         self.assertEqual(len(media), len({hashlib.sha256(d).digest() for d in media}), "each picture, sound and font once")
+
+    def test_the_base_and_its_media_extension(self):
+        """Classic is a base (the rules of every version, our generated sounds and music, its theme, set marks and tile:
+        the client draws the cards) and a media extension with the card art, the backgrounds of every era and the open
+        music; the client bundles both."""
+        self.assertEqual(self.report.errors, [])
+        self.assertFalse([p for p in self.files if p.startswith("art/")], "the base draws its cards")
+        self.assertEqual([s["id"] for s in self.man["sound_sets"]] + [s["id"] for s in self.man["music_sets"]],
+                         ["generated", "generated"])
+        em = json.loads(self.media["manifest.json"])
+        self.assertEqual((em["id"], em["kind"], em["extends"]), ("hs-eras-media", "media", "hs-eras"))
+        self.assertEqual([s["id"] for s in em["art_sets"]], ["simple", "generated", "cartoon", "photo"])
+        self.assertEqual(sorted(em["looks"]), sorted({v["era"] for v in self.man["versions"]}))
+        self.assertFalse([p for p in self.media if p != "manifest.json" and not p.startswith(pack.MEDIA_DIRS)])
+        self.assertEqual(pack.check_files(self.media, self.files).errors, [])
+        self.assertEqual(sorted(json.loads((pack.REPO / "packs/eras/media/eras-media.json").read_bytes())["name"]),
+                         sorted(self.man["locales"]))
         self.assertFalse([p for p in self.files if p.startswith("versions/") and not pack.is_version_file(p.split("/", 2)[2])])
 
     def own_files(self, vid, base):
@@ -1880,6 +2029,7 @@ class ErasMsg(unittest.TestCase):
     def setUpClass(cls):
         cls.files, cls.report = pack.build(pack.REPO / "packs/eras")
         cls.man = json.loads(cls.files["manifest.json"])
+        cls.media = cls.report.extensions["eras-media"]  # its media extension (format.md §14)
 
     card = Eras.card
 
@@ -2029,6 +2179,7 @@ class ErasKara(unittest.TestCase):
     def setUpClass(cls):
         cls.files, cls.report = pack.build(pack.REPO / "packs/eras")
         cls.man = json.loads(cls.files["manifest.json"])
+        cls.media = cls.report.extensions["eras-media"]  # its media extension (format.md §14)
         cls.views = {}
 
     def view(self, vid):

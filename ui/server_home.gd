@@ -6,7 +6,8 @@ extends Control
 ## the art and music set for each, kept on the server for this account (server/README.md, "Game
 ## settings"; an older server: on this device); Upload a game of this device; Delete an own
 ## upload (pressed twice). A server without packs plays its built-in Classic rules: Classic is
-## its game then.
+## its game then. A game's media extension packs (docs/packs/format.md §14) are listed under it: Download, Delete an own
+## one; installed, their sets join the game's art, sound and music choice.
 
 signal back
 ## A game was chosen (main opens its menu, played through this server).
@@ -115,8 +116,16 @@ func _build() -> void:
 		var none := Palette.label(tr("No games on this server yet"), 18, Palette.MUTED)
 		none.name = "NoGames"
 		_list.add_child(none)
+	var shown := {}  # each game, then its media extensions under it
 	for e in all:
-		_list.add_child(_game_row(e))
+		if ServerLink.entry_base(e) == "":
+			_list.add_child(_game_row(e))
+			for x in all.filter(func(x): return ServerLink.entry_base(x) == str(e.get("id", ""))):
+				if not shown.has(x.get("content_hash")):
+					shown[x.get("content_hash")] = true
+					_list.add_child(_game_row(x))
+	for x in all.filter(func(x): return ServerLink.entry_base(x) != "" and not shown.has(x.get("content_hash"))):
+		_list.add_child(_game_row(x))
 	var up := Palette.button(tr("Upload a game"), "UploadPack")
 	up.position = Vector2(150, 654)  # (the friends button has the corner)
 	up.custom_minimum_size = Vector2(260, 50)
@@ -146,17 +155,27 @@ func _game_row(e: Dictionary) -> Control:
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.add_theme_constant_override("separation", 0)
 	hb.add_child(words)
-	var name_l := Palette.label(ServerView.entry_title(e), 22, Palette.ATTACK)
+	var base := ServerLink.entry_base(e)
+	if base != "":  # a media extension: under its game
+		st.content_margin_left = 50
+	var name_l := Palette.label(ServerView.entry_title(e), 22 if base == "" else 19, Palette.ATTACK)
 	name_l.clip_text = true
 	words.add_child(name_l)
 	var mine := link.is_mine(e)
 	var sub := "%s · %s" % [str(e.get("version", "")), Packs.size_text(int(e.get("size", 0)))]
+	if base != "":
+		sub = tr("Pictures and sounds for %s") % _game_title(base) + " · " + sub
 	if mine:
 		sub += " · " + (tr("uploaded by you") if e.get("enabled", true) else tr("uploaded by you, turned off"))
 	words.add_child(Palette.label(sub, 15, Palette.MUTED))
 	var have := ServerLink.local_pack(e)
-	if have:
-		for spec in [["art", "ArtSet", "Card art"], ["music", "MusicSet", "Music set"]]:
+	if have and have.is_media():
+		var on := Palette.label(tr("On this device"), 17, Palette.MUTED)
+		on.name = "Installed"
+		on.custom_minimum_size.x = 130
+		hb.add_child(on)
+	elif have:
+		for spec in [["art", "ArtSet", "Card art"], ["sound", "SoundSet", "Sounds"], ["music", "MusicSet", "Music set"]]:
 			var kind: String = spec[0]
 			var col := VBoxContainer.new()
 			col.add_theme_constant_override("separation", 0)
@@ -166,17 +185,17 @@ func _game_row(e: Dictionary) -> Control:
 			pick.custom_minimum_size = Vector2(190, 36)
 			col.add_child(pick)
 			hb.add_child(col)
-	if have:
+	if have and not have.is_media():
 		var play := Palette.button(tr("Play"), "Play")
 		play.custom_minimum_size = Vector2(130, 44)
 		play.pressed.connect(func(): entered.emit(have))
 		hb.add_child(play)
-	elif link.downloading.has(h):
+	elif have == null and link.downloading.has(h):
 		var prog := Palette.label(tr("Downloading…"), 17, Palette.SELECTED)
 		prog.name = "Progress"
 		prog.custom_minimum_size.x = 130
 		hb.add_child(prog)
-	else:
+	elif have == null:
 		var dl := Palette.button(tr("Download"), "Download")
 		dl.custom_minimum_size = Vector2(130, 44)
 		dl.pressed.connect(func():
@@ -198,7 +217,15 @@ func _game_row(e: Dictionary) -> Control:
 	return row
 
 
-## The art or music set chosen for a game: kept on the server (an older one: on this device).
+## The name of a game of the server by its id (its media extensions say whose they are).
+func _game_title(id: String) -> String:
+	for e in entries():
+		if str(e.get("id", "")) == id and ServerLink.entry_base(e) == "":
+			return ServerView.entry_title(e)
+	return id
+
+
+## The art, sound or music set chosen for a game: kept on the server (an older one: on this device).
 func choice(p: Pack, kind: String) -> String:
 	var v := link.game_setting(p, kind) if link.has_settings else ""
 	return v if v != "" else Packs.choice(p, kind)
@@ -248,6 +275,8 @@ func show_upload() -> void:
 	var has: Array = (link.packs.server + link.packs.mine).map(func(e): return str(e.get("content_hash", "")))
 	var mine := Packs.all().filter(func(p: Pack): return (link.server_pack_for(p).is_empty()
 		or not p.builtin() and not has.has(Packs.content_hash(p))))
+	for g: Pack in Packs.all():  # the games' media extensions the server has not got
+		mine.append_array(Packs.extensions(g).filter(func(e: Pack): return not has.has(Packs.content_hash(e)) and not mine.has(e)))
 	if mine.is_empty():
 		box.add_child(Palette.label(tr("The server has every game of this device"), 18, Palette.MUTED))
 	for p: Pack in mine:

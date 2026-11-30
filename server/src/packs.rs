@@ -69,12 +69,14 @@ pub struct PackInfo {
     pub version: String,
     /// {"en": "…", …}
     pub name: Value,
-    /// docs/packs/format.md §3, computed by the engine (`classichs_engine::pack::rules_hash`).
+    /// docs/packs/format.md §3, computed by the engine (`classichs_engine::pack::rules_hash`); "" for a media extension.
     pub rules_hash: String,
     /// docs/packs/format.md §3: every file, path + SHA-256 of its bytes.
     pub content_hash: String,
     /// The manifest's versions (format.md §13); [] for a one-version pack.
     pub versions: Vec<engine_pack::VersionInfo>,
+    /// A media extension (format.md §14): the manifest id of its game; None for a game pack.
+    pub extends: Option<String>,
 }
 
 /// A pack read by `inspect`: what it is, the files the engine reads and its ready decks.
@@ -110,10 +112,7 @@ pub fn inspect_from(mut r: impl Read + Seek) -> Result<Inspected, String> {
         return Err(format!("pack format {format} is not supported (this server knows {FORMATS:?})"));
     }
     let id = manifest["id"].as_str().unwrap_or_default();
-    let id_ok = (1..=64).contains(&id.len())
-        && id.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit())
-        && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "._-".contains(c));
-    if !id_ok {
+    if !engine_pack::id_ok(id) {
         return Err("manifest.json: id must be 1 to 64 of a-z 0-9 . _ - (like org.example.starter)".into());
     }
     let version = manifest["version"].as_str().unwrap_or_default();
@@ -128,7 +127,10 @@ pub fn inspect_from(mut r: impl Read + Seek) -> Result<Inspected, String> {
             return Err(format!("manifest.json: name.{lang} must be 1 to 100 characters"));
         }
     }
+    // a media extension: no rules (so no rules_hash), only its game's id
+    let extends = engine_pack::media_base(&files)?;
     match manifest["rules_hash"].as_str() {
+        _ if extends.is_some() => {}
         Some(h) if h == rules_hash => {}
         Some(_) => return Err("manifest.json: rules_hash does not match the rules files (build the pack again)".into()),
         None => return Err("manifest.json: no rules_hash (build the pack with tools/pack.py)".into()),
@@ -137,7 +139,8 @@ pub fn inspect_from(mut r: impl Read + Seek) -> Result<Inspected, String> {
     for (n, b) in files.iter().filter(|(n, _)| n.starts_with("decks/") && n.ends_with(".json") && n.matches('/').count() == 1).take(TRIAL_DECKS) {
         decks.push(engine_pack::strict_json(b, n)?);
     }
-    let info = PackInfo { id: id.into(), version: version.into(), name: Value::Object(name.clone()), rules_hash, content_hash, versions: engine_pack::versions(&files) };
+    let rules_hash = if extends.is_some() { String::new() } else { rules_hash };
+    let info = PackInfo { id: id.into(), version: version.into(), name: Value::Object(name.clone()), rules_hash, content_hash, versions: engine_pack::versions(&files), extends };
     Ok(Inspected { info, files, decks })
 }
 
@@ -352,10 +355,11 @@ pub async fn rules_for(app: &AppRef, rules_hash: &str) -> Result<Arc<GameRules>,
     Ok(r)
 }
 
-/// The packs with these rules: the pack's own (its root) or one of its versions'.
+/// The game packs with these rules: the pack's own (its root) or one of its versions' (a media extension's "" never).
 fn with_rules(rules_hash: &str) -> Condition {
     let versions = sea_orm::sea_query::Query::select().column(pack_version::Column::Pack).from(pack_version::Entity).and_where(pack_version::Column::RulesHash.eq(rules_hash)).to_owned();
-    Condition::any().add(pack::Column::RulesHash.eq(rules_hash)).add(pack::Column::Id.in_subquery(versions))
+    let any = Condition::any().add(pack::Column::RulesHash.eq(rules_hash)).add(pack::Column::Id.in_subquery(versions));
+    Condition::all().add(pack::Column::Extends.is_null()).add(any)
 }
 
 /// The packs a sub-server has: its own and the common library's (subserver -1).
@@ -553,6 +557,9 @@ pub async fn check_file(app: &AppRef, path: &FsPath, stages: Option<&Stages>) ->
         .await
         .map_err(|_| PackErr::new(StatusCode::INTERNAL_SERVER_ERROR, "server", "Server error"))?
         .map_err(invalid)?;
+    if p.info.extends.is_some() {
+        return Ok(p.info); // a media extension: no rules to try
+    }
     let known = pack::Entity::find()
         .filter(pack::Column::RulesHash.eq(&p.info.rules_hash))
         .filter(pack::Column::Hashes.eq(HASHES))
@@ -579,6 +586,14 @@ pub async fn check_file(app: &AppRef, path: &FsPath, stages: Option<&Stages>) ->
 pub async fn add(app: &AppRef, sub: i64, file: &FsPath, size: u64, owner: Option<i64>, stages: Option<&Stages>) -> Result<pack::Model, PackErr> {
     let started = Instant::now();
     let info = check_file(app, file, stages).await?;
+    if let Some(base) = &info.extends {
+        // its game here: a server pack of this sub-server or the library, or the uploader's own
+        let mine = Condition::any().add(pack::Column::Owner.is_null()).add_option(owner.map(|o| pack::Column::Owner.eq(o)));
+        let has = pack::Entity::find().filter(of_sub(sub)).filter(mine).filter(pack::Column::PackId.eq(base)).filter(pack::Column::Extends.is_null()).count(&app.db).await?;
+        if has == 0 {
+            return Err(PackErr::new(StatusCode::UNPROCESSABLE_ENTITY, "invalid", format!("This server has no game {base} for this extension: upload the game first")));
+        }
+    }
     let checked = started.elapsed();
     if let Some(s) = stages {
         s.send(STAGES[3], 0, size);
@@ -619,6 +634,7 @@ pub async fn add(app: &AppRef, sub: i64, file: &FsPath, size: u64, owner: Option
         downloads: Set(0),
         hashes: Set(HASHES),
         is_default: Set(false),
+        extends: Set(info.extends.clone()),
         ..Default::default()
     }
     .insert(&tx)
@@ -702,11 +718,11 @@ pub async fn migrate_hashes(app: &AppRef) -> usize {
 }
 
 /// Makes a server pack the default game (`id`), or, with None, the newest enabled server pack
-/// with the manifest id `want` when there is no default yet (the bundled Neonfall).
+/// with the manifest id `want` when there is no default yet (the bundled Neonfall). A media extension never is (None).
 pub async fn set_default(app: &AppRef, sub: i64, id: Option<i64>, want: &str) -> Result<Option<pack::Model>, DbErr> {
     let db = &app.db;
     let target = match id {
-        Some(id) => pack::Entity::find_by_id(id).filter(pack::Column::Subserver.eq(sub)).filter(pack::Column::Owner.is_null()).one(db).await?,
+        Some(id) => pack::Entity::find_by_id(id).filter(pack::Column::Subserver.eq(sub)).filter(pack::Column::Owner.is_null()).filter(pack::Column::Extends.is_null()).one(db).await?,
         None => {
             let has = pack::Entity::find()
                 .filter(pack::Column::Subserver.eq(sub))
@@ -723,6 +739,7 @@ pub async fn set_default(app: &AppRef, sub: i64, id: Option<i64>, want: &str) ->
                 .filter(pack::Column::Owner.is_null())
                 .filter(pack::Column::Enabled.eq(true))
                 .filter(pack::Column::PackId.eq(want))
+                .filter(pack::Column::Extends.is_null())
                 .order_by_desc(pack::Column::Id)
                 .one(db)
                 .await?
@@ -768,11 +785,11 @@ pub fn event_data(p: &pack::Model) -> Value {
 
 // --- the game's view ----------------------------------------------------------------------
 
-/// A pack as the game sees it.
+/// A pack as the game sees it (`extends`: a media extension's game, null for a game pack).
 pub fn pack_json(p: &pack::Model) -> Value {
     json!({"id": p.pack_id, "name": serde_json::from_str::<Value>(&p.name).unwrap_or(Value::Null), "version": p.version,
            "rules_hash": p.rules_hash, "content_hash": p.content_hash, "size": p.size, "default": p.is_default,
-           "url": format!("/packs/{}.cardpack", p.content_hash)})
+           "url": format!("/packs/{}.cardpack", p.content_hash), "extends": p.extends})
 }
 
 /// `packs {server, mine}`: the enabled server packs and the player's own (with `enabled`).
@@ -967,11 +984,12 @@ async fn download(State(app): State<AppRef>, scope: crate::scope::Scope, Path(fi
 
 /// Imports every `*.cardpack` in `dir` not imported before (by the file's SHA-256), as an
 /// enabled server pack (so a pack the admin deleted stays deleted); a new version of the
-/// default game becomes the default. Returns how many were added.
+/// default game becomes the default. The games go in first, then the media extensions (each needs its game).
+/// Returns how many were added.
 pub async fn import_bundled(app: &AppRef, dir: &FsPath) -> usize {
     let Ok(rd) = std::fs::read_dir(dir) else { return 0 };
     let mut files: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "cardpack")).collect();
-    files.sort();
+    files.sort_by_cached_key(|f| (manifest_of(f).is_some_and(|m| m["kind"] == "media"), f.clone()));
     let mut added = 0;
     let mut games = vec![];
     for f in files {
@@ -982,7 +1000,7 @@ pub async fn import_bundled(app: &AppRef, dir: &FsPath) -> usize {
                 continue;
             }
         };
-        games.extend(manifest_id(&f));
+        games.extend(manifest_of(&f).and_then(|m| Some(m["id"].as_str()?.to_string())));
         match pack_import::Entity::find_by_id(&hash).one(&app.db).await {
             Ok(None) => {}
             Ok(Some(_)) => continue,
@@ -1066,12 +1084,12 @@ async fn hash_stored(app: &AppRef, content_hash: &str) -> Option<String> {
     Some(hex(h.finalize()))
 }
 
-/// The manifest id of a pack file; None when it has none.
-fn manifest_id(path: &FsPath) -> Option<String> {
+/// The manifest of a pack file; None when it has none.
+fn manifest_of(path: &FsPath) -> Option<Value> {
     let mut z = zip::ZipArchive::new(std::fs::File::open(path).ok()?).ok()?;
     let mut m = String::new();
     z.by_name("manifest.json").ok()?.read_to_string(&mut m).ok()?;
-    Some(serde_json::from_str::<Value>(&m).ok()?["id"].as_str()?.to_string())
+    serde_json::from_str(&m).ok()
 }
 
 // --- the admin panel -------------------------------------------------------------------------
@@ -1080,7 +1098,8 @@ fn manifest_id(path: &FsPath) -> Option<String> {
 pub fn admin_json(p: &pack::Model, names: &HashMap<i64, String>) -> Value {
     json!({"id": p.id, "pack_id": p.pack_id, "version": p.version, "name": serde_json::from_str::<Value>(&p.name).unwrap_or(Value::Null),
            "rules_hash": p.rules_hash, "content_hash": p.content_hash, "size": p.size, "enabled": p.enabled, "created": p.created,
-           "downloads": p.downloads, "default": p.is_default, "owner": p.owner.map(|o| json!({"id": o, "user": names.get(&o)}))})
+           "downloads": p.downloads, "default": p.is_default, "owner": p.owner.map(|o| json!({"id": o, "user": names.get(&o)})),
+           "extends": p.extends})
 }
 
 #[cfg(test)]
@@ -1185,7 +1204,9 @@ mod tests {
                 continue;
             };
             let p = inspect_from(std::io::BufReader::new(file)).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-            trial(&p).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            if p.info.extends.is_none() {
+                trial(&p).unwrap_or_else(|e| panic!("{}: {e}", path.display())); // a media extension has no rules to try
+            }
         }
     }
 }

@@ -8,7 +8,7 @@ pub struct Migrator;
 #[async_trait::async_trait]
 impl MigratorTrait for Migrator {
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![Box::new(M1), Box::new(M2), Box::new(M3), Box::new(M4), Box::new(M5), Box::new(M6), Box::new(M7), Box::new(M8), Box::new(M9), Box::new(M10), Box::new(M11), Box::new(M12), Box::new(M13), Box::new(M14), Box::new(M15), Box::new(MChat), Box::new(MSub), Box::new(M20), Box::new(M21), Box::new(MLadder)]
+        vec![Box::new(M1), Box::new(M2), Box::new(M3), Box::new(M4), Box::new(M5), Box::new(M6), Box::new(M7), Box::new(M8), Box::new(M9), Box::new(M10), Box::new(M11), Box::new(M12), Box::new(M13), Box::new(M14), Box::new(M15), Box::new(MChat), Box::new(MSub), Box::new(M20), Box::new(M21), Box::new(MLadder), Box::new(M23)]
     }
 }
 
@@ -1228,6 +1228,24 @@ impl MigrationTrait for MLadder {
             ))
             .await?;
         }
+        Ok(())
+    }
+}
+
+/// Media extension packs (0.77; docs/packs/format.md §14): `packs.extends` is the manifest id of the game an extension
+/// is for (null: a game pack).
+struct M23;
+
+impl MigrationName for M23 {
+    fn name(&self) -> &str {
+        "m20261130_000023_media_extensions"
+    }
+}
+
+#[async_trait::async_trait]
+impl MigrationTrait for M23 {
+    async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
+        m.get_connection().execute_unprepared("ALTER TABLE packs ADD COLUMN extends TEXT").await?;
         Ok(())
     }
 }

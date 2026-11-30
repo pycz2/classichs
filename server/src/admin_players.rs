@@ -47,7 +47,7 @@ fn bad(text: impl AsRef<str>) -> Response {
 /// The games an account may have data in: every server pack's manifest id (its newest version,
 /// an enabled one first), and the built-in Classic rules when no server pack has their id. By name.
 pub async fn games(app: &AppRef, sub: i64) -> Result<Vec<Arc<GameRules>>, sea_orm::DbErr> {
-    let rows = pack::Entity::find().filter(packs::of_sub(sub)).filter(pack::Column::Owner.is_null()).order_by_asc(pack::Column::Id).all(&app.db).await?;
+    let rows = pack::Entity::find().filter(packs::of_sub(sub)).filter(pack::Column::Owner.is_null()).filter(pack::Column::Extends.is_null()).order_by_asc(pack::Column::Id).all(&app.db).await?;
     let mut newest: BTreeMap<String, &pack::Model> = BTreeMap::new();
     for p in &rows {
         if p.enabled || newest.get(&p.pack_id).is_none_or(|o| !o.enabled) {

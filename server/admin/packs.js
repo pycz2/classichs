@@ -103,14 +103,14 @@ function defaultName (data) {
 }
 
 function PackCell ({ p }) {
-  return html`<div class="pack-cell"><${Cover} p=${p} /><span><b>${title(p)}</b><small class="mono">${p.pack_id}</small></span></div>`
+  return html`<div class="pack-cell"><${Cover} p=${p} /><span><b>${title(p)}</b><small class="mono">${p.pack_id}</small>${p.extends ? html`<small>extension of <span class="mono">${p.extends}</span></small>` : ''}</span></div>`
 }
 
 /** The default game's star: on for the default, a button that makes a server pack the default. */
 function DefaultStar ({ p, onDefault }) {
   const can = useCan()
   if (p.default) return html`<span class="default-star on" title="The default game: requests without a pack play it"><${Icon} name="star" size=${17} /></span>`
-  if (!can('packs.default')) return null
+  if (!can('packs.default') || p.extends) return null
   return html`<button class="btn ghost sm icon-only default-star" disabled=${!p.enabled} title=${p.enabled ? 'Make it the default game' : 'Enable it first'}
     aria-label=${'Make ' + title(p) + ' the default game'} onClick=${() => onDefault(p)}><${Icon} name="star" size=${17} /></button>`
 }

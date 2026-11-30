@@ -1411,5 +1411,8 @@
 "No one on this ladder yet": "В рейтинге пока никого нет",
 "No Legend players yet": "Легенд пока нет",
 "This game has no ranked ladder": "В этой игре нет рейтинговых игр",
-"Your tag: %s": "Ваш тег: %s"
+"Your tag: %s": "Ваш тег: %s",
+"Pictures and sounds": "Картинки и звуки",
+"Pictures and sounds for %s": "Картинки и звуки для игры %s",
+"Its game is not on this device: %s": "Игры, для которой они сделаны, нет на этом устройстве: %s"
 }

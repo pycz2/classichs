@@ -6,6 +6,7 @@
   "additionalProperties": false,
   "properties": {
     "format": {"const": 1},
+    "kind": {"const": "game"},
     "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"},
     "version": {"type": "string", "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$"},
     "engine": {"type": "string", "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$"},
