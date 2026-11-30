@@ -801,18 +801,31 @@ func _send_report_file(path: String, done: Callable) -> void:
 			done.call(res), "", "", "application/json")
 
 
+## A download that came whole into memory goes into its file (the browser: Godot 4.7's web HTTPRequest takes the
+## body but writes no download_file). Returns the empty body download_file gives; a file it cannot write is not there.
+static func save_body(file: String, body: PackedByteArray) -> PackedByteArray:
+	var f := FileAccess.open(file, FileAccess.WRITE)
+	if f == null or not f.store_buffer(body):
+		f = null
+		DirAccess.remove_absolute(file)
+	return PackedByteArray()
+
+
 ## An HTTP request to the server with the session token; done(code, body) gets the answer
 ## (code 0: no answer). to_file: the answer goes straight into that file (body empty); upload_id:
 ## the server tells the stages of this upload by it (`pack_stage`); content_type: a POST body's.
 ## Tests replace it.
 func _http(path: String, method: int, body: PackedByteArray, done: Callable, to_file := "", upload_id := "", content_type := "application/octet-stream") -> HTTPRequest:
 	var r := HTTPRequest.new()
-	r.use_threads = not OS.has_feature("web")
-	r.download_file = to_file
+	var web := OS.has_feature("web")
+	r.use_threads = not web
+	r.download_file = to_file if not web else ""  # (the browser's HTTPRequest writes no download_file: save_body below)
 	r.download_chunk_size = 1 << 22  # (the browser takes a chunk a frame: 64 KiB ones made a 60 MB pack take 20 s)
 	add_child(r)
 	r.request_completed.connect(func(result: int, code: int, _h, data: PackedByteArray):
 		r.queue_free()
+		if web and to_file != "":
+			data = ServerLink.save_body(to_file, data)
 		done.call(code if result == HTTPRequest.RESULT_SUCCESS else 0, data))
 	var headers := PackedStringArray(["Authorization: Bearer " + token])
 	if method == HTTPClient.METHOD_POST:

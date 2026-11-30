@@ -284,6 +284,17 @@ func test_packs_list_and_download() -> void:
 	l.free()
 
 
+func test_a_download_saved_from_memory() -> void:
+	# The browser's HTTPRequest writes no download_file (Godot 4.7): the body comes whole and goes into the file here.
+	var f := "user://test_download_body.tmp"
+	var body := PackedByteArray([80, 75, 3, 4, 1, 2, 3])
+	eq(ServerLink.save_body(f, body), PackedByteArray(), "the done callback gets no body, as with download_file")
+	eq(FileAccess.get_file_as_bytes(f), body, "the file holds the body")
+	DirAccess.remove_absolute(f)
+	eq(ServerLink.save_body("user://no/such/dir/x.tmp", body), PackedByteArray(), "a file it cannot write: no body either")
+	check(not FileAccess.file_exists("user://no/such/dir/x.tmp"), "and no file (the install then says the file is not a pack)")
+
+
 func _base(url: String) -> String:
 	var l := ServerLink.new()
 	l.url = url
