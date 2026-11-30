@@ -13,6 +13,12 @@ var size := 0
 var server := ""
 ## The version this is a view of (docs/packs/format.md §13; "" = the pack itself): version_view().
 var version_id := ""
+## A game's media extension packs installed on this device (docs/packs/format.md §14; Packs keeps it): their pictures,
+## sounds, music, voice and ui/ looks are this pack's too (read, has, find, sets). A version view uses its pack's.
+var extensions: Array = []
+var _era := ""  # a version view: its version's era (an extension's `looks` of it)
+var _media: Array = []  # media() of a version view, made from _media_of
+var _media_of = null
 var _whole: Pack  # the pack a version view is of (it reads its zip)
 var _zip: ZIPReader
 var _files := {}  # path -> its path in the zip (no directory entries; a version view's own files are in versions/<id>/)
@@ -29,6 +35,8 @@ const DIRS := ["scripts", "locales", "layout", "decks", "missions", "ui", "art",
 const PRESENTATION := ["fx", "sounds", "voice"]
 const IMAGE_EXT := ["png", "jpg", "jpeg", "webp"]
 const AUDIO_EXT := ["opus", "ogg", "wav", "mp3"]
+## The folders a media extension may have (docs/packs/format.md §14).
+const MEDIA_DIRS := ["art", "sounds", "music", "voice", "ui"]
 
 static var _segment := RegEx.create_from_string("^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
 static var _id_re := RegEx.create_from_string("^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -112,6 +120,7 @@ func version_view(vid: String) -> Pack:
 			p._files[str(f)] = _files[str(look[f])]
 	p.manifest = manifest.duplicate(true)
 	p.manifest.rules_hash = str(v.get("rules_hash", ""))
+	p._era = str(v.get("era", ""))
 	return p
 
 
@@ -144,7 +153,63 @@ func builtin() -> bool:
 
 
 func has(file: String) -> bool:
-	return _files.has(file)
+	return not _from(file).is_empty()
+
+
+## A media extension pack (manifest `kind` "media", docs/packs/format.md §14): pictures, sounds, music, voice and ui/
+## looks for the game `extends_id()`, no rules.
+func is_media() -> bool:
+	return str(manifest.get("kind", "")) == "media"
+
+
+## The game a media extension is for ("" for a game).
+func extends_id() -> String:
+	return str(manifest.get("extends", "")) if is_media() else ""
+
+
+## The extensions this pack (a version view: its version) reads from: its pack's, but those whose `versions` range
+## leaves the version out.
+func media() -> Array:
+	var all: Array = whole().extensions
+	if version_id == "":
+		return all
+	if is_same(_media_of, all):
+		return _media
+	var ids: Array = versions().map(func(v): return str(v.get("id", "")) if v is Dictionary else "")
+	var at := ids.find(version_id)
+	_media_of = all  # (Packs gives a pack a new list when its extensions change)
+	_media = all.filter(func(e: Pack):
+		var r = e.manifest.get("versions")
+		if not r is Dictionary or at < 0:
+			return true
+		var lo := ids.find(str(r.get("from", "")))
+		var hi := ids.find(str(r.get("to", "")))
+		return (lo < 0 or lo <= at) and (hi < 0 or at <= hi))
+	return _media
+
+
+## Where a file of this pack is: [pack, its path there] ([] when nowhere): a version's era look from the first
+## extension that has it, else the pack's own file, else the first extension's (docs/packs/format.md §14; the same
+## as tools/pack.py with_media).
+func _from(file: String) -> Array:
+	var exts := media()
+	if _era != "":
+		for e: Pack in exts:
+			var look = e.manifest.get("looks", {})
+			look = look.get(_era) if look is Dictionary else null
+			if look is Dictionary and look.has(file) and e._files.has(str(look[file])):
+				return [e, str(look[file])]
+	if _files.has(file):
+		return [self, file]
+	for e: Pack in exts:
+		if e._files.has(file):
+			return [e, file]
+	return []
+
+
+## Drops what was read through the extensions (Packs calls it when they change).
+func media_changed() -> void:
+	_json = {}
 
 
 ## Whether a set ("art", "sound", "music") of this pack can be used here: a local set (made from the
@@ -154,7 +219,7 @@ func set_usable(kind: String, s: Dictionary) -> bool:
 		return true
 	var top: String = {"art": "art", "sound": "sounds", "music": "music"}.get(kind, kind)
 	var prefix := "%s/%s/" % [top, str(s.get("id", ""))]
-	return _files.keys().any(func(f: String): return f.begins_with(prefix))
+	return ([self] + media()).any(func(p: Pack): return p._files.keys().any(func(f: String): return f.begins_with(prefix)))
 
 
 func files() -> Array:
@@ -163,7 +228,14 @@ func files() -> Array:
 	return out
 
 
+## A file of the pack or of its media extensions (_from).
 func read(file: String) -> PackedByteArray:
+	var at := _from(file)
+	return at[0]._read_own(at[1]) if not at.is_empty() else PackedByteArray()
+
+
+## A file of this pack's own.
+func _read_own(file: String) -> PackedByteArray:
 	if _zip == null or not _files.has(file):
 		return PackedByteArray()
 	return _zip.read_file(_files[file])
@@ -253,10 +325,16 @@ func description(lang := "") -> String:
 	return text_of(manifest.get("description", {}), lang)
 
 
-## The art, sound or music sets ("art", "sound", "music"): [{id, name?, default?, local?}].
+## The art, sound or music sets ("art", "sound", "music"): [{id, name?, default?, local?}], the pack's and then its
+## media extensions' (a set id once).
 func sets(kind: String) -> Array:
-	var s = manifest.get(kind + "_sets", [])
-	return s if s is Array else []
+	var out := []
+	for p: Pack in [self] + media():
+		var s = p.manifest.get(kind + "_sets", [])
+		for x in s if s is Array else []:
+			if x is Dictionary and not out.any(func(y): return y.id == x.get("id")):
+				out.append(x)
+	return out
 
 
 func default_set(kind: String) -> String:
@@ -306,7 +384,7 @@ func stream(file: String) -> AudioStream:
 func find(folder: String, name: String, exts: Array) -> String:
 	for e in exts:
 		var f := "%s/%s.%s" % [folder, name, e]
-		if _files.has(f):
+		if has(f):
 			return f
 	return ""
 
@@ -327,7 +405,7 @@ func content_hash() -> String:
 	if _content_hash == "":
 		var items := []
 		for f in files():
-			items.append([f, read(f)])
+			items.append([f, _read_own(f)])
 		_content_hash = Pack.digest("cardpack-content/1", items)
 	return _content_hash
 
@@ -343,7 +421,7 @@ func computed_rules_hash() -> String:
 		var items := []
 		for f in files():
 			if Pack.is_rules_file(f):
-				items.append([f, Pack.normalized(f, read(f))])
+				items.append([f, Pack.normalized(f, _read_own(f))])
 		_rules_hash = Pack.digest("cardpack-rules/1", items)
 	return _rules_hash
 
@@ -457,7 +535,7 @@ func problems(deep := true) -> Array:
 			out.append("not a version's file: " + f.left(80))
 		elif parts.size() > 1 and parts[0] != "versions" and not DIRS.has(parts[0]):
 			out.append("unknown folder: " + parts[0])
-		var n := read(f).size() if deep and not f.get_extension().to_lower() in IMAGE_EXT + AUDIO_EXT else 0
+		var n := _read_own(f).size() if deep and not f.get_extension().to_lower() in IMAGE_EXT + AUDIO_EXT else 0
 		total += n
 		if n > LIMITS.file:
 			out.append("too big: " + f)
@@ -467,8 +545,17 @@ func problems(deep := true) -> Array:
 		out.append("unknown format %s" % str(manifest.get("format", "?")))
 	if _id_re.search(id()) == null:
 		out.append("bad id")
+	if is_media():
+		if _id_re.search(extends_id()) == null or extends_id() == id():
+			out.append("a media extension names the game it is for (extends)")
+		for f: String in _files:
+			if not f in ["manifest.json", "README.md", "CREDITS.md", "LICENSE.txt"] and not f.get_slice("/", 0) in MEDIA_DIRS:
+				out.append("not media: " + f.left(80))
+		return out
+	elif manifest.has("kind") and str(manifest.kind) != "game":
+		out.append("unknown kind %s" % str(manifest.kind))
 	for need in ["rules.json", "cards.json"]:
-		if not has(need):
+		if not _files.has(need):
 			out.append(need + " is missing")
 	if out.is_empty() and deep and computed_rules_hash() != rules_hash():
 		out.append("rules_hash does not match the files")

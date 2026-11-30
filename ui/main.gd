@@ -241,7 +241,7 @@ func show_versions(p: Pack) -> VersionsView:
 func enter_game(p: Pack) -> MainMenu:
 	var sets := {}
 	if mode == "server" and server_link:
-		for kind in ["art", "music"]:
+		for kind in ["art", "sound", "music"]:
 			var v := server_link.game_setting(p, kind)
 			if v != "":
 				sets[kind] = v

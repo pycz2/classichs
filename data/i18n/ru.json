@@ -1389,5 +1389,8 @@
 "A minion lands": "Существо выходит на поле",
 "A click": "Щелчок",
 "The card back": "Рубашка карт",
-"The game's logo": "Логотип игры"
+"The game's logo": "Логотип игры",
+"Pictures and sounds": "Картинки и звуки",
+"Pictures and sounds for %s": "Картинки и звуки для игры %s",
+"Its game is not on this device: %s": "Игры, для которой они сделаны, нет на этом устройстве: %s"
 }

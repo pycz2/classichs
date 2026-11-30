@@ -1389,5 +1389,8 @@
 "A minion lands": "Un esbirro aterriza",
 "A click": "Un clic",
 "The card back": "El dorso de las cartas",
-"The game's logo": "El logotipo del juego"
+"The game's logo": "El logotipo del juego",
+"Pictures and sounds": "Imágenes y sonidos",
+"Pictures and sounds for %s": "Imágenes y sonidos para %s",
+"Its game is not on this device: %s": "Su juego no está en este dispositivo: %s"
 }

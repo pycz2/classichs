@@ -6,6 +6,8 @@ extends RefCounted
 ## (user://packs/index.json). One pack is active: the interface shows its cards,
 ## texts, art, sounds and music, and its games are played. Of a pack with versions (docs/packs/format.md §13)
 ## the chosen version is active: active() is its view (Pack.version_view), a pack of its own to the rest of the client.
+## A game's media extension packs (docs/packs/format.md §14: pictures, sounds, music, looks; no rules) are not games:
+## all() leaves them out, extensions(p) lists a game's, and the game reads their files and sets (Pack.extensions).
 
 const BUILTIN_DIR := "res://packs"
 ## Classic 2014, the old Classic pack (the rules the engine has built in; the player's decks of before the megapack).
@@ -18,7 +20,7 @@ static var builtin_files: Array = []
 ## Tests point it at their own folder.
 static var user_dir := "user://packs"
 
-static var _list: Array = []  # Pack, built-in first
+static var _list: Array = []  # Pack (games and media extensions), built-in first
 static var _active: Pack  # one of _list (a whole pack, never a version view)
 static var _view: Pack  # the chosen version of _active when it has versions
 ## Called after the active pack (or its art, sound or music set) changed: caches reset.
@@ -47,11 +49,47 @@ static func _save_index(d: Dictionary) -> void:
 		f.store_string(JSON.stringify(d, " "))
 
 
-## Every pack there is: built-in first (the default game at the top), then the others by when they came.
+## Every game there is: built-in first (the default game at the top), then the others by when they came (not the media
+## extensions: extensions()).
 static func all() -> Array:
+	return _every().filter(func(p: Pack): return not p.is_media())
+
+
+## Every pack file there is, the games' media extensions too.
+static func _every() -> Array:
 	if _list.is_empty():
 		_scan()
 	return _list.duplicate()
+
+
+## The media extensions installed for a game (by its id), built-in first, then by when they came.
+static func extensions(p: Pack) -> Array:
+	var id := p.whole().id()
+	return _every().filter(func(e: Pack): return e.is_media() and e.extends_id() == id)
+
+
+## The game a media extension is for, when it is on this device (null when not; the active one when it is that game).
+static func base_of(e: Pack) -> Pack:
+	if active() and active().whole().id() == e.extends_id():
+		return active().whole()
+	for p: Pack in all():
+		if p.id() == e.extends_id():
+			return p
+	return null
+
+
+## Gives every game its extensions (after the list changed): what was read through them is read again.
+static func _attach() -> void:
+	for p: Pack in _list:
+		if not p.is_media():
+			var mine := extensions(p)
+			if mine != p.extensions:
+				p.extensions = mine
+				p.media_changed()
+				if p == _active:
+					_view = null
+					_pictures = {}
+					_changed()
 
 
 static func _scan() -> void:
@@ -79,6 +117,7 @@ static func _scan() -> void:
 			p.server = str(e.get("server", ""))
 			others.append(p)
 	_list = builtin + others
+	_attach()
 
 
 ## The content hash of a built-in pack, remembered in the index (it is costly to compute).
@@ -214,14 +253,15 @@ static func enter(p: Pack, sets := {}) -> void:
 		Fonts.restyle()
 	var was := server_sets
 	server_sets = sets
-	for kind in ["art", "music"]:
+	for kind in ["art", "sound", "music"]:
 		if str(was.get(kind, "")) != str(sets.get(kind, "")):
 			_set_changed(kind)
 
 
-## rules_hash: the pack's, when known: only packs of those rules can be it (no others get hashed).
+## rules_hash: the pack's, when known: only packs of those rules can be it (no others get hashed). A media extension
+## too (its rules_hash is "").
 static func find(content_hash_: String, rules_hash := "") -> Pack:
-	for p: Pack in all():
+	for p: Pack in _every():
 		if (rules_hash == "" or p.rules_hash() == rules_hash) and content_hash(p) == content_hash_:
 			return p
 	return null
@@ -266,7 +306,7 @@ static func choice(p: Pack, kind: String) -> String:
 	var mine: Dictionary = Settings.data.get("pack_sets", {}).get(p.id(), {}) if Settings.data.get("pack_sets") is Dictionary else {}
 	if mine.has(kind):
 		return str(mine[kind])
-	if kind == "sound" and not p.builtin():  # the pack's own local sound set (card sounds, legendaries' music) unless one is picked
+	if kind == "sound":  # a local sound set of the pack or an extension (card sounds, legendaries' music) unless one is picked
 		for s in p.sets(kind):
 			if s.get("local", false) and p.set_usable(kind, s):
 				return str(s.id)
@@ -313,7 +353,7 @@ static func store(tmp: String, check: Dictionary, origin: String, extra := {}, w
 		return {"error": ERRORS[2]}
 	var bad := [str(check.error)] if check.has("error") else p.problems(false)
 	var h := str(check.get("content_hash", ""))
-	if bad.is_empty() and str(check.get("rules_hash", "")) != p.rules_hash():
+	if bad.is_empty() and not p.is_media() and str(check.get("rules_hash", "")) != p.rules_hash():
 		bad.append("rules_hash does not match the files")
 	if bad.is_empty() and want_hash != "" and h != want_hash:
 		bad.append("the pack differs from the one offered")
@@ -342,6 +382,7 @@ static func store(tmp: String, check: Dictionary, origin: String, extra := {}, w
 	out.server = str(extra.get("server", ""))
 	if not _list.is_empty():
 		_list.append(out)
+		_attach()  # (a media extension: its game has its sets now)
 	return {"pack": out}
 
 
@@ -375,6 +416,9 @@ static func remove(p: Pack) -> bool:
 	p.close()
 	DirAccess.remove_absolute(p.path)
 	_list.erase(p)
+	if p.is_media():  # its sets leave its game
+		_attach()
+		return true
 	if not all().any(func(x: Pack): return x.id() == p.id()):  # its decks on this device go with it
 		DeckStore.delete_for(p.id(), p.versions())
 	if p == _active:

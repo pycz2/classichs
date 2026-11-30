@@ -1100,5 +1100,8 @@
   "This server is suspended by the host",
   "This server is not available now: try later",
   "This server has no room for new players",
-  "This server was deleted"
+  "This server was deleted",
+  "Pictures and sounds",
+  "Pictures and sounds for %s",
+  "Its game is not on this device: %s"
 ]

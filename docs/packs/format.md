@@ -11,7 +11,7 @@ Related pages: [rules.md](rules.md) (`rules.json`), [cards.md](cards.md)
 (`cards.json`, locales, layout), [fx.md](fx.md) (visual effects), [lua.md](lua.md)
 (the Lua subset of card scripts), [api.md](api.md) (the engine API and hooks of card scripts);
 §11 below: the interface theme (`ui/theme.json`); §12: the tutorial (`tutorial.json`) and scene effects; §13: a pack
-with versions. Machine-readable: [schema/](schema/) (JSON Schemas,
+with versions; §14: media extension packs (a game's pictures, sounds and music in packs of their own). Machine-readable: [schema/](schema/) (JSON Schemas,
 the engine vocabulary `keywords.json`, the effect catalog `fx.json`).
 Tool: `tools/pack.py` (build, check, info, hash; see the end of this page).
 
@@ -96,6 +96,7 @@ The Lua limits (steps, depth, table and string size) are in `lua.md` (D5).
 | `fx` | [name] | Written by the build: every effect name and element the cards use (the client can tell what it lacks). |
 | `rules_hash` | 64 hex | Written by the build; `check` recomputes it. A pack with versions: the default version's. |
 | `versions`, `default_version` | §13 | A pack with versions: the list of its versions and the one played without a choice. |
+| `kind` | `"game"` or `"media"` | Optional: `"media"` is a media extension of the pack `extends` names (§14; its own schema). |
 
 The manifest is not part of `rules_hash`, so names, colours and art sets never
 split players.
@@ -659,3 +660,59 @@ every base pack's (the default version's base first), with the pack source's own
 them; the manifest takes what the source leaves out (languages, colours…) from the default version's base pack, and
 the art, sound and music sets and set marks of all of them.
 
+
+## 14. Media extension packs
+
+A game's pictures, sounds, music and looks may come in packs of their own: a **base pack** carries the rules and a
+small default look (Classic: the rules of every version, our generated sounds and music, its theme, set marks and tile;
+the client draws the cards and its own backdrops), and **media extensions** made for it carry the rest. A player
+installs a base and any extensions for it (a file, a server, another player); the game's art, sound and music choice
+(the library, a server's game list, the settings) offers the sets of the base and of every installed extension.
+Deleting an extension takes its sets away; a base alone plays with its own look. Design:
+`docs/superpowers/specs/2026-11-30-ladder-extensions-storage.md` §2.
+
+- An extension is a `.cardpack` whose `manifest.json` has `"kind": "media"` and `"extends": "<the base pack's id>"`
+  (schema: [schema/media.schema.json](schema/media.schema.json)). A game's manifest has no `kind` (or `"game"`).
+- It holds only media: `art/<set>/`, `sounds/<set>/`, `music/<set>/`, `voice/`, `ui/` (pictures, `ui/eras/<era>/`,
+  fonts) and `README.md`, `CREDITS.md`, `LICENSE.txt`; no `rules.json`, `cards.json`, `scripts/`, `missions/`,
+  `locales/`, `layout/`, `decks/`, `tutorial.json` or `versions/`. It has no `rules_hash`: it never changes how the
+  game plays, so it never splits players (each plays with the looks he has).
+- `art_sets`, `sound_sets`, `music_sets` as a game's (§2), for its folders; a set id must not be one of its base's.
+  `files` as §13 (each picture, sound and font stored once). `redistributable` as a game's.
+- `versions` (optional): `{"from": "<version id>", "to": "<version id>"}` of its base (format §13; either end may be
+  left out): the versions it is made for. A version outside it does not see it.
+- `looks` (optional): `{"<era>": {"ui/board.jpg": "ui/eras/naxx/board.jpg", …}}`: the look of the base's versions of
+  that era (their manifest `era`): a path in the version's view -> the extension's file.
+- **What a game sees** (the client's `Pack`, `tools/pack.py` `with_media`): of a version, the first extension's file
+  its `looks` of the version's era names; else the base's own file (a version's view, §13); else the file of the first
+  extension that has it (built-in extensions first, then by when they came). So Classic's versions look like their
+  expansions with `hs-eras-media`, and like Classic's own default without it.
+- A base never needs an extension, and an extension never copies its base's files.
+
+**Building one.** A pack source's `recipe.json` may take extensions out of the pack it builds:
+
+```json
+"media": [{"name": "eras-media", "manifest": "media/eras-media.json",
+           "take": ["art/*", "music/open/*", "ui/eras/*.jpg", "ui/menu.jpg", "ui/board.jpg", "ui/library.jpg", "ui/result_*.jpg"]}]
+```
+
+`take` are globs of the built pack's media paths (a set goes whole, never a rules file); those files leave the pack
+with their sets and the versions' looks that name them (a version's `files` -> the extension's `looks` of its era);
+`manifest` is the extension's own manifest (id, names, licence; the builder adds `kind` and `extends`). `tools/pack.py
+build packs/eras -o packs/eras.cardpack` writes `packs/eras-media.cardpack` next to it and checks it against the
+base. A local one from the builder's own folders (never distributed: its sets are `local`, `redistributable` false):
+
+```sh
+tools/pack.py media packs/eras.cardpack -o ~/mine.cardpack --id my.classic.media --name "My pictures" \
+    [--art-set custom=~/pics] [--sound-set original=~/sounds] [--music-set original=~/music] [--voice ~/voice]
+tools/pack.py check ~/mine.cardpack --base packs/eras.cardpack    # an extension against its base
+```
+
+(`tools/fetch_set_assets.py --set eras --build` makes the owner's `~/ClassicHS-local/classic-blizzard-media.cardpack`
+this way.) `check` refuses a rule, text or deck file, a missing or wrong `extends`, a look that is not in it, a picture,
+sound or font twice; with `--base`: a base that is an extension, a set id of the base, a version the base does not
+have, a file with the same bytes as the base's (a picture of no card of the base: a warning).
+
+**Servers** host extensions as packs (a player's upload and the admin's): one is taken only when the server has its
+base game; the `packs` list gives it with `"extends": "<base id>"` and no `rules_hash`; clients download it as a pack
+(`GET /packs/<content_hash>.cardpack`) and list it under its game. The engine: `pack::media_base(files)`.
