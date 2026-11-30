@@ -399,9 +399,10 @@ async fn tournament_chats_page() {
     classichs_server::chat::send(&state, 0, victim, "tournaments", "hello").await.unwrap();
     let l = call(&app, get("/admin/api/chats", &session)).await.json();
     assert_eq!((l["chats"][0]["channel"].as_str(), l["chats"][0]["count"].as_i64()), (Some("tournaments"), Some(1)), "{l}");
-    // the admin writes as the admin, and deletes
+    // the admin writes as the admin (players see the tag, never the name), and deletes
     let r = call(&app, post("/admin/api/chats/tournaments", &session, Some(&csrf), json!({"text": "be nice"}))).await;
-    assert_eq!((r.status, r.json()["msg"]["mark"].as_str(), r.json()["msg"]["from"].as_str()), (StatusCode::OK, Some("admin"), Some("root")), "{}", r.body);
+    let root_tag = db::account_by_name(&state.db, "root").await.unwrap().unwrap().tag.unwrap();
+    assert_eq!((r.status, r.json()["msg"]["mark"].as_str(), r.json()["msg"]["from"].as_str()), (StatusCode::OK, Some("admin"), Some(root_tag.as_str())), "{}", r.body);
     let hello = cm::Entity::find().one(&state.db).await.unwrap().unwrap().id;
     let path = format!("/admin/api/chat_messages/{hello}/delete");
     assert_eq!(call(&app, post(&path, &session, None, json!({}))).await.status, StatusCode::FORBIDDEN, "CSRF");

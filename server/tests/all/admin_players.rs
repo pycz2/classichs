@@ -91,7 +91,7 @@ async fn setup() -> (AppRef, axum::Router, i64) {
 /// The player online: what the server pushes to them.
 fn online(state: &AppRef, id: i64, name: &str) -> UnboundedReceiver<Out> {
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
-    state.hub().attach(id, 0, name, tx);
+    state.hub().attach(id, 0, name, name, tx);
     rx
 }
 
@@ -251,8 +251,10 @@ async fn settings_and_tag() {
     assert_eq!(root.post(&app, &path, json!({"tag": "taken1"})).await.status, StatusCode::CONFLICT, "ignoring case");
     assert_eq!(root.post(&app, &path, json!({"tag": "Victim7"})).await.status, StatusCode::OK);
     assert_eq!(pushed(&mut rx, "me").await["me"]["tag"], "Victim7");
+    // none given: a new generated one (every account has a tag)
     assert_eq!(root.post(&app, &path, json!({"tag": ""})).await.status, StatusCode::OK);
-    assert_eq!(pushed(&mut rx, "me").await["me"]["tag"], Value::Null);
+    let tag = pushed(&mut rx, "me").await["me"]["tag"].as_str().unwrap().to_string();
+    assert!(tag.starts_with("Player") && classichs_server::auth::valid_tag(&tag), "{tag}");
     assert_eq!(admin_events(&app, &root, "tag").await.len(), 3);
 }
 

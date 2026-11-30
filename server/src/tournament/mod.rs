@@ -287,11 +287,12 @@ async fn insert_match(app: &AppRef, m: tmatch::Model) -> Res<tmatch::Model> {
     Ok(am.insert(&app.db).await?)
 }
 
-async fn names(c: &impl ConnectionTrait, ids: impl IntoIterator<Item = i64>) -> Res<HashMap<i64, String>> {
+/// The accounts' tags (`public`: what players see) or names (the admin panel, the event log).
+async fn names(c: &impl ConnectionTrait, ids: impl IntoIterator<Item = i64>, public: bool) -> Res<HashMap<i64, String>> {
     let mut ids: Vec<i64> = ids.into_iter().collect();
     ids.sort_unstable();
     ids.dedup();
-    Ok(crate::ws::accounts_in_order(c, &ids).await?.into_iter().map(|a| (a.id, a.name)).collect())
+    Ok(crate::ws::accounts_in_order(c, &ids).await?.into_iter().map(|a| (a.id, if public { crate::db::tag(&a) } else { a.name })).collect())
 }
 
 async fn pack_name(app: &AppRef, hash: &str) -> String {
@@ -308,7 +309,7 @@ fn summary(t: &tour::Model, entrants: usize, joined: bool, creator: &str, pack_n
 /// The whole tournament as `viewer` sees it (`viewer` None: the admin panel, every deck shown).
 async fn full_json(app: &AppRef, t: &T, viewer: Option<i64>) -> Res<Value> {
     let now = now_ms();
-    let names = names(&app.db, t.es.iter().map(|e| e.account).chain([t.t.creator])).await?;
+    let names = names(&app.db, t.es.iter().map(|e| e.account).chain([t.t.creator]), viewer.is_some()).await?;
     let name = |a: Option<i64>| a.map(|a| names.get(&a).cloned().unwrap_or_else(|| "?".into()));
     let st = t.standings();
     let outs = t.outs();
@@ -398,7 +399,7 @@ fn t_match_msg(t: &T, m: &tmatch::Model, side: usize, names: &HashMap<i64, Strin
 /// Sends `t_match` to both sides of the matches given, then `tournament` to its watchers.
 async fn push(app: &AppRef, t: &T, matches: &HashSet<i64>) -> Res<()> {
     if !matches.is_empty() {
-        let names = names(&app.db, t.es.iter().map(|e| e.account)).await?;
+        let names = names(&app.db, t.es.iter().map(|e| e.account), true).await?;
         let hub = app.hub();
         for m in t.ms.iter().filter(|m| matches.contains(&m.id)) {
             for (side, p) in [m.a, m.b].into_iter().enumerate() {
@@ -872,7 +873,7 @@ async fn finish(app: &AppRef, t: &mut T, now: i64) -> Res<()> {
     }
     t.t.status = "finished".into();
     t.t.ended = now;
-    let names = names(&app.db, players).await?;
+    let names = names(&app.db, players, false).await?;
     let top: Vec<String> = t.es.iter().filter(|e| e.place == 1).filter_map(|e| names.get(&e.account).cloned()).collect();
     ev(app, &t.t, format!("Tournament {} finished: won by {}", t.t.name, top.join(", ")));
     Ok(())
@@ -1022,7 +1023,7 @@ pub async fn handle(app: &AppRef, sub: i64, me: i64, v: &Value) -> Res<()> {
             watch(app, t.t.id, me);
             send(app, me, json!({"t": "tournament", "tournament": full_json(app, &t, Some(me)).await?}));
             // the player's match step, if one waits (a reconnect)
-            let names = names(&app.db, t.es.iter().map(|e| e.account)).await?;
+            let names = names(&app.db, t.es.iter().map(|e| e.account), true).await?;
             for m in t.ms.iter().filter(|m| t.t.status == "running" && BUSY.contains(&m.status.as_str())) {
                 if let Some(side) = [m.a, m.b].iter().position(|p| *p == Some(me)) {
                     send(app, me, t_match_msg(&t, m, side, &names));
@@ -1068,7 +1069,7 @@ async fn list(app: &AppRef, sub: i64, me: i64, tab: &str) -> Res<()> {
     };
     let rows = q.limit(100).all(&app.db).await?;
     let es = entrant::Entity::find().filter(entrant::Column::Tournament.is_in(rows.iter().map(|r| r.id))).all(&app.db).await?;
-    let names = names(&app.db, rows.iter().map(|r| r.creator).chain(es.iter().filter(|e| e.place == 1).map(|e| e.account))).await?;
+    let names = names(&app.db, rows.iter().map(|r| r.creator).chain(es.iter().filter(|e| e.place == 1).map(|e| e.account)), true).await?;
     let mut list = vec![];
     for r in &rows {
         let n = es.iter().filter(|e| e.tournament == r.id).count();
@@ -1268,7 +1269,8 @@ async fn change(app: &AppRef, me: i64, kind: &str, v: &Value, id: i64, now: i64)
                 return Err(no("Leaving ended a minute before the start"));
             }
             let who = v["name"].as_str().unwrap_or("");
-            let account = crate::db::id_by_name(&app.db, who).await?.filter(|a| t.bots.contains_key(a)).ok_or_else(|| no("No such bot in this tournament"))?;
+            // (the bot's tag, as the entrants show it)
+            let account = crate::db::account_by_tag(&app.db, who).await?.map(|a| a.id).filter(|a| t.bots.contains_key(a)).ok_or_else(|| no("No such bot in this tournament"))?;
             entrant::Entity::delete_by_id((id, account)).exec(&app.db).await?;
             t.es.retain(|e| e.account != account);
             t.bots.remove(&account);
@@ -1384,7 +1386,7 @@ pub async fn admin_list(app: &AppRef, sub: i64, status: Option<&str>) -> Result<
     }
     let rows = q.limit(500).all(&app.db).await?;
     let es = entrant::Entity::find().filter(entrant::Column::Tournament.is_in(rows.iter().map(|r| r.id))).all(&app.db).await?;
-    let names = names(&app.db, rows.iter().map(|r| r.creator).chain(es.iter().filter(|e| e.place > 0 && e.place <= 3).map(|e| e.account)))
+    let names = names(&app.db, rows.iter().map(|r| r.creator).chain(es.iter().filter(|e| e.place > 0 && e.place <= 3).map(|e| e.account)), false)
         .await
         .map_err(|TErr(_, e)| DbErr::Custom(e))?;
     let mut list = vec![];

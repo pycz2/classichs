@@ -49,12 +49,14 @@ fn std_server() -> Timers {
 struct C {
     ws: Ws,
     token: String,
+    /// Every text message `want` read (what a player got: the privacy checks).
+    log: String,
 }
 
 impl C {
     async fn connect(addr: SocketAddr) -> C {
         let (ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}/")).await.unwrap();
-        C { ws, token: String::new() }
+        C { ws, token: String::new(), log: String::new() }
     }
 
     async fn send(&mut self, v: Value) {
@@ -71,6 +73,8 @@ impl C {
                 .unwrap_or_else(|| panic!("closed while waiting for {t}"))
                 .unwrap();
             if let Message::Text(s) = m {
+                self.log.push_str(s.as_str());
+                self.log.push('\n');
                 let v: Value = serde_json::from_str(s.as_str()).unwrap();
                 if v["t"] == t {
                     return v;
@@ -88,6 +92,11 @@ impl C {
         assert_eq!(a["me"]["user"], name);
         assert_eq!(a["me"]["rank"]["rank"], 25);
         c.token = a["token"].as_str().unwrap().to_string();
+        // (the tests know the players by their names: each takes it as the tag other players see)
+        if classichs_server::auth::valid_tag(name) {
+            c.send(json!({"t": "set_tag", "tag": name})).await;
+            c.want("me").await;
+        }
         c
     }
 }
@@ -443,11 +452,13 @@ async fn rejoin_and_disconnect() {
     assert_eq!((g["result"].as_str(), g["reason"].as_str()), (Some("win"), Some("disconnect")));
 }
 
+/// Friends, messages, invites and a friendly game; the account names are private: the other player only ever
+/// gets the tag (the names here are not tags, so the test players keep them apart).
 #[tokio::test]
 async fn social_and_friendly_invite() {
     let (addr, app) = server(std_server()).await;
-    let mut a = C::register(addr, "mona").await;
-    let mut b = C::register(addr, "ned").await;
+    let mut a = C::register(addr, "mona_p").await;
+    let mut b = C::register(addr, "ned_p").await;
     a.send(json!({"t": "set_tag", "tag": "Mona"})).await;
     assert_eq!(a.want("me").await["me"]["tag"], "Mona");
     b.send(json!({"t": "set_tag", "tag": "mONA"})).await;
@@ -455,19 +466,24 @@ async fn social_and_friendly_invite() {
     b.send(json!({"t": "set_tag", "tag": "Ned"})).await;
     b.want("me").await;
     a.send(json!({"t": "friend_add", "tag": "ned"})).await;
-    assert_eq!(a.want("friends").await["requests_out"][0]["user"], "ned");
-    assert_eq!(b.want("friends").await["requests_in"][0]["user"], "mona");
+    assert_eq!(a.want("friends").await["requests_out"][0]["user"], "Ned");
+    assert_eq!(b.want("friends").await["requests_in"][0]["user"], "Mona");
     b.send(json!({"t": "friend_accept", "user": "mona"})).await;
     let f = b.want("friends").await;
-    assert_eq!(f["list"][0]["user"], "mona");
+    assert_eq!(f["list"][0]["user"], "Mona");
     assert_eq!(f["list"][0]["online"], true);
     a.want("friends").await;
     a.send(json!({"t": "msg", "to": "ned", "text": "hi"})).await;
     a.want("msg_sent").await;
     let m = b.want("msg").await;
-    assert_eq!((m["from"].as_str(), m["text"].as_str()), (Some("mona"), Some("hi")));
+    assert_eq!((m["from"].as_str(), m["text"].as_str()), (Some("Mona"), Some("hi")));
     b.send(json!({"t": "history", "with": "mona"})).await;
-    assert_eq!(b.want("history").await["list"][0]["text"], "hi");
+    let h = b.want("history").await;
+    assert_eq!((h["list"][0]["text"].as_str(), h["list"][0]["from"].as_str()), (Some("hi"), Some("Mona")));
+    a.send(json!({"t": "history", "with": "Ned"})).await;
+    assert_eq!(a.want("history").await["list"][0]["from"], "Mona", "the own messages: the own tag");
+    b.send(json!({"t": "chats"})).await;
+    assert_eq!(b.want("chats").await["list"][0]["with"], "Mona");
     a.send(json!({"t": "msg", "to": "ned", "text": ""})).await;
     assert_eq!(a.want("error").await["code"], "bad_text");
 
@@ -480,9 +496,14 @@ async fn social_and_friendly_invite() {
     // Friendly game by invite; a concede ends it.
     a.send(json!({"t": "invite", "to": "ned", "deck": deck("MAGE")})).await;
     a.want("invited").await;
-    assert_eq!(b.want("invite").await["from"], "mona");
+    assert_eq!(b.want("invite").await["from"], "Mona");
     b.send(json!({"t": "invite_accept", "from": "mona", "deck": deck("WARRIOR")})).await;
     let mut t = Table::matched(&app, [(a, deck("MAGE")), (b, deck("WARRIOR"))], "friendly").await;
+    for p in 0..2 {
+        t.p[p].c.send(json!({"t": "me"})).await;
+        let me = t.p[p].c.want("me").await;
+        assert!(me["me"]["user"].as_str().is_some_and(|u| u.ends_with("_p")), "the own name is the player's: {me}");
+    }
     t.act(1, json!({"type": "concede", "player": 1})).await;
     let g = t.p[0].c.want("game_over").await;
     assert_eq!((g["result"].as_str(), g["reason"].as_str()), (Some("win"), Some("over")));
@@ -491,16 +512,26 @@ async fn social_and_friendly_invite() {
     let mona_first = t.p[0].deck["hero"] == "HERO_08";
     let [P { c: x, .. }, P { c: y, .. }] = t.p;
     let (mut a, mut b) = if mona_first { (x, y) } else { (y, x) };
+    // the replays: tags
+    b.send(json!({"t": "replays"})).await;
+    let r = b.want("replays").await;
+    assert_eq!(r["list"][0]["opponent"], "Mona", "{r}");
+    b.send(json!({"t": "replay", "game": r["list"][0]["game"]})).await;
+    let d = b.want("replay").await;
+    assert!(d["data"]["players"].as_array().unwrap().iter().all(|p| p["name"] == "Mona" || p["name"] == "Ned"), "{d}");
 
     // A block ends the friendship and stops messages and invites.
     b.send(json!({"t": "block", "user": "mona"})).await;
-    assert_eq!(b.want("friends").await["blocked"][0]["user"], "mona");
+    assert_eq!(b.want("friends").await["blocked"][0]["user"], "Mona");
     a.send(json!({"t": "msg", "to": "ned", "text": "hello?"})).await;
     assert_eq!(a.want("error").await["code"], "not_friends");
     a.send(json!({"t": "friend_add", "tag": "Ned"})).await;
     assert_eq!(a.want("error").await["code"], "not_found");
     a.send(json!({"t": "invite", "to": "ned", "deck": deck("MAGE")})).await;
     assert_eq!(a.want("error").await["code"], "not_friends");
+    // Nothing either player got names the other one.
+    assert!(!a.log.contains("ned_p"), "Mona got Ned's name:\n{}", a.log);
+    assert!(!b.log.contains("mona_p"), "Ned got Mona's name:\n{}", b.log);
 }
 
 #[tokio::test]
@@ -541,6 +572,13 @@ async fn arena_run() {
     assert_eq!(t.p[1].c.want("game_over").await["arena"]["wins"], 1);
     t.p[0].c.send(json!({"t": "arena_retire"})).await;
     assert_eq!(t.p[0].c.want("arena").await["state"], Value::Null);
+    // the retired run is kept for the Arena ladder (the other one goes on)
+    let runs = classichs_server::entity::arena_run::Entity::find().all(&app.db).await.unwrap();
+    assert_eq!(runs.iter().map(|r| (r.wins, r.losses)).collect::<Vec<_>>(), [(0, 1)]);
+    assert!(runs[0].hero.starts_with("HERO_") && !runs[0].pack.is_empty(), "{runs:?}");
+    t.p[0].c.send(json!({"t": "ladder", "mode": "arena"})).await;
+    let l = t.p[0].c.want("ladder").await;
+    assert_eq!((l["total"].as_u64(), l["me"]["runs"].as_i64(), l["me"]["place"].clone()), (Some(1), Some(1), Value::Null), "{l}");
 }
 
 #[tokio::test]
@@ -604,6 +642,8 @@ async fn presence_chats_and_read() {
     let mut a = C::connect(addr).await;
     a.send(json!({"t": "register", "user": "uma", "password": "password123"})).await;
     let token = a.want("auth").await["token"].as_str().unwrap().to_string();
+    a.send(json!({"t": "set_tag", "tag": "uma"})).await;
+    a.want("me").await;
     let mut b = C::register(addr, "vic").await;
     b.send(json!({"t": "set_tag", "tag": "Vic"})).await;
     b.want("me").await;
@@ -611,7 +651,7 @@ async fn presence_chats_and_read() {
     b.want("friends").await;
     b.send(json!({"t": "friend_accept", "user": "uma"})).await;
     let p = a.want("presence").await;
-    assert_eq!((p["user"].as_str(), p["online"].as_bool(), p["status"].as_str()), (Some("vic"), Some(true), Some("online")));
+    assert_eq!((p["user"].as_str(), p["online"].as_bool(), p["status"].as_str()), (Some("Vic"), Some(true), Some("online")));
     assert_eq!(b.want("presence").await["user"], "uma");
 
     // No messages yet; then two, unread until read.
@@ -630,7 +670,7 @@ async fn presence_chats_and_read() {
     b.send(json!({"t": "chats"})).await;
     let c = b.want("chats").await;
     assert_eq!(c["list"][0]["unread"], 2);
-    assert_eq!((c["list"][0]["last"]["from"].as_str(), c["list"][0]["last"]["text"].as_str()), (Some("vic"), Some("hi")));
+    assert_eq!((c["list"][0]["last"]["from"].as_str(), c["list"][0]["last"]["text"].as_str()), (Some("Vic"), Some("hi")));
     a.send(json!({"t": "chats"})).await;
     assert_eq!(a.want("chats").await["list"][0]["unread"], 1);
     b.send(json!({"t": "read", "with": "uma"})).await;

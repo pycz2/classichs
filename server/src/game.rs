@@ -112,7 +112,7 @@ async fn begin(app: AppRef, sub: i64, mode: Mode, rules: Arc<GameRules>, mut pla
     let accs = [a0, a1];
     let hello: [Value; 2] = std::array::from_fn(|p| {
         let o = &accs[1 - p];
-        let mut m = json!({"t": "match", "game": id, "mode": mode, "opponent": {"user": o.name, "tag": o.tag}, "you": p, "pack": rules.rules_hash, "format": rules.format});
+        let mut m = json!({"t": "match", "game": id, "mode": mode, "opponent": {"user": db::tag(o), "tag": db::tag(o)}, "you": p, "pack": rules.rules_hash, "format": rules.format});
         for (k, v) in extra.as_object().into_iter().flatten() {
             m[k] = v.clone();
         }
@@ -133,7 +133,7 @@ async fn begin(app: AppRef, sub: i64, mode: Mode, rules: Arc<GameRules>, mut pla
             hub.send(*a, &hello[p]);
         }
         hub.games.insert(id.clone(), LiveGame {
-            sub, tx: tx.clone(), mode, pack: rules.rules_hash.clone(), pack_name: packs::short_name(&rules), ids, names: names.clone(), started: ranked::now(), turn: game.turn,
+            sub, tx: tx.clone(), mode, pack: rules.rules_hash.clone(), pack_name: packs::short_name(&rules), ids, names: names.clone(), tags: [db::tag(&accs[0]), db::tag(&accs[1])], started: ranked::now(), turn: game.turn,
             current: game.current as i64, actions: 0,
         });
         for (p, a) in ids.iter().enumerate() {
@@ -558,6 +558,7 @@ async fn apply_results(c: &impl ConnectionTrait, sub: i64, rules: &GameRules, mo
                 let (wins, losses) = if p == w { (run.wins + 1, run.losses) } else { (run.wins, run.losses + 1) };
                 let over = wins >= rules.arena_wins || losses >= rules.arena_losses;
                 if over {
+                    crate::ladder::arena_done(c, sub, &run, &rules.rules_hash, wins, losses).await?;
                     arena::Entity::delete_by_id((sub, *id)).exec(c).await?;
                 } else {
                     arena::ActiveModel { subserver: Unchanged(sub), account: Unchanged(*id), wins: Set(wins), losses: Set(losses), ..Default::default() }.update(c).await?;

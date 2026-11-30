@@ -57,6 +57,11 @@ async fn channels_live_marks_and_deletes() {
     let mut b = C::register(addr, "chat_b").await;
     let mut m = C::register(addr, "chat_mod").await;
     make_admin(&app, "chat_mod").await;
+    // (players see the tags: the names stay private)
+    for (c, tag) in [(&mut a, "ChatA"), (&mut m, "ChatMod")] {
+        c.send(json!({"t": "set_tag", "tag": tag})).await;
+        c.want("me").await;
+    }
     let t1 = create(&mut a, json!({"name": "A cup"})).await["id"].as_i64().unwrap();
     let t2 = create(&mut b, json!({"name": "B cup"})).await["id"].as_i64().unwrap();
     let (c1, c2) = (format!("t:{t1}"), format!("t:{t2}"));
@@ -72,7 +77,7 @@ async fn channels_live_marks_and_deletes() {
     for c in [&mut a, &mut m] {
         let v = chat_push(c).await;
         assert_eq!((v["t"].as_str(), v["channel"].as_str(), v["msg"]["from"].as_str(), v["msg"]["text"].as_str(), v["msg"]["mark"].as_str()),
-                   (Some("chat_msg"), Some(c1.as_str()), Some("chat_a"), Some("hello"), Some("creator")));
+                   (Some("chat_msg"), Some(c1.as_str()), Some("ChatA"), Some("hello"), Some("creator")));
     }
     let hello = a_id(&app, &c1, "hello").await;
     say(&mut m, &c1, "rules").await;
@@ -95,11 +100,12 @@ async fn channels_live_marks_and_deletes() {
     m.send(json!({"t": "chat_delete", "id": hello})).await;
     for c in [&mut a, &mut m] {
         let v = chat_push(c).await;
-        assert_eq!((v["t"].as_str(), v["channel"].as_str(), v["id"].as_i64(), v["by"].as_str()), (Some("chat_deleted"), Some(c1.as_str()), Some(hello), Some("chat_mod")));
+        assert_eq!((v["t"].as_str(), v["channel"].as_str(), v["id"].as_i64(), v["by"].as_str()), (Some("chat_deleted"), Some(c1.as_str()), Some(hello), Some("ChatMod")));
     }
     let h = sub(&mut b, &c1).await;
     let first = &h["list"][0];
-    assert_eq!((first["text"].as_str(), first["deleted_by"].as_str(), h["list"][1]["text"].as_str()), (Some(""), Some("chat_mod"), Some("rules")));
+    assert_eq!((first["text"].as_str(), first["deleted_by"].as_str(), h["list"][1]["text"].as_str()), (Some(""), Some("ChatMod"), Some("rules")));
+    assert!(!h.to_string().contains("chat_a") && !h.to_string().contains("chat_mod"), "{h}");
     assert_eq!(cm::Entity::find().count(&app.db).await.unwrap(), 5, "a deleted message keeps its row");
 
     // unsubscribed: no more messages of that channel

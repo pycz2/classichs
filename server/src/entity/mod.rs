@@ -5,6 +5,7 @@ pub mod account;
 pub mod admin_invite;
 pub mod account_role;
 pub mod arena;
+pub mod arena_run;
 pub mod audit;
 pub mod block;
 pub mod chat_message;
