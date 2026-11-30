@@ -1145,6 +1145,7 @@ async fn games(State(app): State<AppRef>, scope: Scope, Query(q): Query<GamesQ>)
 /// "Name version" of every rules_hash the server knows ("" = before packs: the built-in Classic).
 async fn pack_names(db: &crate::db::Db) -> Result<HashMap<String, String>, sea_orm::DbErr> {
     let mut m: HashMap<String, String> = pack::Entity::find()
+        .filter(pack::Column::Extends.is_null())
         .order_by_desc(pack::Column::Id)
         .all(db)
         .await?
@@ -1260,12 +1261,13 @@ async fn packs_list(State(app): State<AppRef>, scope: Scope) -> Response {
             v.iter()
                 .map(|p| {
                     let mut j = packs::admin_json(p, &names);
-                    let mut games = played.get(&p.rules_hash).copied().unwrap_or(0);
+                    let game = p.extends.is_none(); // a media extension has no games (its rules_hash "" is not the old Classic's)
+                    let mut games = played.get(&p.rules_hash).copied().filter(|_| game).unwrap_or(0);
                     if p.rules_hash == classic {
                         games += played.get("").copied().unwrap_or(0); // before packs: Classic
                     }
                     j["games"] = json!(games);
-                    j["live"] = json!(live.get(&p.rules_hash).copied().unwrap_or(0));
+                    j["live"] = json!(live.get(&p.rules_hash).copied().filter(|_| game).unwrap_or(0));
                     j
                 })
                 .collect::<Vec<_>>()
@@ -1338,6 +1340,7 @@ async fn pack_action(State(app): State<AppRef>, Extension(a): Extension<Admin>, 
             let r = pack::ActiveModel { id: Unchanged(id), enabled: Set(on), ..Default::default() }.update(db).await.map(|_| ());
             (if on { "pack_enable" } else { "pack_disable" }, format!("{} {action}d {whose} {}", a.me.name, packs::label(&p)), r)
         }
+        "default" if p.extends.is_some() => return err(StatusCode::BAD_REQUEST, "A media extension is never the default game"),
         "default" if p.owner.is_none() => {
             let r = packs::set_default(&app, sub, Some(id), "").await.map(|_| ());
             ("pack_default", format!("{} made {} the default game", a.me.name, packs::label(&p)), r)

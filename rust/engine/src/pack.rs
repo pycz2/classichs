@@ -102,6 +102,32 @@ pub fn version_view(files: &Files, id: &str) -> Result<Files, String> {
     Ok(out)
 }
 
+/// A manifest id (format.md §2): `^[a-z0-9][a-z0-9._-]{0,63}$`.
+pub fn id_ok(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && id.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "._-".contains(c))
+}
+
+/// What a pack is (format.md §14): None for a game pack (a manifest without `kind`, or "game"); for a media extension
+/// (`kind` "media"), the manifest id of the game pack it is made for (`extends`). An extension carries only media: of
+/// the files the engine reads (`read_zip_from`), it has the manifest only.
+pub fn media_base(files: &Files) -> Result<Option<String>, String> {
+    let m = strict_json(files.get("manifest.json").ok_or("manifest.json is missing")?, "manifest.json")?;
+    match m.get("kind") {
+        None => return Ok(None),
+        Some(k) if k == "game" => return Ok(None),
+        Some(k) if k == "media" => {}
+        Some(k) => return Err(format!("manifest.json: kind {k} is not known (\"game\" or \"media\")")),
+    }
+    let base = m["extends"].as_str().filter(|b| id_ok(b) && Some(*b) != m["id"].as_str());
+    let base = base.ok_or("manifest.json: a media extension needs extends: the id of the game pack it is for (not its own)")?;
+    if let Some(p) = files.keys().find(|p| *p != "manifest.json") {
+        return Err(format!("a media extension carries no rules: {p}"));
+    }
+    Ok(Some(base.to_string()))
+}
+
 /// Path rules of format.md §1: segments `[A-Za-z0-9_][A-Za-z0-9_.-]*`, at most 200 characters.
 fn path_ok(p: &str) -> bool {
     p.len() <= 200
@@ -540,6 +566,27 @@ mod tests {
         assert!(version_view(&files, "c").is_err());
         assert!(versions(&Files::new()).is_empty());
         assert!(wanted("versions/a/scripts/x.lua") && wanted("versions/a/decks/d.json") && !wanted("versions/a/locales/en.json"));
+    }
+
+    #[test]
+    fn a_media_extension_names_its_base_and_carries_no_rules() {
+        let of = |man: &str, more: &[&str]| -> Files {
+            let mut f: Files = more.iter().map(|p| (p.to_string(), b"{}".to_vec())).collect();
+            f.insert("manifest.json".into(), man.as_bytes().to_vec());
+            f
+        };
+        let ext = r#"{"id": "hs-eras-media", "kind": "media", "extends": "hs-eras", "versions": {"from": "5314", "to": "6024"}}"#;
+        assert_eq!(media_base(&of(ext, &[])).unwrap().as_deref(), Some("hs-eras"));
+        assert!(versions(&of(ext, &[])).is_empty(), "an extension's range is not a pack's versions");
+        assert_eq!(media_base(&of(r#"{"id": "neon"}"#, &["rules.json"])).unwrap(), None, "a game pack");
+        assert_eq!(media_base(&of(r#"{"id": "neon", "kind": "game"}"#, &["rules.json"])).unwrap(), None);
+        assert!(media_base(&of(r#"{"id": "x", "kind": "music"}"#, &[])).unwrap_err().contains("kind"));
+        for bad in [r#"{"id": "x", "kind": "media"}"#, r#"{"id": "x", "kind": "media", "extends": "Bad Id"}"#, r#"{"id": "x", "kind": "media", "extends": "x"}"#] {
+            assert!(media_base(&of(bad, &[])).unwrap_err().contains("extends"), "{bad}");
+        }
+        for rules in ["cards.json", "decks/x.json", "versions/a/rules.json"] {
+            assert_eq!(media_base(&of(ext, &[rules])).unwrap_err(), format!("a media extension carries no rules: {rules}"));
+        }
     }
 
     #[test]

@@ -80,6 +80,15 @@ file is installed, and a new version of the default game becomes the default. Th
 Neonfall (the default game) and Classic ship. `--default-pack <manifest id>` (default
 `neon`) names the game that becomes the default when none is set.
 
+**Media extensions** (docs/packs/format.md §14: manifest `"kind": "media"`, `"extends": "<game id>"`) carry
+pictures, sounds, music and looks for one game and no rules. They are uploaded, stored and downloaded like packs
+(`POST /packs`, the admin's upload, `GET /packs/<content_hash>.cardpack`), but only when the server has that game:
+a server pack of this sub-server or the library, or the uploader's own pack. The `packs` message lists them next to
+the games with `extends` (null for a game), so the client groups them under their game. An extension is never a
+game: its `rules_hash` is "", it is never played, never the default and has no versions. The bundled folder holds
+Classic's game (`eras.cardpack`, `hs-eras`) and its media extension (`eras-media.cardpack`, `hs-eras-media`); games
+are installed before extensions.
+
 **Hashes** are docs/packs/format.md §3: `rules_hash` is computed by the engine
 (`classichs_engine::pack::rules_hash`) and must equal the manifest's; `content_hash` is
 SHA-256 over every file's path and SHA-256 (not the zip's bytes) and is the storage key.
