@@ -658,7 +658,8 @@ func upload_pack(p: Pack) -> void:
 ## The server's answers to an upload (server/README.md): code -> the player's words.
 const UPLOAD_ERRORS := {"auth_required": "Log in to the server again", "bad_token": "Log in to the server again",
 	"exists": "You have uploaded this game already", "too_many": "You have the most games this server keeps: delete one first",
-	"too_large": "The game is too big for this server", "empty": "The upload broke off", "bad_body": "The upload broke off"}
+	"too_large": "The game is too big for this server", "empty": "The upload broke off", "bad_body": "The upload broke off",
+	"no_game": "This server does not have the game for these pictures and sounds: upload the game first"}
 
 
 func _uploaded(code: int, body: PackedByteArray, up: PackInstall) -> void:
