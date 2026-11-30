@@ -29,6 +29,9 @@ pub struct Storage {
     store: Arc<dyn ObjectStore>,
     /// For logs and the admin panel: "s3 http://…/bucket" or "dir /path".
     pub what: String,
+    /// Where stored packs are kept unpacked (`packs::unpacked`): a folder next to the store's ("store" ->
+    /// "store-unpacked"); with S3, ./pack-cache. A cache: it may go at any time.
+    pub cache: std::path::PathBuf,
 }
 
 /// The object's key: `<content_hash>.cardpack`.
@@ -42,7 +45,8 @@ impl Storage {
         std::fs::create_dir_all(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let abs = path.canonicalize().map_err(|e| format!("{}: {e}", path.display()))?;
         let fs = LocalFileSystem::new_with_prefix(&abs).map_err(|e| e.to_string())?;
-        Ok(Storage { store: Arc::new(fs), what: format!("dir {}", abs.display()) })
+        let name = abs.file_name().map_or("store".into(), |n| n.to_string_lossy().to_string());
+        Ok(Storage { store: Arc::new(fs), what: format!("dir {}", abs.display()), cache: abs.with_file_name(format!("{name}-unpacked")) })
     }
 
     pub fn s3(c: &S3) -> Result<Storage, String> {
@@ -57,7 +61,7 @@ impl Storage {
         }
         let s3 = b.build().map_err(|e| e.to_string())?;
         let at = if c.endpoint.is_empty() { "aws".into() } else { c.endpoint.trim_end_matches('/').to_string() };
-        Ok(Storage { store: Arc::new(s3), what: format!("s3 {at}/{}", c.bucket) })
+        Ok(Storage { store: Arc::new(s3), what: format!("s3 {at}/{}", c.bucket), cache: "pack-cache".into() })
     }
 
     /// Copies a local file in (multipart when large).

@@ -334,14 +334,17 @@ pub async fn rules_for(app: &AppRef, rules_hash: &str) -> Result<Arc<GameRules>,
         .await
         .map_err(|e| format!("database: {e}"))?
         .ok_or("no such pack")?;
-    let mut file = app.store.read_file(&row.content_hash, MAX_SERVER_PACK).await.map_err(|e| format!("storage: {e}"))?;
+    let dir = unpacked(app, &row.content_hash).await?;
     let h = rules_hash.to_string();
     let r = tokio::task::spawn_blocking(move || -> Result<GameRules, String> {
-        let files = engine_pack::read_zip_from(&mut file)?;
-        // A pack with versions: the view of a version with this rules_hash (text-only versions share one: any).
-        let Some(v) = engine_pack::versions(&files).into_iter().find(|v| v.rules_hash == h) else {
+        // the manifest first: a pack with versions has its version with this rules_hash read (text-only versions
+        // share one: any), not every version's rules
+        let top = engine_pack::read_dir_where(&dir, &|p| p == "manifest.json")?;
+        let Some(v) = engine_pack::versions(&top).into_iter().find(|v| v.rules_hash == h) else {
+            let files = engine_pack::read_dir(&dir)?;
             return Ok(GameRules::of(load_rules(&files)?, &files));
         };
+        let files = engine_pack::read_dir_where(&dir, &|p| engine_pack::version_files(p, &v.id))?;
         let view = engine_pack::version_view(&files, &v.id)?;
         Ok(GameRules { version_id: v.id, ..GameRules::of(load_rules(&view)?, &view) })
     })
@@ -350,6 +353,52 @@ pub async fn rules_for(app: &AppRef, rules_hash: &str) -> Result<Arc<GameRules>,
     let r = Arc::new(r);
     app.rules.lock().unwrap_or_else(|e| e.into_inner()).insert(rules_hash.to_string(), r.clone());
     Ok(r)
+}
+
+/// A stored pack unpacked into the store's cache (`Storage::cache`, <content_hash>/: every file as it is in the zip),
+/// once: read from there from then on instead of the zip. Downloads stay the .cardpack file.
+pub async fn unpacked(app: &AppRef, content_hash: &str) -> Result<PathBuf, String> {
+    let dir = app.store.cache.join(content_hash);
+    if dir.is_dir() {
+        return Ok(dir);
+    }
+    let file = app.store.read_file(content_hash, MAX_SERVER_PACK).await.map_err(|e| format!("storage: {e}"))?;
+    let to = dir.clone();
+    tokio::task::spawn_blocking(move || unpack(file, &to)).await.map_err(|_| "unpacking failed".to_string())??;
+    Ok(dir)
+}
+
+/// Unpacks a pack file into `dir` (the checks of the engine's zip reader: no path leaves it): into a folder beside
+/// it first, which then becomes `dir` whole. A `dir` there already is kept (the same files: its name is their hash).
+pub fn unpack(mut r: impl Read + Seek, dir: &FsPath) -> Result<(), String> {
+    let tmp = dir.with_extension(format!("tmp{}", rand::random::<u32>()));
+    let mut err = Ok(());
+    let read = engine_pack::each_file(&mut r, &mut |name, data| {
+        let to = tmp.join(name);
+        if err.is_ok() {
+            err = to.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|_| std::fs::write(&to, data));
+        }
+    });
+    let done = read.and(err.map_err(|e| format!("unpacking: {e}"))).and_then(|_| match std::fs::rename(&tmp, dir) {
+        Err(_) if dir.is_dir() => Ok(()),
+        r => r.map_err(|e| format!("unpacking: {e}")),
+    });
+    let _ = std::fs::remove_dir_all(&tmp);
+    done
+}
+
+/// At the start: every stored pack not in the cache yet is unpacked (one at a time), so a game of any of its
+/// versions loads from the folder at once.
+pub async fn unpack_stored(app: &AppRef) {
+    let Ok(rows) = pack::Entity::find().filter(pack::Column::Hashes.eq(HASHES)).all(&app.db).await else { return };
+    let mut hashes: Vec<String> = rows.into_iter().map(|p| p.content_hash).collect();
+    hashes.sort();
+    hashes.dedup();
+    for h in hashes {
+        if let Err(e) = unpacked(app, &h).await {
+            tracing::error!("packs: unpacking {h}: {e}");
+        }
+    }
 }
 
 /// The packs with these rules: the pack's own (its root) or one of its versions'.
@@ -595,6 +644,13 @@ pub async fn add(app: &AppRef, sub: i64, file: &FsPath, size: u64, owner: Option
     if !app.store.exists(&hash).await.map_err(store_err)? {
         app.store.put_file(&hash, file).await.map_err(store_err)?;
     }
+    let (from, to) = (file.to_path_buf(), app.store.cache.join(&hash));
+    if !to.is_dir() {  // (unpacked now, from the file here: its games load from the folder; `unpacked` else)
+        let r = tokio::task::spawn_blocking(move || std::fs::File::open(&from).map_err(|e| e.to_string()).and_then(|f| unpack(std::io::BufReader::new(f), &to))).await;
+        if let Ok(Err(e)) = r {
+            tracing::warn!("packs: unpacking {hash}: {e}");
+        }
+    }
     // the sub-server's limits
     if let Err(m) = crate::subservers::pack_room(app, sub, size as i64).await? {
         return Err(PackErr::new(StatusCode::CONFLICT, "limit", m));
@@ -743,6 +799,7 @@ pub async fn gc(app: &AppRef, hash: &str) {
             if let Err(e) = app.store.delete(hash).await {
                 tracing::error!("packs: deleting {hash}: {e}");
             }
+            let _ = tokio::fs::remove_dir_all(app.store.cache.join(hash)).await;
         }
         Ok(_) => {}
         Err(e) => tracing::error!("packs: gc {hash}: {e}"),
