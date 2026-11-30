@@ -15,7 +15,7 @@ const STATUS := {"online": [Color("5fd35a"), "Online"], "searching": [Color("f2c
 const ORDER := ["online", "searching", "in_game", "offline"]
 ## The server's answers to `spectate` (server/README.md, "Spectators"), shown translated.
 const SERVER_TEXTS := ["You can watch the games of friends only", "The friend is not in a game",
-	"This game has the most spectators it can have", "You are in a game", "The game is over"]
+	"This game has the most spectators it can have", "You are in a game", "The game is over", "This game has no ranked ladder"]
 const MAX_CHATS := 3
 const PANEL_W := 360.0
 const CHAT_SIZE := Vector2(300, 380)
@@ -414,7 +414,7 @@ func rebuild_panel() -> void:
 		_list.remove_child(c)
 		c.queue_free()
 	var me: Dictionary = link.me if link else {}
-	var mine := Palette.label(ServerView.player_label(me), 22, Palette.TEXT)
+	var mine := Palette.label(str(me.get("user", "")), 22, Palette.TEXT)  # (the login: the tag others see is the line below)
 	mine.name = "Me"
 	_list.add_child(mine)
 	var tag := ServerView._str(me.get("tag"))
@@ -642,7 +642,7 @@ func send_message(user: String, text: String, srv: Server = null) -> void:
 	if text == "":
 		return
 	srv.link.send({"t": "msg", "to": user, "text": text})
-	srv.chats[user] = srv.chats.get(user, []) + [{"from": str(srv.link.me.get("user", "")), "text": text, "at": Time.get_unix_time_from_system()}]
+	srv.chats[user] = srv.chats.get(user, []) + [{"from": srv.link.my_tag(), "text": text, "at": Time.get_unix_time_from_system()}]
 	mark_read(user, srv)
 	var k := _key(srv, user)
 	if _windows.has(k):
@@ -1107,7 +1107,7 @@ class ChatWindow:
 		for c in _lines.get_children():
 			_lines.remove_child(c)
 			c.queue_free()
-		var me := str(srv.link.me.get("user", ""))
+		var me := srv.link.my_tag()
 		var font := get_theme_font("font", "Label")
 		var most := Social.CHAT_SIZE.x - 70
 		for m in srv.chats.get(user, []):

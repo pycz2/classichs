@@ -65,7 +65,7 @@ func phase() -> String:
 
 
 func me() -> String:
-	return str(link.me.get("user", "")) if link else ""
+	return link.my_tag() if link else ""
 
 
 func left_ms() -> int:
