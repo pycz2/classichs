@@ -426,6 +426,7 @@ func _start_server_link() -> void:
 	social = Social.new()
 	social.name = "Social"
 	add_child(social)
+	add_child(ReportView.Corner.new(social))  # "Report a problem" beside the friends button, on every screen
 	tournament_panel = TournamentPanel.new()
 	add_child(tournament_panel)
 	sync_server_links()

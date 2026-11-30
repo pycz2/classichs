@@ -120,7 +120,7 @@ func test_toasts_wrap_close_and_show_offline() -> void:
 	s._process(0.0)
 	eq([s._toast.visible, s.visible], [true, true], "shown without a login")
 	check(s._toast.size.y > 60.0, "a long one is taller: %s" % s._toast.size)
-	eq(s._toast.position.y + s._toast.size.y, 660.0, "standing over the friends button")
+	eq(s._toast.position.y + s._toast.size.y, 612.0, "standing over the friends and report buttons")
 	(s._toast.find_child("CloseToast", false, false) as Button).pressed.emit()
 	eq(s._toast.visible, false, "× closes it")
 	m.free()

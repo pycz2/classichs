@@ -130,12 +130,68 @@ class Badge:
 		position += Vector2(-14, -8)
 		for x in get_tree().get_nodes_in_group(ServerLink.GROUP):
 			x.reports_unread_changed.connect(refresh)
+		get_tree().node_added.connect(_on_added)  # a connection made later (the corner's badge stays for good)
 		refresh()
 
+	func _on_added(n: Node) -> void:
+		if n is ServerLink and not n.reports_unread_changed.is_connected(refresh):
+			n.reports_unread_changed.connect(refresh)
+
 	func refresh() -> void:
+		if not is_inside_tree():  # (its screen is gone, not freed yet)
+			return
 		var n := ReportView.unread(get_tree())
 		text = str(n)
 		visible = n > 0
+
+
+## "Report a problem" as an icon over every screen, beside the friends button (main owns it, over the friends
+## overlay): over the wide button, under the small one beside the gear (a game, a replay, the Arena), in
+## its place while there are no friends. The window opens over it too.
+class Corner:
+	extends CanvasLayer
+	var social: Social
+	var button := Button.new()
+	var _root := Control.new()
+
+	func _init(s: Social) -> void:
+		social = s
+
+	func _ready() -> void:
+		name = "ReportCorner"
+		layer = social.layer
+		_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_root.theme = Fonts.theme()
+		add_child(_root)
+		button.name = "ReportButton"
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size", 12)  # (no text: the icon sets its height, not a line)
+		button.tooltip_text = tr("Report a problem")
+		button.pressed.connect(open)
+		Icons.attach(button, "report", 28)
+		button.add_child(Badge.new())  # the reports with an answer not seen yet
+		_root.add_child(button)
+		place()
+
+	func _process(_delta: float) -> void:
+		place()
+
+	func place() -> void:
+		var f := social.button
+		var small := social.corner.x >= 0
+		button.size = Vector2(42, 42)
+		if not (social.visible and f.visible):
+			button.position = f.position
+		else:
+			button.position = f.position + (Vector2(0, f.size.y + 6) if small else Vector2(0, -button.size.y - 6))
+
+	## A game's report names the server's match and goes through its connection.
+	func open() -> void:
+		Sound.play("click")
+		var s = social.screen.session if is_instance_valid(social.screen) and social.screen is MatchView else null
+		var srv := s as ServerSession
+		ReportView.open(_root, srv.game if srv else "", srv.link if srv and srv.link is ServerLink else null)
 
 
 ## The report as POST /reports takes it.
