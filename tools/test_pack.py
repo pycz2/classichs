@@ -1215,8 +1215,9 @@ class Versions(unittest.TestCase):
         import os
         with tempfile.TemporaryDirectory() as t:
             out = Path(t) / "eras.cardpack"
-            out.write_bytes(b"x")
-            os.utime(out, (2e9, 2e9))  # newer than every file
+            for f in (out, out.with_name("eras-media.cardpack")):  # (and its media extension, format.md §14)
+                f.write_bytes(b"x")
+                os.utime(f, (2e9, 2e9))  # newer than every file
             self.assertTrue(pack.up_to_date(pack.REPO / "packs/eras", out))
             inputs = pack._inputs(pack.REPO / "packs/eras")
             self.assertIn(pack.REPO / "packs/naxx", inputs)
