@@ -86,3 +86,18 @@ Server (the megapack, one older version's rules, cargo `--release`), ms:
 | the first game of a version: read its rules | 223 (zip, every version's rules) + a 116 MB copy of the stored file | 28 (its folder, that version's files) |
 | unpacking a stored pack, once (when added, or at the start) | – | 1 872 |
 | the engine loads that version's rules (as before) | 26 | 26 |
+
+**With Classic split (after the merge of the media extension packs):** `eras.cardpack` (41.9 MB, 5616 files, the
+rules) and `eras-media.cardpack` (74 MB, pictures and music), each installed and unpacked the same way, ms:
+
+| Step | desktop | web |
+|---|---:|---:|
+| content hash of the built-in Classic (first time; only when asked) | 552 | 1 294 |
+| install Classic in the background (the longest frame) | 2 434 (50) | 3 233 (496) |
+| install Classic media in the background (the longest frame) | 717 (28) | 3 037 (135) |
+| Versions screen | 53 | 23 |
+| entering a version: its cards | 110 | 117 |
+| the version's ready decks | 4 | 2 |
+| the first deck check | 244 | 370 |
+| My Decks + the collection | 53 | 91 |
+| another version: enter, cards, ready decks | 59 | 61 |

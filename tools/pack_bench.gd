@@ -2,7 +2,7 @@ extends SceneTree
 ## How long the steps of a big pack take on this machine (docs/perf/pack-storage.md): installing it in the
 ## background (the longest frame meanwhile), opening it, entering a version, its cards, the deck list and a new
 ## deck's class and templates, the first deck check.
-## godot --headless --path . --script res://tools/pack_bench.gd [-- <file.cardpack>]  (default: res://packs/eras.cardpack)
+## godot --headless --path . --script res://tools/pack_bench.gd [-- <a.cardpack>,<b.cardpack>…]  (default: Classic's two)
 ## The web build runs the same with ?bench in its address (ui/main.gd), printing to the browser's console.
 ## Its own user:// (classichs-bench), emptied first: never the player's files (the web: its own folder of user://).
 
@@ -46,8 +46,8 @@ static func _wipe(dir: String) -> void:
 
 static func bench(tree: SceneTree, src := "") -> void:
 	var root := tree.root
-	if src == "":
-		src = "res://packs/eras.cardpack"
+	if src == "":  # Classic: its rules and its media extension
+		src = "res://packs/eras.cardpack,res://packs/eras-media.cardpack"
 	var home := "user://bench"
 	DirAccess.make_dir_recursive_absolute(home)
 	_wipe(home)
@@ -67,25 +67,8 @@ static func bench(tree: SceneTree, src := "") -> void:
 	Packs.builtin_dir = ""  # (the pack is installed as a downloaded one would be)
 	Packs.rescan()
 	_t = Time.get_ticks_usec()
-	var bytes := FileAccess.get_file_as_bytes(src)
-	_lap("read the file (%d MB)" % (bytes.size() >> 20))
-	var job := PackInstall.of_bytes(bytes, "bench", "imported")
-	bytes = PackedByteArray()
-	_lap("install: write it into user://")
-	job.start()
-	var longest := 0
-	var frames := 0
-	var last := Time.get_ticks_usec()
-	while job.stage != "done":
-		await tree.process_frame
-		var now := Time.get_ticks_usec()
-		longest = maxi(longest, now - last)
-		if now - last > 100000:
-			print("  a long frame: %.0f ms, %s %d/%d" % [(now - last) / 1000.0, job.stage, job.done, job.total])
-		last = now
-		frames += 1
-	_lap("install: check + store in the background")
-	print("  %d frames, the longest %.1f ms; %s" % [frames, longest / 1000.0, str(job.result.get("error", "ok"))])
+	for file in src.split(","):
+		await _install(tree, file)
 	Packs.rescan()
 	Packs.all()
 	_lap("Packs.all() again (open every pack)")
@@ -141,3 +124,27 @@ static func bench(tree: SceneTree, src := "") -> void:
 	Decks.ready()
 	_lap("Another version: enter, cards, ready decks")
 	print("pack_bench: done")
+
+
+## Installs a pack file as a download would be, in the background: how long, and the longest frame meanwhile.
+static func _install(tree: SceneTree, file: String) -> void:
+	_t = Time.get_ticks_usec()
+	var bytes := FileAccess.get_file_as_bytes(file)
+	_lap("%s: read the file (%d MB)" % [file.get_file(), bytes.size() >> 20])
+	var job := PackInstall.of_bytes(bytes, "bench", "imported")
+	bytes = PackedByteArray()
+	_lap("install: write it into user://")
+	job.start()
+	var longest := 0
+	var frames := 0
+	var last := Time.get_ticks_usec()
+	while job.stage != "done":
+		await tree.process_frame
+		var now := Time.get_ticks_usec()
+		longest = maxi(longest, now - last)
+		if now - last > 100000:
+			print("  a long frame: %.0f ms, %s %d/%d" % [(now - last) / 1000.0, job.stage, job.done, job.total])
+		last = now
+		frames += 1
+	_lap("install in the background (check, store, unpack)")
+	print("  %d frames, the longest %.1f ms; %s" % [frames, longest / 1000.0, str(job.result.get("error", "ok"))])
