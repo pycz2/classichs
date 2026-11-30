@@ -196,6 +196,12 @@ pub fn check_zip_from<R: Read + Seek>(r: &mut R, progress: &mut dyn FnMut(u64)) 
     Ok(Checked { files, content_hash: hex(&h.finalize()), rules_hash })
 }
 
+/// Every file of a `.cardpack` (the checks of `read_zip_from`), one after another: its path and bytes (a server
+/// unpacks a stored pack so).
+pub fn each_file<R: Read + Seek>(r: &mut R, f: &mut dyn FnMut(&str, &[u8])) -> Result<(), String> {
+    scan_zip(r, Some(&mut |name: &str, data: &[u8], _| f(name, data))).map(|_| ())
+}
+
 /// `read_zip_from`; with `every`, every other file is read too and each one's bytes go to it
 /// (with where in the zip its data ends).
 fn scan_zip<R: Read + Seek>(r: &mut R, mut every: Option<&mut dyn FnMut(&str, &[u8], u64)>) -> Result<Files, String> {
@@ -294,7 +300,17 @@ fn scan_zip<R: Read + Seek>(r: &mut R, mut every: Option<&mut dyn FnMut(&str, &[
 
 /// The rules files and the manifest of an unpacked pack folder (native hosts, tests, development).
 pub fn read_dir(dir: &std::path::Path) -> Result<Files, String> {
-    fn walk(root: &std::path::Path, dir: &std::path::Path, out: &mut Files) -> Result<(), String> {
+    read_dir_where(dir, &|_| true)
+}
+
+/// Whether a file is version `id`'s or a shared one (all that `version_view` reads of a pack: `read_dir_where`).
+pub fn version_files(p: &str, id: &str) -> bool {
+    version_of(p).is_none_or(|(v, _)| v == id)
+}
+
+/// `read_dir` of the files `keep` takes (a server reads one version's of a pack with versions: `version_files`).
+pub fn read_dir_where(dir: &std::path::Path, keep: &dyn Fn(&str) -> bool) -> Result<Files, String> {
+    fn walk(root: &std::path::Path, dir: &std::path::Path, keep: &dyn Fn(&str) -> bool, out: &mut Files) -> Result<(), String> {
         let rd = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let mut items: Vec<_> = rd.flatten().collect();
         items.sort_by_key(|e| e.file_name());
@@ -302,15 +318,17 @@ pub fn read_dir(dir: &std::path::Path) -> Result<Files, String> {
             let p = e.path();
             let rel = p.strip_prefix(root).map_err(|e| e.to_string())?.to_string_lossy().replace('\\', "/");
             if p.is_dir() {
-                walk(root, &p, out)?;
-            } else if wanted(&rel) {
+                if keep(&format!("{rel}/-")) {  // (a folder none of whose files are taken is not walked)
+                    walk(root, &p, keep, out)?;
+                }
+            } else if wanted(&rel) && keep(&rel) {
                 out.insert(rel, std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?);
             }
         }
         Ok(())
     }
     let mut out = Files::new();
-    walk(dir, dir, &mut out)?;
+    walk(dir, dir, keep, &mut out)?;
     Ok(out)
 }
 

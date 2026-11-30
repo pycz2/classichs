@@ -170,15 +170,73 @@ func test_an_install_runs_in_the_background_one_check_at_a_time() -> void:
 		PackInstall._tick()
 		check(b._scan == null, "the second waits for the first")
 		OS.delay_msec(1)
-	eq(stages.filter(func(x): return x != "checking"), ["storing", "done"], "checking, storing, done")
+	var order := []
+	for x in stages:
+		if order.is_empty() or order[-1] != x:
+			order.append(x)
+	eq(order, ["checking", "storing", "unpacking", "done"], "checking, storing, unpacking (a thread of its own), done")
 	check(progress.max() > 0 and progress.max() <= a.total, "the progress of the check: %s of %d" % [progress.max(), a.total])
 	check(ended.size() == 1 and ended[0].get("pack") is Pack and ended[0].pack.origin == "imported", "installed: %s" % [ended])
+	var p: Pack = ended[0].pack
+	var dir := Packs.unpacked_dir(Packs.content_hash(p))
+	eq(p.folder(), dir, "read from its unpacked folder from now on")
+	check(FileAccess.file_exists(p.path), "the pack file is kept")
+	eq(FileAccess.get_file_as_bytes(dir + "/README.md"), "a".to_utf8_buffer(), "its files as they are")
+	eq(p.read("cards.json"), FileAccess.get_file_as_bytes(dir + "/cards.json"), "a file is read from the folder")
 	eq(PackInstall.jobs, [b], "the next one is up")
 	H.installs()
-	check(b.result.get("pack") is Pack and b.result.pack != a.result.pack, "and installed too")
+	check(b.result.get("pack") is Pack and b.result.pack != a.result.pack and b.result.pack.folder() != "", "and installed (unpacked) too")
 	eq(a.text(), "Done…", "the stage in words")
 	for j in [a, b]:
 		Packs.remove(j.result.pack)
+	check(not DirAccess.dir_exists_absolute(dir), "a removed pack's folder goes with it")
+
+
+## The reads of an unpacked pack come from its folder; a folder that lost a file (or has no Pack.INDEX: an unpack
+## stopped half way) leaves the pack read from its zip, the same bytes.
+func test_a_broken_unpacked_folder_falls_back_to_the_zip() -> void:
+	var p: Pack = Packs.install(_repacked(FileAccess.get_file_as_bytes("res://packs/neon.cardpack"),
+		{"README.md": "broken".to_utf8_buffer()}), "imported").get("pack")
+	var dir := p.folder()
+	check(dir != "" and FileAccess.file_exists(dir + "/" + Pack.INDEX), "installed unpacked: " + dir)
+	var cards := p.read("cards.json")
+	DirAccess.remove_absolute(dir + "/cards.json")
+	eq(p.read("cards.json"), cards, "a lost file: read from the zip")
+	eq(p.folder(), "", "and the zip from now on")
+	DirAccess.remove_absolute(dir + "/" + Pack.INDEX)
+	Packs.rescan()
+	var again: Pack = Packs.all().filter(func(x: Pack): return x.path == p.path)[0]
+	eq([again.folder(), again.read("cards.json")], ["", cards], "a folder without its index is no unpacked pack")
+	Packs.unpack_all()  # (the start: it is unpacked again in the background)
+	H.installs()
+	eq(again.folder(), dir, "unpacked again at the start")
+	eq(again.read("README.md"), "broken".to_utf8_buffer(), "from the folder")
+	Packs.remove(again)
+
+
+## The zip is read through its own directory: every file the same as Godot's ZIPReader reads it (stored or
+## deflated, an empty one too); a file not in it is empty.
+func test_the_zip_is_read_through_its_directory() -> void:
+	var at := "user://test_packs_zip.zip"
+	var w := ZIPPacker.new()
+	w.open(at)
+	for f in [["manifest.json", "{}", ZIPPacker.COMPRESSION_DEFAULT], ["a/stored.txt", "stored bytes", ZIPPacker.COMPRESSION_NONE],
+			["a/empty.txt", "", ZIPPacker.COMPRESSION_DEFAULT], ["b/big.txt", "x".repeat(100000), ZIPPacker.COMPRESSION_BEST]]:
+		w.compression_level = f[2]
+		w.start_file(f[0])
+		w.write_file(f[1].to_utf8_buffer())
+		w.close_file()
+	w.close()
+	var p := Pack.open(at)
+	eq(p.files(), ["a/empty.txt", "a/stored.txt", "b/big.txt", "manifest.json"], "its files")
+	var r := ZIPReader.new()
+	r.open(at)
+	for f in p.files():
+		eq(p.read(f), r.read_file(f), f)
+	eq(p.read("nope.txt"), PackedByteArray(), "not in it")
+	r.close()
+	p.close()
+	DirAccess.remove_absolute(at)
 
 
 ## A broken file in the background: the rules engine's reason, translated where shown; the file goes.

@@ -553,6 +553,28 @@ async fn a_pack_with_versions_uploads_as_its_default_version() {
     assert_eq!(r.json()["pack"]["rules_hash"].as_str(), Some(ha.as_str()));
 }
 
+/// A stored pack is unpacked once into the store's cache folder (next to the store); its versions' rules load from
+/// there, not from the zip (gone from the store here, they still load). A file that is no zip leaves no folder.
+#[tokio::test]
+async fn a_stored_pack_is_unpacked_once_and_its_rules_read_from_the_folder() {
+    let (zip, ha, hb) = versions_zip();
+    let (_addr, app, _http) = server().await;
+    let f = temp_dir();
+    std::fs::write(&f, &zip).unwrap();
+    let row = packs::add(&app, 0, &f, zip.len() as u64, None, None).await.unwrap();
+    let dir = app.store.cache.join(&row.content_hash);
+    assert!(app.store.cache.ends_with(format!("{}-unpacked", app.store.what.rsplit('/').next().unwrap())), "{}", app.store.cache.display());
+    assert!(dir.join("manifest.json").is_file() && dir.join("versions/b/rules.json").is_file(), "unpacked when stored: {}", dir.display());
+    assert_eq!(packs::unpacked(&app, &row.content_hash).await.unwrap(), dir, "once");
+    app.store.delete(&row.content_hash).await.unwrap();
+    let (ra, rb) = (packs::rules_for(&app, &ha).await.unwrap(), packs::rules_for(&app, &hb).await.unwrap());
+    assert_eq!((ra.version_id.as_str(), rb.version_id.as_str(), rb.rs.queue_steps), ("a", "b", 5001), "each version's own rules, from the folder");
+    let bad = app.store.cache.join("bad");
+    assert!(packs::unpack(std::io::Cursor::new(b"not a zip".to_vec()), &bad).is_err());
+    assert!(!bad.exists() && std::fs::read_dir(&app.store.cache).unwrap().all(|e| !e.unwrap().file_name().to_string_lossy().contains("tmp")), "nothing left");
+    let _ = std::fs::remove_dir_all(&app.store.cache);
+}
+
 /// A server pack with versions: each version is registered (the `packs` message lists them), its games are played
 /// in its own rules, queues and standings are per version and format, and a Standard deck check refuses a deck
 /// of cards outside Standard. Old clients (no format) play the default.

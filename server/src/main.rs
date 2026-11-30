@@ -113,6 +113,7 @@ fn main() {
             if n > 0 {
                 tracing::info!("{n} bundled pack(s) installed");
             }
+            packs::unpack_stored(&a).await; // (packs stored before 0.77: their games load from the folders)
             match packs::set_default(&a, 0, None, &default_pack).await {
                 Ok(Some(p)) => tracing::info!("default game: {}", packs::label(&p)),
                 Ok(None) => {}

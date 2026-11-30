@@ -3,13 +3,15 @@ extends RefCounted
 ## The game packs the player has (decision D9 of docs/superpowers/plans/2026-10-16-game-packs.md):
 ## built-in ones in res://packs/*.cardpack (tools/build_packs.sh), and downloaded,
 ## imported or received ones in user://packs/<content_hash>.cardpack with an index
-## (user://packs/index.json). One pack is active: the interface shows its cards,
+## (user://packs/index.json). On desktop and Android each pack is also kept unpacked in
+## user://packs/<content_hash>/ (PackInstall), and read from there. One pack is active: the interface shows its cards,
 ## texts, art, sounds and music, and its games are played. Of a pack with versions (docs/packs/format.md §13)
 ## the chosen version is active: active() is its view (Pack.version_view), a pack of its own to the rest of the client.
 ## A game's media extension packs (docs/packs/format.md §14: pictures, sounds, music, looks; no rules) are not games:
 ## all() leaves them out, extensions(p) lists a game's, and the game reads their files and sets (Pack.extensions).
 
-const BUILTIN_DIR := "res://packs"
+## The built-in packs' folder (a tool may set "": none).
+static var builtin_dir := "res://packs"
 ## Classic 2014, the old Classic pack (the rules the engine has built in; the player's decks of before the megapack).
 ## Not in the game's builds any more: tests and tools read it from build/packs (builtin_files).
 const CLASSIC := "classic-2014"
@@ -95,8 +97,8 @@ static func _attach() -> void:
 static func _scan() -> void:
 	var idx := _index()
 	var builtin := []
-	var files: Array = Array(DirAccess.get_files_at(BUILTIN_DIR) if DirAccess.dir_exists_absolute(BUILTIN_DIR) else []).map(
-		func(f: String): return BUILTIN_DIR + "/" + f) + builtin_files
+	var files: Array = Array(DirAccess.get_files_at(builtin_dir) if builtin_dir != "" and DirAccess.dir_exists_absolute(builtin_dir) else []).map(
+		func(f: String): return builtin_dir + "/" + f) + builtin_files
 	for path: String in files:
 		var f := path.get_file()
 		if f.ends_with(".cardpack"):
@@ -105,13 +107,14 @@ static func _scan() -> void:
 				var known: Dictionary = idx.builtin.get(f, {})
 				if known.get("size") == float(p.size) and known.get("rules_hash") == p.rules_hash() and known.get("version") == p.version():
 					p.set_content_hash(str(known.get("content_hash", "")))
+					p.use_dir(unpacked_dir(p._content_hash))  # (when it is unpacked)
 				builtin.append(p)
 	builtin.sort_custom(func(a: Pack, b: Pack): return a.id() == default_id or (b.id() != default_id and a.id() < b.id()))
 	var others := []
 	for e in idx.packs:
 		if not e is Dictionary:
 			continue
-		var p := Pack.open(user_dir + "/" + str(e.get("file", "")), str(e.get("origin", "imported")))
+		var p := Pack.open(user_dir + "/" + str(e.get("file", "")), str(e.get("origin", "imported")), unpacked_dir(str(e.get("content_hash", ""))))
 		if p:
 			p.set_content_hash(str(e.get("content_hash", "")))
 			p.server = str(e.get("server", ""))
@@ -126,10 +129,83 @@ static func content_hash(p: Pack) -> String:
 	var known := p._content_hash != ""
 	var h := p.content_hash()
 	if p.builtin() and not known:
-		var idx := _index()
-		idx.builtin[p.path.get_file()] = {"size": p.size, "rules_hash": p.rules_hash(), "version": p.version(), "content_hash": h}
-		_save_index(idx)
+		_remember(p, h)
 	return h
+
+
+## A built-in pack's content hash goes into the index.
+static func _remember(p: Pack, h: String) -> void:
+	var idx := _index()
+	idx.builtin[p.path.get_file()] = {"size": p.size, "rules_hash": p.rules_hash(), "version": p.version(), "content_hash": h}
+	_save_index(idx)
+
+
+## Whether packs are kept unpacked here (desktop, Android); the browser reads the zip it keeps in its memory
+## anyway (a second copy of a big pack would not fit), through the zip's directory (Pack).
+static func unpacks() -> bool:
+	return not OS.has_feature("web")
+
+
+## The folder a pack is unpacked into ("" for no hash).
+static func unpacked_dir(content_hash_: String) -> String:
+	return user_dir + "/" + content_hash_ if content_hash_ != "" else ""
+
+
+## Whether a pack still needs its unpacking (or, in the browser, its content hash): a built-in one only in the
+## game's builds (tests and tools read theirs from the zip).
+static func to_unpack(p: Pack) -> bool:
+	p = p.whole()
+	if p.builtin() and not OS.has_feature("template"):
+		return false
+	return p.folder() == "" if unpacks() else p._content_hash == ""
+
+
+## At the start: every pack not unpacked yet (installed before 0.77, a new built-in one) is unpacked in the
+## background (PackInstall, shown on every screen); the browser hashes a built-in pack it has no hash of. Unpacked
+## folders of packs no longer there and the leftovers of a stopped unpack go.
+static func unpack_all() -> void:
+	var keep := {}
+	for p: Pack in all():
+		keep[p._content_hash] = true
+	for d in DirAccess.get_directories_at(user_dir) if unpacks() and PackInstall.jobs.is_empty() else []:
+		if not keep.has(d):  # (before the unpacks below start: their folders are new)
+			remove_tree(user_dir + "/" + d)
+	for p: Pack in all():
+		if to_unpack(p) and not PackInstall.jobs.any(func(j: PackInstall): return j.pack == p):
+			PackInstall.unpacking(p).start()
+
+
+## The end of an unpack (PackInstall): the pack's content hash is h; tmp (its files and Pack.INDEX) becomes its
+## unpacked folder, read from now on ("": hashed only, the browser).
+static func unpacked(p: Pack, h: String, tmp: String) -> void:
+	p = p.whole()
+	if p._content_hash == "":
+		p.set_content_hash(h)
+		if p.builtin():
+			_remember(p, h)
+	if tmp == "":
+		return
+	var dir := unpacked_dir(h)
+	remove_tree(dir)  # (one there already lost a file, or its index: this one is whole)
+	if DirAccess.rename_absolute(tmp, dir) != OK:
+		remove_tree(tmp)
+		return
+	for x: Pack in _list if not _list.is_empty() else [p]:
+		if x._content_hash == h:
+			x.use_dir(dir)
+
+
+## Deletes a folder with everything in it.
+static func remove_tree(dir: String) -> void:
+	var d := DirAccess.open(dir) if dir != "" else null
+	if d == null:
+		return
+	d.include_hidden = true  # (Pack.INDEX)
+	for f in d.get_files():
+		d.remove(f)
+	for sub in d.get_directories():
+		remove_tree(dir + "/" + sub)
+	DirAccess.remove_absolute(dir)
 
 
 ## Forgets the list (after files changed); the active pack is picked again.
@@ -215,7 +291,9 @@ static func set_active(p: Pack) -> void:
 	if p == _active:
 		return
 	server_sets = {}  # (another game: its own choices)
-	Settings.data.pack = {"id": p.id(), "hash": content_hash(p)}
+	# the hash when known (a built-in pack's is learned in the background, unpack_all: hashing 116 MB here froze
+	# the browser for 37 s); without it the pack is found by its id
+	Settings.data.pack = {"id": p.id(), "hash": p._content_hash}
 	Settings.save()
 	_active = p
 	_view = null
@@ -416,6 +494,8 @@ static func remove(p: Pack) -> bool:
 	p.close()
 	DirAccess.remove_absolute(p.path)
 	_list.erase(p)
+	if not _list.any(func(x: Pack): return x._content_hash == h):
+		remove_tree(unpacked_dir(h))
 	if p.is_media():  # its sets leave its game
 		_attach()
 		return true
