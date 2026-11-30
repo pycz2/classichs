@@ -11,6 +11,7 @@ mod chat;
 mod brain_search;
 mod flow;
 mod invites;
+mod ladder;
 mod packs;
 mod roles;
 mod reports;

@@ -295,9 +295,9 @@ async fn mine(State(app): State<AppRef>, scope: crate::scope::Scope, Query(q): Q
     Ok(Json(json!({"list": list, "unread": unread})).into_response())
 }
 
-/// A message as the player sees it (the admins' names are theirs: the player knows who answered).
+/// A message as the player sees it (an admin's name stays private: the game shows "Admin").
 fn player_msg(m: &msg::Model) -> Value {
-    json!({"id": m.id, "from": if m.admin { "admin" } else { "you" }, "name": m.name, "text": m.text, "at": m.at, "screen": m.screen})
+    json!({"id": m.id, "from": if m.admin { "admin" } else { "you" }, "name": if m.admin { "" } else { &m.name }, "text": m.text, "at": m.at, "screen": m.screen})
 }
 
 /// The player's own report (else 404).

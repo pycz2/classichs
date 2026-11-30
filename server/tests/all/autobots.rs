@@ -33,6 +33,11 @@ impl C {
         let mut c = C(ws);
         c.send(json!({"t": "register", "user": name, "password": "password123"})).await;
         c.want("auth", 10).await;
+        // (the tests know the players by their names: each takes it as the tag other players see)
+        if classichs_server::auth::valid_tag(name) {
+            c.send(json!({"t": "set_tag", "tag": name})).await;
+            c.want("me", 10).await;
+        }
         c
     }
 
@@ -53,6 +58,14 @@ impl C {
             }
         }
     }
+}
+
+/// The account behind a match's opponent: players see its tag, never the name.
+async fn behind(app: &AppRef, m: &Value) -> String {
+    let tag = m["opponent"]["user"].as_str().unwrap();
+    let name = db::account_by_tag(&app.db, tag).await.unwrap().unwrap().name;
+    assert_ne!(tag, name, "the opponent's name stays private");
+    name
 }
 
 fn deck(class: &str) -> Value {
@@ -77,7 +90,7 @@ async fn a_lonely_player_gets_an_auto_bot() {
     c.send(json!({"t": "queue", "mode": "casual", "deck": deck("MAGE")})).await;
     c.want("queued", 10).await;
     let m = c.want("match", 30).await;
-    assert_eq!(m["opponent"]["user"], "AutoBot_Medium_1", "{m}");
+    assert_eq!(behind(&app, &m).await, "AutoBot_Medium_1", "{m}");
     let game = m["game"].as_str().unwrap().to_string();
     // the bot plays at once (no human-pace pauses): its mulligan comes while we think
     c.send(json!({"t": "act", "game": game, "action": {"type": "concede", "player": m["you"]}})).await;
@@ -118,7 +131,7 @@ async fn a_lonely_player_of_another_game_gets_an_auto_bot() {
     c.send(json!({"t": "queue", "mode": "casual", "pack": rules, "deck": {"name": "Mine", "hero": d["champion"], "cards": d["cards"]}})).await;
     c.want("queued", 10).await;
     let m = c.want("match", 30).await;
-    assert!(m["opponent"]["user"].as_str().unwrap().starts_with("AutoBot_"), "{m}");
+    assert!(behind(&app, &m).await.starts_with("AutoBot_"), "{m}");
     assert_eq!(m["pack"], json!(rules), "the game is Neonfall's");
     let (game, me) = (m["game"].as_str().unwrap().to_string(), m["you"].as_u64().unwrap());
     // keep the hand, then end each turn of ours: the bot must play its own turns back
@@ -166,7 +179,7 @@ async fn a_legend_gets_a_super_hard_auto_bot() {
     c.send(json!({"t": "queue", "mode": "ranked", "deck": deck("MAGE")})).await;
     c.want("queued", 10).await;
     let m = c.want("match", 30).await;
-    assert_eq!(m["opponent"]["user"], "AutoBot_Superhard_1", "{m}");
+    assert_eq!(behind(&app, &m).await, "AutoBot_Superhard_1", "{m}");
     c.send(json!({"t": "act", "game": m["game"], "action": {"type": "concede", "player": m["you"]}})).await;
     c.want("game_over", 30).await;
 }
@@ -185,7 +198,7 @@ async fn players_pair_with_players_first() {
 /// The Arena: the auto-bot drafts a fresh deck for the game.
 #[tokio::test]
 async fn an_arena_player_gets_an_auto_bot_with_a_fresh_draft() {
-    let (addr, _app) = server().await;
+    let (addr, app) = server().await;
     let mut c = C::register(addr, "drafter").await;
     c.send(json!({"t": "arena_start"})).await;
     c.want("arena", 10).await;
@@ -198,6 +211,6 @@ async fn an_arena_player_gets_an_auto_bot_with_a_fresh_draft() {
     c.send(json!({"t": "arena_queue"})).await;
     c.want("queued", 10).await;
     let m = c.want("match", 40).await;
-    assert_eq!(m["opponent"]["user"], "AutoBot_Arena_1", "{m}");
+    assert_eq!(behind(&app, &m).await, "AutoBot_Arena_1", "{m}");
     assert_eq!(m["mode"], "arena");
 }

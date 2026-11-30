@@ -75,7 +75,7 @@ func _build() -> void:
 	title.size = Vector2(560, 48)
 	title.clip_text = true
 	_body.add_child(title)
-	var me := Palette.label(ServerView.player_label(link.me), 22, Palette.TEXT)
+	var me := Palette.label(ServerView.account_label(link.me), 22, Palette.TEXT)
 	me.name = "PlayerName"
 	me.position = Vector2(40, 66)
 	me.size = Vector2(560, 30)

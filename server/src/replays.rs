@@ -47,6 +47,19 @@ pub async fn data(c: &impl ConnectionTrait, sub: i64, game: &str) -> DbResult<Op
     Ok(replay::Entity::find_by_id(game).filter(replay::Column::Subserver.eq(sub)).one(c).await?.and_then(|r| decompress(&r.data)))
 }
 
+/// A replay as players get it: the players' tags instead of their names (the stored replay keeps the names).
+pub async fn public(c: &impl ConnectionTrait, sub: i64, game: &str) -> DbResult<Option<Value>> {
+    let Some(r) = replay::Entity::find_by_id(game).filter(replay::Column::Subserver.eq(sub)).one(c).await? else { return Ok(None) };
+    let Some(mut d) = decompress(&r.data) else { return Ok(None) };
+    for (seat, id) in [r.p0, r.p1].into_iter().enumerate() {
+        d["players"][seat]["name"] = json!(match id {
+            Some(id) => crate::db::tag_of(c, id).await?,
+            None => String::new(),
+        });
+    }
+    Ok(Some(d))
+}
+
 /// Whether an account may watch a game's replay: its players, and for a tournament game whoever
 /// the tournament lets (tournament::replay_allowed).
 pub async fn can_view(app: &AppRef, sub: i64, account: i64, game: &str) -> bool {
@@ -66,10 +79,16 @@ pub async fn list(c: &impl ConnectionTrait, sub: i64, me: i64) -> DbResult<Value
         .limit(LIST)
         .all(c)
         .await?;
+    let ids: Vec<i64> = rows.iter().flat_map(|r| [r.p0, r.p1]).flatten().collect();
+    let tags: std::collections::HashMap<i64, String> =
+        crate::ws::accounts_in_order(c, &ids).await?.iter().map(|a| (a.id, crate::db::tag(a))).collect();
     let list: Vec<Value> = rows
         .iter()
         .filter_map(|r| {
-            let d = decompress(&r.data)?;
+            let mut d = decompress(&r.data)?;
+            for (p, id) in [r.p0, r.p1].into_iter().enumerate() {
+                d["players"][p]["name"] = json!(id.and_then(|i| tags.get(&i)).cloned().unwrap_or_default());
+            }
             let seat = if r.p0 == Some(me) { 0 } else { 1 };
             Some(json!({"game": r.game, "mode": d["mode"], "pack": r.pack, "pack_name": d["pack_name"],
                         "opponent": d["players"][1 - seat]["name"], "won": d["result"]["winner"] == json!(seat),

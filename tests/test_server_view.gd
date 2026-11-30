@@ -100,7 +100,10 @@ func test_older_server_without_invite_keys() -> void:
 
 func test_player_label() -> void:
 	eq(ServerView.player_label({"user": "anna", "tag": null}), "anna")
-	eq(ServerView.player_label({"user": "anna", "tag": "Moon7"}), "anna#Moon7")
+	eq(ServerView.player_label({"user": "Moon7", "tag": "Moon7"}), "Moon7", "another player: his tag (the server sends it as his name too)")
+	eq(ServerView.player_label({"user": "anna", "tag": "Moon7"}), "Moon7", "the own one: the tag others see")
+	eq(ServerView.account_label({"user": "anna", "tag": "Moon7"}), "anna  ·  " + tr("Your tag: %s") % "Moon7", "the account: the login and the tag")
+	eq(ServerView.account_label({"user": "anna", "tag": null}), "anna")
 
 
 func test_arena_run_from_login_and_after_games() -> void:

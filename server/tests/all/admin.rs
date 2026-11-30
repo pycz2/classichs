@@ -399,9 +399,10 @@ async fn tournament_chats_page() {
     classichs_server::chat::send(&state, 0, victim, "tournaments", "hello").await.unwrap();
     let l = call(&app, get("/admin/api/chats", &session)).await.json();
     assert_eq!((l["chats"][0]["channel"].as_str(), l["chats"][0]["count"].as_i64()), (Some("tournaments"), Some(1)), "{l}");
-    // the admin writes as the admin, and deletes
+    // the admin writes as the admin (players see the tag, never the name), and deletes
     let r = call(&app, post("/admin/api/chats/tournaments", &session, Some(&csrf), json!({"text": "be nice"}))).await;
-    assert_eq!((r.status, r.json()["msg"]["mark"].as_str(), r.json()["msg"]["from"].as_str()), (StatusCode::OK, Some("admin"), Some("root")), "{}", r.body);
+    let root_tag = db::account_by_name(&state.db, "root").await.unwrap().unwrap().tag.unwrap();
+    assert_eq!((r.status, r.json()["msg"]["mark"].as_str(), r.json()["msg"]["from"].as_str()), (StatusCode::OK, Some("admin"), Some(root_tag.as_str())), "{}", r.body);
     let hello = cm::Entity::find().one(&state.db).await.unwrap().unwrap().id;
     let path = format!("/admin/api/chat_messages/{hello}/delete");
     assert_eq!(call(&app, post(&path, &session, None, json!({}))).await.status, StatusCode::FORBIDDEN, "CSRF");
@@ -413,4 +414,30 @@ async fn tournament_chats_page() {
     assert_eq!(call(&app, get("/admin/api/chats/t:999", &session)).await.status, StatusCode::NOT_FOUND);
     let r = call(&app, post("/admin/api/chats/tournaments", &session, Some(&csrf), json!({"text": ""}))).await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
+}
+
+/// The ladders page: which ladders there are, and one of them with the names and the tags.
+#[tokio::test]
+async fn ladders_with_names_and_tags() {
+    use classichs_server::entity::{arena_run, standing};
+    use sea_orm::Set;
+    let (state, app, victim) = setup().await;
+    let (cookie, _) = log_in(&app).await;
+    let season = classichs_server::ranked::season_of(classichs_server::ranked::now());
+    let row = standing::ActiveModel {
+        subserver: Set(0), account: Set(victim), pack: Set("classic-x".into()), season: Set(season), rank: Set(0), stars: Set(0),
+        streak: Set(0), best: Set(-1), ranked_mmr: Set(1600.0), casual_mmr: Set(1500.0),
+    };
+    standing::Entity::insert(row).exec_without_returning(&state.db).await.unwrap();
+    let run = arena_run::ActiveModel { subserver: Set(0), account: Set(victim), pack: Set("h".into()), hero: Set("HERO_08".into()), wins: Set(12), losses: Set(1), ended: Set(1), ..Default::default() };
+    arena_run::Entity::insert(run).exec_without_returning(&state.db).await.unwrap();
+    let l = call(&app, get("/admin/api/ladders", &cookie)).await.json();
+    let list: Vec<(&str, &str)> = l["list"].as_array().unwrap().iter().map(|x| (x["mode"].as_str().unwrap(), x["key"].as_str().unwrap())).collect();
+    assert_eq!(list, [("ranked", "classic-x"), ("arena", "h")], "{l}");
+    let tag = db::account_by_id(&state.db, victim).await.unwrap().unwrap().tag.unwrap();
+    let r = call(&app, get("/admin/api/ladder?mode=ranked&key=classic-x", &cookie)).await.json();
+    assert_eq!((r["list"][0]["name"].as_str(), r["list"][0]["tag"].as_str(), r["list"][0]["legend"].as_i64()), (Some("victim"), Some(tag.as_str()), Some(1)), "{r}");
+    let r = call(&app, get("/admin/api/ladder?mode=arena&key=h", &cookie)).await.json();
+    assert_eq!((r["list"][0]["name"].as_str(), r["list"][0]["twelve"].as_i64(), r["list"][0]["place"].clone()), (Some("victim"), Some(1), Value::Null), "{r}");
+    assert_eq!(call(&app, get("/admin/api/ladders", "")).await.status, StatusCode::UNAUTHORIZED);
 }

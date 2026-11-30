@@ -159,6 +159,17 @@ enum In {
     GameSettings {},
     Replays {},
     Replay { game: String },
+    /// A public ladder (`crate::ladder`): "ranked" (of a version and format) or "arena" (of a version).
+    Ladder {
+        #[serde(default)]
+        pack: Option<String>,
+        #[serde(default)]
+        format: Option<String>,
+        #[serde(default)]
+        mode: Option<String>,
+        #[serde(default)]
+        offset: Option<f64>,
+    },
     GameSettingsSet {
         #[serde(default)]
         pack: Option<String>,
@@ -390,10 +401,10 @@ async fn unfriend(c: &impl ConnectionTrait, a: i64, b: i64) -> DbResult<()> {
     Ok(())
 }
 
-/// The friend list, sorted by name.
+/// The friend list, sorted by tag.
 pub async fn friends_of(c: &impl ConnectionTrait, me: i64) -> DbResult<Vec<Account>> {
     let mut v = accounts_in_order(c, &friend_ids(c, me).await?).await?;
-    v.sort_by_key(|a| a.name.to_lowercase());
+    v.sort_by_key(|a| db::tag(a).to_lowercase());
     Ok(v)
 }
 
@@ -432,14 +443,15 @@ async fn friends_json(app: &AppRef, me: i64) -> Result<Value, E> {
     let blocks: Vec<i64> = block::Entity::find().filter(block::Column::Who.eq(me)).all(c).await?.iter().map(|b| b.whom).collect();
     let (ins, outs) = (accounts_in_order(c, &ins).await?, accounts_in_order(c, &outs).await?);
     let mut blocks = accounts_in_order(c, &blocks).await?;
-    blocks.sort_by_key(|a| a.name.to_lowercase());
+    blocks.sort_by_key(|a| db::tag(a).to_lowercase());
     let hub = app.hub();
-    let plain = |l: &[Account]| l.iter().map(|a| json!({"user": a.name, "tag": a.tag})).collect::<Vec<_>>();
+    // (other players are known by their tags: "user" is the tag too, the name stays private)
+    let plain = |l: &[Account]| l.iter().map(|a| json!({"user": db::tag(a), "tag": db::tag(a)})).collect::<Vec<_>>();
     let list: Vec<Value> = friends
         .iter()
         .map(|a| {
             let game = hub.in_game.get(&a.id).and_then(|(g, _)| Some(json!({"game": g, "mode": hub.games.get(g)?.mode})));
-            json!({"user": a.name, "tag": a.tag, "online": hub.conns.contains_key(&a.id), "status": hub.status(a.id), "in_game": game})
+            json!({"user": db::tag(a), "tag": db::tag(a), "online": hub.conns.contains_key(&a.id), "status": hub.status(a.id), "in_game": game})
         })
         .collect();
     Ok(json!({"t": "friends", "list": list, "requests_in": plain(&ins), "requests_out": plain(&outs), "blocked": plain(&blocks)}))
@@ -480,14 +492,14 @@ async fn chats_json(app: &AppRef, sub: i64, me: i64) -> Result<Value, E> {
         .into_iter()
         .map(|m| (if m.lo == me { m.hi } else { m.lo }, m))
         .collect();
-    let my_name = db::name_of(c, me).await?;
+    let my_tag = db::tag_of(c, me).await?;
     let hub = app.hub();
     let mut list: Vec<(i64, Value)> = friends
         .iter()
         .map(|a| {
             let l = last.get(&a.id);
-            let lj = l.map(|m| json!({"from": if m.src == me { &my_name } else { &a.name }, "text": m.text, "at": m.at}));
-            (l.map_or(-1, |m| m.id), json!({"with": a.name, "tag": a.tag, "online": hub.conns.contains_key(&a.id),
+            let lj = l.map(|m| json!({"from": if m.src == me { my_tag.clone() } else { db::tag(a) }, "text": m.text, "at": m.at}));
+            (l.map_or(-1, |m| m.id), json!({"with": db::tag(a), "tag": db::tag(a), "online": hub.conns.contains_key(&a.id),
                    "status": hub.status(a.id), "last": lj, "unread": unread.get(&a.id).copied().unwrap_or(0)}))
         })
         .collect();
@@ -673,6 +685,12 @@ impl Session {
         self.me.as_ref().map(|m| m.1.clone()).unwrap_or_default()
     }
 
+    /// The tag other players know this one by.
+    fn tag(&self) -> String {
+        let me = self.me.as_ref().map_or(0, |m| m.0);
+        self.app.hub().conns.get(&me).map(|c| c.tag.clone()).unwrap_or_default()
+    }
+
     /// An event by this player.
     fn ev(&self, kind: &'static str, text: impl Into<String>) -> Event {
         let e = Event::new(kind, text).sub(self.sub);
@@ -814,9 +832,36 @@ impl Session {
                 self.ok(json!({"t": "deck_deleted", "id": i}))
             }
             In::GameSettings {} => self.ok(game_settings_msg(db, sub, me).await?),
+            In::Ladder { pack, format, mode, offset } => {
+                let (rules, _) = self.game_of(pack.as_deref(), None).await?;
+                let offset = offset.filter(|o| o.fract() == 0.0 && *o >= 0.0 && *o < 1e9).map(|o| o as usize);
+                let arena = match mode.as_deref() {
+                    None | Some("ranked") => false,
+                    Some("arena") => true,
+                    _ => return Err(e("bad_request", "mode: ranked or arena")),
+                };
+                let mut v = if arena {
+                    let rows = crate::ladder::arena_rows(db, sub, &rules.rules_hash, rules.arena_wins).await?;
+                    crate::ladder::page(rows, Some(me), offset, true, true)
+                } else {
+                    let rules = rules.with_format(format.as_deref().unwrap_or_default()).ok_or_else(|| e("format", "This game has no such format"))?;
+                    if !rules.ranked {
+                        return Err(e("ladder", "This game has no ranked ladder"));
+                    }
+                    let rows = crate::ladder::ranked_rows(db, sub, &rules.ladder_key()).await?;
+                    let mut v = crate::ladder::page(rows, Some(me), offset, false, true);
+                    v["format"] = json!(rules.format);
+                    v["season"] = json!(ranked::season_name(ranked::season_of(ranked::now())));
+                    v
+                };
+                v["t"] = json!("ladder");
+                v["mode"] = json!(if arena { "arena" } else { "ranked" });
+                v["pack"] = json!(rules.rules_hash);
+                self.ok(v)
+            }
             In::Replays {} => self.ok(crate::replays::list(db, sub, me).await?),
             In::Replay { game } => {
-                let data = if crate::replays::can_view(&app, sub, me, &game).await { crate::replays::data(db, sub, &game).await? } else { None };
+                let data = if crate::replays::can_view(&app, sub, me, &game).await { crate::replays::public(db, sub, &game).await? } else { None };
                 let data = data.ok_or_else(|| e("not_found", "No such replay"))?;
                 self.ok(json!({"t": "replay", "game": game, "data": data}))
             }
@@ -875,6 +920,12 @@ impl Session {
                     .await?;
                 tx.commit().await?;
                 app.event(self.ev("tag", format!("{my_name} took the tag {tag}")).data(json!({"tag": tag})));
+                if let Some(c) = app.hub().conns.get_mut(&me) {
+                    c.tag = tag.clone();
+                }
+                for f in friend_ids(db, me).await? {
+                    push_friends(&app, f).await;
+                }
                 self.send_me(me).await
             }
             In::Friends {} => self.ok(friends_json(&app, me).await?),
@@ -908,7 +959,7 @@ impl Session {
                     return Err(e("rate_limited", "Too many messages: wait a little"));
                 }
                 let tx = db.begin().await?;
-                let o = match db::account_by_name(&tx, &to).await? {
+                let o = match db::account_by_tag(&tx, &to).await? {
                     Some(o) if are_friends(&tx, me, o.id).await? => o,
                     Some(_) => return Err(e("not_friends", "Messages go to friends only")),
                     None => return Err(e("not_found", "No such player")),
@@ -936,11 +987,13 @@ impl Session {
                         .other(&o.name)
                         .data(json!({"text": text, "from": me, "to": o.id})),
                 );
-                app.hub().send(o.id, &json!({"t": "msg", "from": my_name, "text": text, "at": at}));
-                self.ok(json!({"t": "msg_sent", "to": o.name, "at": at}))
+                let m = json!({"t": "msg", "from": self.tag(), "text": text, "at": at}); // (self.tag() locks the hub: not inside its lock)
+                app.hub().send(o.id, &m);
+                self.ok(json!({"t": "msg_sent", "to": db::tag(&o), "at": at}))
             }
             In::History { with } => {
-                let o = db::account_by_name(db, &with).await?.ok_or_else(|| e("not_found", "No such player"))?;
+                let o = db::account_by_tag(db, &with).await?.ok_or_else(|| e("not_found", "No such player"))?;
+                let (mine, theirs) = (self.tag(), db::tag(&o));
                 let mut list: Vec<Value> = message::Entity::find()
                     .filter(message::Column::Subserver.eq(sub))
                     .filter(message::Column::Lo.eq(me.min(o.id)))
@@ -950,7 +1003,7 @@ impl Session {
                     .all(db)
                     .await?
                     .into_iter()
-                    .map(|m| json!({"from": if m.src == me { &my_name } else { &o.name }, "text": m.text, "at": m.at}))
+                    .map(|m| json!({"from": if m.src == me { &mine } else { &theirs }, "text": m.text, "at": m.at}))
                     .collect();
                 list.reverse();
                 self.ok(json!({"t": "history", "with": with, "list": list}))
@@ -970,7 +1023,7 @@ impl Session {
             }
             In::ChatDelete { id } => Ok(crate::chat::delete(&app, sub, me, id).await?),
             In::Read { with } => {
-                let o = db::id_by_name(db, &with).await?.ok_or_else(|| e("not_found", "No such player"))?;
+                let o = db::account_by_tag(db, &with).await?.map(|a| a.id).ok_or_else(|| e("not_found", "No such player"))?;
                 message::Entity::update_many()
                     .col_expr(message::Column::Seen, Expr::value(true))
                     .filter(message::Column::Subserver.eq(sub))
@@ -984,12 +1037,13 @@ impl Session {
             }
             In::Invite { to, deck, pack } => {
                 let deck = deck_value(&deck, false)?;
-                let o = match db::account_by_name(db, &to).await? {
+                let o = match db::account_by_tag(db, &to).await? {
                     Some(o) if are_friends(db, me, o.id).await? => o,
                     _ => return Err(e("not_friends", "Invites go to friends only")),
                 };
                 let (rules, entry) = self.game_of(pack.as_deref(), Some(me)).await?;
                 self.validate(&deck, &rules).await?;
+                let my_tag = self.tag();
                 {
                     let mut hub = app.hub();
                     if hub.in_game.contains_key(&me) {
@@ -999,7 +1053,7 @@ impl Session {
                         return Err(e("busy", "The friend is not available"));
                     }
                     hub.invites.insert((me, o.id), (deck, rules.clone()));
-                    hub.send(o.id, &json!({"t": "invite", "from": my_name, "pack": entry}));
+                    hub.send(o.id, &json!({"t": "invite", "from": my_tag, "pack": entry}));
                 }
                 let text = format!("{my_name} invited {} to a friendly game ({})", o.name, packs::short_name(&rules));
                 app.event(self.ev("invite", text).other(&o.name).data(json!({"pack": rules.rules_hash, "pack_id": rules.id})));
@@ -1007,7 +1061,7 @@ impl Session {
             }
             In::InviteAccept { from, deck, pack } => {
                 let deck = deck_value(&deck, false)?;
-                let o = db::account_by_name(db, &from).await?.ok_or_else(|| e("not_found", "No such invite"))?;
+                let o = db::account_by_tag(db, &from).await?.ok_or_else(|| e("not_found", "No such invite"))?;
                 let Some(rules) = app.hub().invites.get(&(o.id, me)).map(|i| i.1.clone()) else { return Err(e("not_found", "No such invite")) };
                 if pack.as_ref().is_some_and(|p| *p != rules.rules_hash) {
                     return Err(e("pack", "The invite is for another game"));
@@ -1019,12 +1073,13 @@ impl Session {
                 Ok(())
             }
             In::InviteDecline { from } => {
-                let o = db::account_by_name(db, &from).await?.ok_or_else(|| e("not_found", "No such invite"))?;
+                let o = db::account_by_tag(db, &from).await?.ok_or_else(|| e("not_found", "No such invite"))?;
+                let my_tag = self.tag();
                 let had = {
                     let mut hub = app.hub();
                     let had = hub.invites.remove(&(o.id, me)).is_some();
                     if had {
-                        hub.send(o.id, &json!({"t": "invite_declined", "by": my_name}));
+                        hub.send(o.id, &json!({"t": "invite_declined", "by": my_tag}));
                     }
                     had
                 };
@@ -1061,7 +1116,7 @@ impl Session {
                 self.ok(json!({"t": "unqueued"}))
             }
             In::Spectate { user } => {
-                let o = match db::account_by_name(db, &user).await? {
+                let o = match db::account_by_tag(db, &user).await? {
                     Some(o) if are_friends(db, me, o.id).await? => o,
                     _ => return Err(e("not_friends", "You can watch the games of friends only")),
                 };
@@ -1127,6 +1182,10 @@ impl Session {
                 self.enqueue(me, Mode::Arena, rules, deck, Key { mmr: 0.0, level: run.wins - run.losses, legend: false }).await
             }
             In::ArenaRetire {} => {
+                if let Some(run) = arena::Entity::find_by_id((sub, me)).one(db).await? {
+                    let pack = if run.pack.is_empty() { GameRules::classic().rules_hash.clone() } else { run.pack.clone() };
+                    crate::ladder::arena_done(db, sub, &run, &pack, run.wins, run.losses).await?;
+                }
                 arena::Entity::delete_by_id((sub, me)).exec(db).await?;
                 let left_queue = {
                     let mut hub = app.hub();
@@ -1271,12 +1330,13 @@ impl Session {
             return Err(e("suspended", "This account is suspended on this server"));
         }
         db::touch(db, id).await?;
-        let name = db::name_of(db, id).await?;
+        let acc = db::account_by_id(db, id).await?.ok_or_else(|| not_found("account"))?;
+        let (name, tag) = (acc.name.clone(), db::tag(&acc));
         let rules = packs::playable(&self.app, self.sub, None, None).await.map(|r| r.0).unwrap_or_else(|_| GameRules::classic());
         let me = me_json(db, self.sub, id, &rules).await?;
         // auth first: attaching may bring the player back into a game (match, state).
         self.send(json!({"t": "auth", "ok": true, "token": token.clone(), "me": me}));
-        let (conn, kicked) = self.app.hub().attach(id, self.sub, &name, self.tx.clone());
+        let (conn, kicked) = self.app.hub().attach(id, self.sub, &name, &tag, self.tx.clone());
         self.conn = conn;
         self.me = Some((id, name.clone()));
         self.token = token;
@@ -1316,7 +1376,7 @@ impl Session {
     async fn pair_op(&self, user: String, op: PairOp) -> R {
         let (me, my_name) = self.me.clone().unwrap_or_default();
         let tx = self.app.db.begin().await?;
-        let o = db::account_by_name(&tx, &user).await?.ok_or_else(|| match op {
+        let o = db::account_by_tag(&tx, &user).await?.ok_or_else(|| match op {
             PairOp::Accept => e("not_found", "No such request"),
             _ => e("not_found", "No such player"),
         })?;
@@ -1336,7 +1396,7 @@ impl Session {
         let hub = self.app.hub();
         for (a, b) in [(me, other), (other, me)] {
             let st = hub.status(a);
-            let name = hub.conns.get(&a).map(|c| c.name.clone());
+            let name = hub.conns.get(&a).map(|c| c.tag.clone());
             if let Some(name) = name {
                 hub.send(b, &json!({"t": "presence", "user": name, "online": st != "offline", "status": st}));
             }

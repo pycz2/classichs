@@ -64,12 +64,12 @@ fn is_open(t: &Option<tour::Model>, now_ms: i64) -> bool {
     c == 0 || now_ms < c
 }
 
-/// Messages as players see them: the sender's mark, and "deleted by" instead of a deleted one's
-/// text (`with_deleted`: the admin panel also gets that text as `deleted_text`).
+/// Messages as players see them: the sender's tag and mark, and "deleted by" instead of a deleted one's
+/// text (`with_deleted`: the admin panel, with the names, also gets that text as `deleted_text`).
 async fn to_json(app: &App, sub: i64, t: &Option<tour::Model>, rows: &[cm::Model], with_deleted: bool) -> Res<Vec<Value>> {
     let ids: HashSet<i64> = rows.iter().flat_map(|m| [Some(m.account), m.deleted_by]).flatten().collect();
     let names: HashMap<i64, String> =
-        account::Entity::find().filter(account::Column::Id.is_in(ids)).all(&app.db).await?.into_iter().map(|a| (a.id, a.name)).collect();
+        account::Entity::find().filter(account::Column::Id.is_in(ids)).all(&app.db).await?.into_iter().map(|a| (a.id, if with_deleted { a.name.clone() } else { crate::db::tag(&a) })).collect();
     let mut admin = HashMap::new();
     for m in rows {
         if !admin.contains_key(&m.account) {
@@ -153,7 +153,8 @@ pub async fn send(app: &App, sub: i64, me: i64, channel: &str, text: &str) -> Re
         .insert(&app.db)
         .await?;
     let msg = to_json(app, sub, &t, &[row], false).await?.remove(0);
-    app.event(Event::new("chat", format!("{} in {channel}: {text}", msg["from"].as_str().unwrap_or("?"))).user(me, msg["from"].as_str().unwrap_or("?")).sub(sub).data(json!({"channel": channel, "id": msg["id"]})));
+    let name = crate::db::name_of(&app.db, me).await?;
+    app.event(Event::new("chat", format!("{name} in {channel}: {text}")).user(me, &name).sub(sub).data(json!({"channel": channel, "id": msg["id"]})));
     broadcast(app, sub, channel, &json!({"t": "chat_msg", "channel": channel, "msg": msg}));
     Ok(msg)
 }
@@ -174,6 +175,7 @@ pub async fn delete(app: &App, sub: i64, me: i64, id: i64) -> Res<()> {
     a.deleted_at = Set(Some(ranked::now()));
     a.update(&app.db).await?;
     app.event(Event::new("chat", format!("{by} deleted a message in {channel}")).user(me, &by).sub(sub).data(json!({"channel": channel, "id": id})));
+    let by = crate::db::tag_of(&app.db, me).await?;
     broadcast(app, sub, &channel, &json!({"t": "chat_deleted", "channel": channel, "id": id, "by": by}));
     Ok(())
 }

@@ -77,6 +77,7 @@ pub fn routes(app: AppRef) -> Router<AppRef> {
         .route("/admin/api/tournaments/{id}/cancel", need("tournaments.manage", post(tournament_cancel)))
         .route("/admin/ws", need("dashboard.view", get(feed)))
         .merge(crate::admin_extra::routes())
+        .merge(crate::ladder::routes())
         .merge(crate::chat::routes())
         .merge(crate::admin_players::routes())
         .merge(crate::subservers::routes())
@@ -114,6 +115,7 @@ const ASSETS: &[(&str, &str)] = assets![
     "bots.js",
     "settings.js",
     "tournaments.js",
+    "ladder.js",
     "extra.js",
     "stats.js",
     "subservers.js",

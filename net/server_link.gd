@@ -164,6 +164,13 @@ func display_name() -> String:
 	return Settings.server_name(id)
 
 
+## The player's own tag: what the server names him by to others and in what is about him (his chat
+## messages, tournament entries, replays); the login (me.user) is private. An older server without tags: the login.
+func my_tag() -> String:
+	var t = me.get("tag")
+	return str(t) if t != null and str(t) != "" else str(me.get("user", ""))
+
+
 ## Logged in on an open connection.
 func logged_in() -> bool:
 	return token != "" and is_open()
@@ -260,7 +267,7 @@ func close() -> void:
 ## A session for a game the server started (`match`); its messages go to it.
 func session(msg: Dictionary, d: Deck) -> ServerSession:
 	var s := ServerSession.new()
-	s.setup(self, msg, str(me.get("user", "")), d)
+	s.setup(self, msg, my_tag(), d)
 	_add_game(s)
 	return s
 

@@ -196,7 +196,7 @@ func _server_row(i: int, e: Dictionary) -> Control:
 func _who(id: String) -> String:
 	var l := _link_of(id)
 	if l and l.logged_in():
-		return tr("Logged in: %s") % ServerView.player_label(l.me)
+		return tr("Logged in: %s") % str(l.me.get("user", ""))  # (the account: its login name)
 	var s := ServerLink.saved_for(id)
 	if str(s.get("token", "")) == "":
 		return tr("Not logged in")
