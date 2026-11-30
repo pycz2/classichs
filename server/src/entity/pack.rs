@@ -30,6 +30,9 @@ pub struct Model {
     pub hashes: i64,
     /// The server's default game (one server pack): requests without `pack` play it.
     pub is_default: bool,
+    /// A media extension (docs/packs/format.md §14): the manifest id of the game pack it is for (its `rules_hash` is
+    /// ""; never a game). Null: a game pack.
+    pub extends: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

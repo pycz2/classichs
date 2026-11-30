@@ -47,7 +47,7 @@ fn bad(text: impl AsRef<str>) -> Response {
 /// The games an account may have data in: every server pack's manifest id (its newest version,
 /// an enabled one first), and the built-in Classic rules when no server pack has their id. By name.
 pub async fn games(app: &AppRef, sub: i64) -> Result<Vec<Arc<GameRules>>, sea_orm::DbErr> {
-    let rows = pack::Entity::find().filter(packs::of_sub(sub)).filter(pack::Column::Owner.is_null()).order_by_asc(pack::Column::Id).all(&app.db).await?;
+    let rows = pack::Entity::find().filter(packs::of_sub(sub)).filter(pack::Column::Owner.is_null()).filter(pack::Column::Extends.is_null()).order_by_asc(pack::Column::Id).all(&app.db).await?;
     let mut newest: BTreeMap<String, &pack::Model> = BTreeMap::new();
     for p in &rows {
         if p.enabled || newest.get(&p.pack_id).is_none_or(|o| !o.enabled) {
@@ -418,7 +418,7 @@ async fn settings_edit(State(app): State<AppRef>, Extension(a): Extension<Admin>
 
 #[derive(Deserialize)]
 struct TagIn {
-    /// "" removes it
+    /// "": a new generated one
     tag: String,
 }
 
@@ -432,7 +432,16 @@ async fn tag_edit(State(app): State<AppRef>, Extension(a): Extension<Admin>, Pat
         return bad("A tag is 3 to 16 letters or digits");
     }
     let db = &app.db;
-    let key = (!tag.is_empty()).then(|| tag.to_lowercase());
+    // (every account has a tag: none given = a new generated one)
+    let tag = if tag.is_empty() {
+        match crate::db::free_tag(db).await {
+            Ok(t) => t,
+            Err(e) => return db_err(e),
+        }
+    } else {
+        tag
+    };
+    let key = Some(tag.to_lowercase());
     if let Some(k) = &key {
         match account::Entity::find().filter(account::Column::TagKey.eq(k)).filter(account::Column::Id.ne(id)).one(db).await {
             Ok(Some(_)) => return err(StatusCode::CONFLICT, "This tag is taken"),
@@ -440,13 +449,16 @@ async fn tag_edit(State(app): State<AppRef>, Extension(a): Extension<Admin>, Pat
             Err(e) => return db_err(e),
         }
     }
-    let new = (!tag.is_empty()).then(|| tag.clone());
+    let new = Some(tag.clone());
     // (a race with another taker: the unique index refuses the second)
     if let Err(e) = (account::ActiveModel { id: Unchanged(id), tag: Set(new), tag_key: Set(key), ..Default::default() }).update(db).await {
         return if e.to_string().contains("UNIQUE") { err(StatusCode::CONFLICT, "This tag is taken") } else { db_err(e) };
     }
+    if let Some(c) = app.hub().conns.get_mut(&id) {
+        c.tag = tag.clone();
+    }
     push_me(&app, a.scope.id, id).await;
-    let text = if tag.is_empty() { format!("{} removed the tag of {}", a.me.name, t.name) } else { format!("{} gave {} the tag {tag}", a.me.name, t.name) };
+    let text = format!("{} gave {} the tag {tag}", a.me.name, t.name);
     done(&app, &a, &t, "tag", text, json!({"before": t.tag, "after": tag}))
 }
 

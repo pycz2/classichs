@@ -14,6 +14,7 @@ pub mod deck_code;
 pub mod entity;
 pub mod events;
 pub mod game;
+pub mod ladder;
 pub mod migration;
 pub mod packs;
 pub mod perm;
@@ -155,6 +156,8 @@ pub struct Conn {
     /// The sub-server it is logged into (one connection per account: logging into another one takes it over).
     pub sub: i64,
     pub name: String,
+    /// The tag other players know the account by (`db::tag`).
+    pub tag: String,
     pub tx: UnboundedSender<Out>,
     /// The game (rules_hash) of its last `me` (None: the default): an admin's change pushes that `me`.
     pub me_pack: Option<String>,
@@ -183,6 +186,8 @@ pub struct LiveGame {
     pub pack_name: String,
     pub ids: [i64; 2],
     pub names: [String; 2],
+    /// What other players see of them (spectators).
+    pub tags: [String; 2],
     pub started: i64,
     pub turn: i64,
     pub current: i64,
@@ -278,9 +283,9 @@ impl Hub {
 
     /// The account's new connection. One login per account: an older connection gets
     /// `kicked {reason: "another_login"}` and is closed. Returns (connection id, kicked one).
-    pub fn attach(&mut self, account: i64, sub: i64, name: &str, tx: UnboundedSender<Out>) -> (u64, bool) {
+    pub fn attach(&mut self, account: i64, sub: i64, name: &str, tag: &str, tx: UnboundedSender<Out>) -> (u64, bool) {
         self.next_conn += 1;
-        let old = self.conns.insert(account, Conn { id: self.next_conn, sub, name: name.into(), tx, me_pack: None });
+        let old = self.conns.insert(account, Conn { id: self.next_conn, sub, name: name.into(), tag: tag.into(), tx, me_pack: None });
         self.watching.remove(&account); // a new connection watches nothing yet
         self.unsubscribe_all(account);
         if let Some(old) = &old {
@@ -378,10 +383,10 @@ pub async fn presence(app: &AppRef, account: i64) {
         .all(&app.db)
         .await;
     let Ok(friends) = friends else { return };
-    let online = app.hub().conns.get(&account).map(|c| c.name.clone());
+    let online = app.hub().conns.get(&account).map(|c| c.tag.clone());
     let name = match online {
         Some(n) => n,
-        None => db::name_of(&app.db, account).await.unwrap_or_default(),
+        None => db::tag_of(&app.db, account).await.unwrap_or_default(),
     };
     let mut hub = app.hub();
     let status = hub.status(account);

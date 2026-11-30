@@ -1,7 +1,7 @@
 {
   "format": 1,
   "id": "hs-eras",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "engine": "0.73.0",
   "name": {
     "en": "Classic",
@@ -24,7 +24,7 @@
     "pl": "Gra taka, jak w latach 2014–2019, wersja po wersji: każda łatka balansująca i każdy dodatek, z kartami, tekstami i zasadami z tamtych dni. Wybierz wersję, w którą chcesz zagrać."
   },
   "authors": ["Classic HS"],
-  "license": "Card names, texts and voice lines: Blizzard Entertainment (HearthstoneJSON, hearthstone.wiki.gg). Generated art and sounds: Classic HS. Open music: CC0 (music/open/CREDITS.md).",
+  "license": "Card names, texts and voice lines: Blizzard Entertainment (HearthstoneJSON, hearthstone.wiki.gg). Generated sounds and music: Classic HS. The card art, backgrounds and open music are in its media extension hs-eras-media.",
   "redistributable": true,
   "default_locale": "en",
   "locales": ["en", "ru", "de", "fr", "es", "pt_BR", "it", "pl"]

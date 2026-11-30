@@ -44,7 +44,7 @@ pub fn join(app: &AppRef, game: &str, account: i64, seat: usize, full: bool) -> 
         return Err("This game has the most spectators it can have");
     }
     let elapsed = crate::ranked::now() - lg.started; // (the spectator's match clock starts there)
-    let m = json!({"t": "spectating", "game": game, "mode": lg.mode, "pack": lg.pack, "players": lg.names, "seat": seat, "full": full,
+    let m = json!({"t": "spectating", "game": game, "mode": lg.mode, "pack": lg.pack, "players": lg.tags, "seat": seat, "full": full,
                    "elapsed": elapsed});
     let tx = lg.tx.clone();
     hub.watching.insert(account, Watch { game: game.into(), seat, full });

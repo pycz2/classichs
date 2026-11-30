@@ -8,7 +8,7 @@ extends Control
 ## tools), Leave the game (the library).
 ## Server: the connections (ConnectionsView) -> the login (ServerView, login_only) -> the server's
 ## home (ServerHome: friends, the player's name, the server's games) -> a game's menu: Play (the
-## lobby: casual, ranked, the Arena), Collection (the server's decks of the game), Training,
+## lobby: casual, ranked, the Arena), Ladder (LadderView, also from the lobby), Collection (the server's decks of the game), Training,
 ## Tutorial, Settings (+ debug tools), Leave the game (the server's home).
 
 var screen: Control
@@ -245,7 +245,7 @@ func show_versions(p: Pack) -> VersionsView:
 func enter_game(p: Pack) -> MainMenu:
 	var sets := {}
 	if mode == "server" and server_link:
-		for kind in ["art", "music"]:
+		for kind in ["art", "sound", "music"]:
 			var v := server_link.game_setting(p, kind)
 			if v != "":
 				sets[kind] = v
@@ -267,6 +267,7 @@ func show_game_menu() -> MainMenu:
 	m.code_play.connect(show_online)
 	m.play.connect(show_server)
 	m.tournaments.connect(show_tournaments)
+	m.ladder.connect(show_ladder)
 	m.tutorial.connect(show_tutorial)
 	m.replays.connect(show_replays)
 	m.settings.connect(show_settings)
@@ -429,6 +430,7 @@ func _start_server_link() -> void:
 	social = Social.new()
 	social.name = "Social"
 	add_child(social)
+	add_child(ReportView.Corner.new(social))  # "Report a problem" beside the friends button, on every screen
 	tournament_panel = TournamentPanel.new()
 	add_child(tournament_panel)
 	sync_server_links()
@@ -532,7 +534,22 @@ func show_server() -> ServerView:
 	var v := ServerView.new()
 	v.link = server_link
 	v.back.connect(show_game_menu)
+	v.ladder.connect(func(which: String): show_ladder(which, true))
 	_set_screen(v, "show_server")
+	return v
+
+
+## The server's public ladder of the active game, on a tab ("ranked" or "arena"); from_lobby: Back goes to the
+## lobby (Play, the Arena), else to the game's menu.
+func show_ladder(which := "ranked", from_lobby := false) -> LadderView:
+	if server_link == null or not server_link.logged_in():
+		show_connections()
+		return null
+	var v := LadderView.new()
+	v.link = server_link
+	v.mode = which
+	v.back.connect(show_server if from_lobby else show_game_menu)
+	_set_screen(v, "show_ladder", [which, from_lobby])
 	return v
 
 

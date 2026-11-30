@@ -56,6 +56,34 @@ pub async fn name_of(c: &impl ConnectionTrait, id: i64) -> DbResult<String> {
     Ok(account_by_id(c, id).await?.map(|a| a.name).unwrap_or_default())
 }
 
+/// By the public tag, ignoring case (what other players know an account by: the name is private).
+pub async fn account_by_tag(c: &impl ConnectionTrait, tag: &str) -> DbResult<Option<Account>> {
+    account::Entity::find().filter(account::Column::TagKey.eq(tag.to_lowercase())).one(c).await
+}
+
+/// The tag other players see (every account has one: `free_tag`).
+pub fn tag(a: &Account) -> String {
+    a.tag.clone().unwrap_or_else(|| format!("Player{}", a.id))
+}
+
+pub async fn tag_of(c: &impl ConnectionTrait, id: i64) -> DbResult<String> {
+    Ok(account_by_id(c, id).await?.map(|a| tag(&a)).unwrap_or_default())
+}
+
+/// A tag nobody has: "Player" and 4 random digits (more digits when those are scarce).
+pub async fn free_tag(c: &impl ConnectionTrait) -> DbResult<String> {
+    use rand::Rng;
+    for i in 0.. {
+        let digits = 4 + i / 20; // (20 tries per length)
+        let n = rand::thread_rng().gen_range(10u64.pow(digits - 1)..10u64.pow(digits));
+        let t = format!("Player{n}");
+        if account_by_tag(c, &t).await?.is_none() {
+            return Ok(t);
+        }
+    }
+    unreachable!()
+}
+
 /// Creates an account (the password is already hashed). None = the name is taken.
 /// An "admin" gets main's Admin role (`crate::perm`).
 pub async fn create_account(c: &impl ConnectionTrait, name: &str, pass_hash: &str, role: &str) -> DbResult<Option<i64>> {
@@ -68,8 +96,11 @@ pub async fn create_account(c: &impl ConnectionTrait, name: &str, pass_hash: &st
 
 async fn insert_account(c: &impl ConnectionTrait, name: &str, pass_hash: &str, role: &str, key: Option<i64>) -> DbResult<Option<i64>> {
     let now = ranked::now();
+    let tag = free_tag(c).await?;
     let a = account::ActiveModel {
         name: Set(name.into()),
+        tag_key: Set(Some(tag.to_lowercase())),
+        tag: Set(Some(tag)),
         pass: Set(pass_hash.into()),
         role: Set(role.into()),
         created: Set(now),

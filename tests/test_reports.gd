@@ -55,20 +55,97 @@ func test_the_text_is_cut_at_4000_characters_and_an_empty_one_cannot_go() -> voi
 	v.free()
 
 
-func test_the_menus_open_the_window() -> void:
-	var m := MainMenu.new()
+const ME := {"user": "anna", "tag": "Moon7", "arena": null, "season": "2026-10",
+	"rank": {"rank": 20.0, "stars": 1.0, "streak": 0.0, "legend": null}}
+
+
+## main with a fake connection (report_lists: GET /reports kept for the test to answer).
+static func _main(report_lists := false) -> Node:
+	if Settings.data.servers.is_empty():
+		Settings.data.servers = [{"url": "ws://localhost:7377", "name": "localhost"}]
+	Settings.save()
+	var m: Node = load("res://ui/main.tscn").instantiate()
+	m.server_link = FakeLink.new()
+	m.server_link.report_lists = report_lists
 	root().add_child(m)
-	(m.find_child("ReportButton", true, false) as Button).pressed.emit()
-	check(m.find_child("ReportView", true, false) != null, "the main menu opens it")
+	return m
+
+
+## Logged in to the server with a friend: the friends button shows.
+static func _login(m: Node) -> void:
+	m.show_connections()
+	m.server_link.dispatch({"t": "auth", "ok": true, "token": "t", "me": ME})
+	m.server_link.dispatch({"t": "friends", "list": [{"user": "bob", "tag": "Bob1", "online": true, "status": "online"}],
+		"requests_in": [], "requests_out": [], "blocked": []})
+
+
+## The report button where it is now (after a frame's placing).
+static func _report(m: Node) -> Button:
+	m.social._process(0.0)
+	var c: ReportView.Corner = m.find_child("ReportCorner", false, false)
+	c.place()
+	return c.button
+
+
+static func _match(m: Node) -> void:
+	m.start_match({"decks": [{"hero": "HERO_08", "cards": Decks.basic("MAGE")}, {"hero": "HERO_01", "cards": Decks.basic("WARRIOR")}],
+		"seed": 1}, [false, true])
+
+
+## Nothing of the screen's under it: no button, not the friends button.
+func _clear(m: Node, where: String) -> void:
+	var b := _report(m)
+	check(b.is_visible_in_tree(), "shown on " + where)
+	var r := b.get_global_rect()
+	var f: Button = m.social.button
+	if m.social.visible and f.visible:
+		check(not r.intersects(f.get_global_rect()), "beside the friends button on " + where)
+	var screen: Node = m.watch_view if m.watch_view else m.screen
+	for x in screen.find_children("*", "BaseButton", true, false):  # (placed by hand: a container's are laid out a frame later)
+		if x.is_visible_in_tree() and not x.get_parent() is Container and r.intersects(x.get_global_rect()):
+			check(false, "%s %s covers it on %s" % [x.name, x.get_global_rect(), where])
+	check(Rect2(0, 0, 1280, 720).encloses(r), "inside the screen on " + where)
+
+
+func test_the_icon_button_is_on_every_screen_beside_the_friends_button() -> void:
+	var m := _main()
+	var b := _report(m)
+	check(b.text == "" and b.find_children("*", "IconView", false, false).size() == 1 and b.tooltip_text == tr("Report a problem"), "an icon with a tooltip")
+	_clear(m, "the main menu")
+	eq(b.position, Vector2(12, 668), "no friends: in the friends button's corner")
+	m.show_library()
+	_clear(m, "the library")
+	_match(m)
+	_clear(m, "a game")
+	eq(b.position, Vector2(1188, 4), "no friends: beside the gear")
+	_login(m)
+	for show in [m.show_server_home, m.show_server, m.show_settings]:
+		show.call()
+		_clear(m, m.screen.get_script().get_global_name())
+	eq(b.position, Vector2(12, 620), "over the friends button")
+	m.enter_game(Packs.active())
+	for show in [m.show_game_menu, m.show_collection, m.show_training_setup, m.show_replays]:
+		show.call()
+		_clear(m, m.screen.get_script().get_global_name())
+	_match(m)
+	_clear(m, "a game, logged in")
+	eq(b.position, m.social.button.position + Vector2(0, m.social.button.size.y + 6), "under the friends button in a game")
 	m.free()
-	var v := MatchView.new()
-	root().add_child(v)
-	v.bind(H.scene({"hero": "HERO_08"}))
-	(v.find_child("ReportButton", true, false) as Button).pressed.emit()
-	var r := v.find_child("ReportView", true, false) as ReportView
-	check(r != null and not (v.find_child("GameMenu", true, false) as Control).visible, "the match menu opens it (and closes)")
-	eq(r.game if r else "x", "", "not a server's match")
-	v.free()
+
+
+func test_it_opens_the_window_over_any_screen() -> void:
+	var m := _main()
+	_report(m).pressed.emit()
+	var c: Node = m.find_child("ReportCorner", false, false)
+	var r := c.find_child("ReportView", true, false) as ReportView
+	check(r != null, "the main menu: it opens")
+	eq(r.get_index() if r else -1, c.get_child(0).get_child_count() - 1, "over the button")
+	r.free()
+	_match(m)
+	_report(m).pressed.emit()
+	r = c.find_child("ReportView", true, false) as ReportView
+	eq(r.game if r else "x", "", "a game not on a server: no match named")
+	m.free()
 
 
 func test_the_context() -> void:
@@ -188,23 +265,21 @@ static func _gets(l: FakeLink, path: String) -> Array:
 
 
 func test_the_badge_counts_the_reports_with_news() -> void:
-	var l := _link()
-	l.report_lists = true
-	root().add_child(l)
-	l.dispatch({"t": "auth", "ok": true, "token": "x", "me": {"user": "anna"}})
-	var m := MainMenu.new()
-	root().add_child(m)
-	var badge := m.find_child("ReportBadge", true, false) as Label
+	var m := _main(true)
+	var badge := _report(m).find_child("ReportBadge", true, false) as Label
 	check(badge != null and not badge.visible, "nothing new: no badge")
+	_login(m)
+	var l: FakeLink = m.server_link
 	eq(_gets(l, "/reports").size(), 1, "the count is asked after the login")
 	_gets(l, "/reports")[0].done.call(200, JSON.stringify({"list": [], "unread": 2}).to_utf8_buffer())
 	check(badge.visible and badge.text == "2", "from GET /reports: " + badge.text)
 	l.dispatch({"t": "reports_unread", "n": 3})
 	check(badge.visible and badge.text == "3", "from the server's push: " + badge.text)
+	_match(m)
+	check(badge.is_visible_in_tree() and badge.text == "3", "still there in a game")
 	l.dispatch({"t": "reports_unread", "n": 0})
 	check(not badge.visible, "all seen")
 	m.free()
-	l.free()
 
 
 func test_the_threads_list_and_one_thread() -> void:

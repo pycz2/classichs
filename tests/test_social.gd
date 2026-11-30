@@ -103,9 +103,11 @@ func test_a_saved_tag_shows_in_the_panel() -> void:
 	check(s.find_child("TagEdit", true, false) != null, "no tag yet: the field")
 	m.server_link.dispatch({"t": "me", "me": {"user": "anna", "tag": "Moon7"}})
 	eq(m.server_link.me.get("tag"), "Moon7", "the connection keeps the new profile")
-	eq(s.find_child("Me", true, false).text, "anna#Moon7", "the panel shows it")
+	eq(s.find_child("Me", true, false).text, "anna", "the panel shows the login")
 	check(s.find_child("TagEdit", true, false) == null, "and does not ask again")
-	eq(m.screen.find_child("PlayerName", true, false).text, "anna#Moon7", "the server's home too")
+	check(s._list.get_children().any(func(c): return c is HBoxContainer and c.get_child(0) is Label and c.get_child(0).text.contains("Moon7")),
+		"and the tag others see")
+	eq(m.screen.find_child("PlayerName", true, false).text, "anna  ·  " + tr("Your tag: %s") % "Moon7", "the server's home: the login and the tag")
 	m.free()
 
 
@@ -118,7 +120,7 @@ func test_toasts_wrap_close_and_show_offline() -> void:
 	s._process(0.0)
 	eq([s._toast.visible, s.visible], [true, true], "shown without a login")
 	check(s._toast.size.y > 60.0, "a long one is taller: %s" % s._toast.size)
-	eq(s._toast.position.y + s._toast.size.y, 660.0, "standing over the friends button")
+	eq(s._toast.position.y + s._toast.size.y, 612.0, "standing over the friends and report buttons")
 	(s._toast.find_child("CloseToast", false, false) as Button).pressed.emit()
 	eq(s._toast.visible, false, "× closes it")
 	m.free()
@@ -169,6 +171,7 @@ func test_unread_badge_and_chats() -> void:
 	w.input.text_submitted.emit("see you")
 	eq(_sent(m, "msg"), [{"t": "msg", "to": "bob", "text": "see you"}], "Enter sends")
 	eq(s.chats.bob.back().text, "see you", "shown at once")
+	eq(s.chats.bob.back().from, "Moon7", "by the own tag, as the server's history names it (the login is private)")
 	eq(w.find_child("ChatLines", true, false).get_child_count(), 2, "both lines in the window")
 	s.minimize_chat("bob")
 	eq(w.size.y, 40.0, "minimized to its header")

@@ -1,7 +1,9 @@
 #!/bin/sh
 # Builds every pack source packs/<name>/ (docs/packs/format.md; the .cardpack files are not in git):
 # - the two games the game ships, Classic (packs/eras, the megapack) and Neon, into packs/<name>.cardpack (res://packs,
-#   read by game/packs.gd; the exports, the release files and the server's image take them);
+#   read by game/packs.gd; the exports, the release files and the server's image take them); a recipe's `media`
+#   (docs/packs/format.md §14) writes its media extensions next to it: Classic's base packs/eras.cardpack (rules, our
+#   generated sounds and music) and packs/eras-media.cardpack (the card art, the eras' backgrounds, the open music);
 # - the packs whose recipe says "bundle_in_client": false (Classic 2014, Naxxramas and the later expansions: the
 #   megapack's bases, for tests and tools) into build/packs/<name>.cardpack: not in the game's builds, not released.
 set -e

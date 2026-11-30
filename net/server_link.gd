@@ -164,6 +164,13 @@ func display_name() -> String:
 	return Settings.server_name(id)
 
 
+## The player's own tag: what the server names him by to others and in what is about him (his chat
+## messages, tournament entries, replays); the login (me.user) is private. An older server without tags: the login.
+func my_tag() -> String:
+	var t = me.get("tag")
+	return str(t) if t != null and str(t) != "" else str(me.get("user", ""))
+
+
 ## Logged in on an open connection.
 func logged_in() -> bool:
 	return token != "" and is_open()
@@ -260,7 +267,7 @@ func close() -> void:
 ## A session for a game the server started (`match`); its messages go to it.
 func session(msg: Dictionary, d: Deck) -> ServerSession:
 	var s := ServerSession.new()
-	s.setup(self, msg, str(me.get("user", "")), d)
+	s.setup(self, msg, my_tag(), d)
 	_add_game(s)
 	return s
 
@@ -540,12 +547,18 @@ func request_me() -> void:
 ## same rules (a different picture set plays the same game). friendly: the player's own
 ## uploads count too (only friendly games use them; queues use the server's packs).
 func server_pack_for(p: Pack, friendly := true) -> Dictionary:
-	if p == null:
+	if p == null or p.is_media():
 		return {}
 	for e in packs.server + (packs.mine if friendly else []):
-		if entry_rules(e).has(p.rules_hash()):
+		if entry_base(e) == "" and entry_rules(e).has(p.rules_hash()):
 			return e
 	return {}
+
+
+## The game a server entry is a media extension of (its `extends`, docs/packs/format.md §14); "" for a game.
+static func entry_base(e: Dictionary) -> String:
+	var b = e.get("extends")
+	return str(b) if b is String else ""
 
 
 ## The rules hashes a server entry plays: its own (the default version) and its versions' (format.md §13).
@@ -577,6 +590,8 @@ func has_game(p: Pack, friendly := false) -> bool:
 ## The player's pack for a server entry, or null: the same file (content_hash, D9) first,
 ## else the same rules.
 static func local_pack(entry: Dictionary) -> Pack:
+	if entry_base(entry) != "":  # a media extension: that very file
+		return Packs.find(str(entry.get("content_hash", "")))
 	var same_rules: Pack = null
 	for p in Packs.all():
 		if p.rules_hash() != str(entry.get("rules_hash", "")):

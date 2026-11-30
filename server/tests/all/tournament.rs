@@ -52,6 +52,11 @@ impl C {
         let mut c = C { ws, name: name.into() };
         c.send(json!({"t": "register", "user": name, "password": "password123"})).await;
         c.want("auth").await;
+        // (the tests know the players by their names: each takes it as the tag other players see)
+        if classichs_server::auth::valid_tag(name) {
+            c.send(json!({"t": "set_tag", "tag": name})).await;
+            c.want("me").await;
+        }
         c
     }
 
@@ -800,8 +805,12 @@ async fn busy_bots_and_free_again() {
     let t = b.until("tournament", |v| v["tournament"]["id"] == t2).await;
     assert_eq!(t["tournament"]["bots_free"]["hard"], 0);
     assert!(b.refused(json!({"t": "t_add_bots", "id": t2, "level": "hard", "count": 1})).await.contains("Only 0 bots of this level are free"));
-    // removed: free again
-    a.send(json!({"t": "t_remove_bot", "id": t1, "name": "TBot_Hard_1"})).await;
+    // players see the bots' tags, never their names; removed by the tag: free again
+    a.send(json!({"t": "t_get", "id": t1})).await;
+    let shown = a.until("tournament", |v| v["tournament"]["id"] == t1).await;
+    assert!(!shown.to_string().contains("TBot_"), "{shown}");
+    let tag = classichs_server::db::account_by_name(&app.db, "TBot_Hard_1").await.unwrap().unwrap().tag.unwrap();
+    a.send(json!({"t": "t_remove_bot", "id": t1, "name": tag})).await;
     a.until("tournament", |v| v["tournament"]["id"] == t1 && v["tournament"]["entrants"].as_array().unwrap().len() == 1).await;
     assert!(a.refused(json!({"t": "t_remove_bot", "id": t1, "name": "bb0"})).await.contains("No such bot"));
     assert_eq!(free(&app).await["hard"], 1);

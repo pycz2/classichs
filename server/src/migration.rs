@@ -8,7 +8,7 @@ pub struct Migrator;
 #[async_trait::async_trait]
 impl MigratorTrait for Migrator {
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![Box::new(M1), Box::new(M2), Box::new(M3), Box::new(M4), Box::new(M5), Box::new(M6), Box::new(M7), Box::new(M8), Box::new(M9), Box::new(M10), Box::new(M11), Box::new(M12), Box::new(M13), Box::new(M14), Box::new(M15), Box::new(MChat), Box::new(MSub), Box::new(M20), Box::new(M21)]
+        vec![Box::new(M1), Box::new(M2), Box::new(M3), Box::new(M4), Box::new(M5), Box::new(M6), Box::new(M7), Box::new(M8), Box::new(M9), Box::new(M10), Box::new(M11), Box::new(M12), Box::new(M13), Box::new(M14), Box::new(M15), Box::new(MChat), Box::new(MSub), Box::new(M20), Box::new(M21), Box::new(MLadder), Box::new(M23)]
     }
 }
 
@@ -1192,6 +1192,60 @@ impl MigrationTrait for M21 {
         ] {
             c.execute_unprepared(sql).await?;
         }
+        Ok(())
+    }
+}
+
+/// The public ladders (0.77): every account gets a tag (other players see it, never the name) and the finished Arena
+/// runs are kept (`arena_runs`: the Arena ladder of each game version).
+struct MLadder;
+
+impl MigrationName for MLadder {
+    fn name(&self) -> &str {
+        "m20261130_000022_tags_arena_runs"
+    }
+}
+
+#[async_trait::async_trait]
+impl MigrationTrait for MLadder {
+    async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
+        use sea_orm::{ConnectionTrait, Statement};
+        let c = m.get_connection();
+        c.execute_unprepared(
+            "CREATE TABLE arena_runs (id INTEGER PRIMARY KEY, subserver INTEGER NOT NULL, account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, \
+             pack TEXT NOT NULL, hero TEXT NOT NULL, wins INTEGER NOT NULL, losses INTEGER NOT NULL, ended INTEGER NOT NULL)",
+        )
+        .await?;
+        c.execute_unprepared("CREATE INDEX arena_runs_ladder ON arena_runs (subserver, pack)").await?;
+        let rows = c.query_all_raw(Statement::from_string(c.get_database_backend(), "SELECT id FROM accounts WHERE tag IS NULL")).await?;
+        for r in rows {
+            let id: i64 = r.try_get("", "id")?;
+            let tag = crate::db::free_tag(c).await?;
+            c.execute_raw(Statement::from_sql_and_values(
+                c.get_database_backend(),
+                "UPDATE accounts SET tag = ?, tag_key = ? WHERE id = ?",
+                [tag.clone().into(), tag.to_lowercase().into(), id.into()],
+            ))
+            .await?;
+        }
+        Ok(())
+    }
+}
+
+/// Media extension packs (0.77; docs/packs/format.md §14): `packs.extends` is the manifest id of the game an extension
+/// is for (null: a game pack).
+struct M23;
+
+impl MigrationName for M23 {
+    fn name(&self) -> &str {
+        "m20261130_000023_media_extensions"
+    }
+}
+
+#[async_trait::async_trait]
+impl MigrationTrait for M23 {
+    async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
+        m.get_connection().execute_unprepared("ALTER TABLE packs ADD COLUMN extends TEXT").await?;
         Ok(())
     }
 }

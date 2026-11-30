@@ -285,7 +285,7 @@ func decks_for(t: Dictionary) -> Array:
 
 
 func me() -> String:
-	return str(link.me.get("user", ""))
+	return link.my_tag()
 
 
 func _clear() -> void:

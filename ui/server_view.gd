@@ -12,6 +12,8 @@ extends Control
 signal back
 ## Logged in (login_only: the screen goes no further).
 signal logged_in
+## The ladder, on this tab's mode ("ranked" or "arena").
+signal ladder(mode: String)
 
 const TABS := ["Play", "Arena"]
 const MODES := ["casual", "ranked"]
@@ -407,11 +409,17 @@ func _build_lobby() -> void:
 		var l := Palette.label(spec[1], spec[2], spec[3])
 		l.name = spec[0]
 		l.position = Vector2(nx, spec[4])
-		l.size = Vector2(1120 - nx, 28)
+		l.size = Vector2(1000 - nx, 28)
 		l.clip_text = true
 		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_body.add_child(l)
+	var lad := Palette.button(tr("Ladder"), "Ladder")
+	lad.position = Vector2(1000, 10)
+	lad.custom_minimum_size = Vector2(128, 42)
+	lad.add_theme_font_size_override("font_size", 17)
+	lad.pressed.connect(func(): ladder.emit("arena" if tab == "Arena" else "ranked"))
+	_body.add_child(lad)
 	var out := Palette.button(tr("Log out"), "Logout")
 	out.position = Vector2(1136, 10)
 	out.custom_minimum_size = Vector2(128, 42)
@@ -448,15 +456,17 @@ func log_out() -> void:
 
 
 ## "Rank 18 · Sorcerer's Apprentice · stars 2 of 3" or "Legend 42" (server: {rank, stars, legend}).
-func rank_text(r: Dictionary) -> String:
+## (Also a ladder's row: {rank, stars, legend}.)
+static func rank_text(r: Dictionary) -> String:
 	if r.is_empty():
 		return ""
 	if int(r.get("rank", 25)) == 0:  # Legend; "legend" is the place, null outside the top
 		var n := int(r.get("legend")) if r.get("legend") is float else 0
-		return tr("Legend") + (" %d" % n if n > 0 else "")
+		return TranslationServer.translate("Legend") + (" %d" % n if n > 0 else "")
 	var rank := int(r.get("rank", 25))
 	var n := rank_name(rank)
-	return tr("Rank %d") % rank + (" · " + n if n != "" else "") + " · " + tr("stars %d of %d") % [int(r.get("stars", 0)), stars_needed(rank)]
+	return (TranslationServer.translate("Rank %d") % rank + (" · " + n if n != "" else "") + " · "
+		+ TranslationServer.translate("stars %d of %d") % [int(r.get("stars", 0)), stars_needed(rank)])
 
 
 ## The active pack's rule for a rank (rules.json ranked.ranks[]: {rank, stars, emblem…}; {} when none).
@@ -988,10 +998,18 @@ func _set_arena(v: Variant) -> void:
 		_go("lobby")
 
 
-## "name#tag", or the name alone before the player sets a tag.
+## What others see of a player: his tag (the server names every other player by his tag; an older
+## server's player without one: his name).
 static func player_label(p: Dictionary) -> String:
 	var t := _str(p.get("tag"))
-	return str(p.get("user", "")) + ("#" + t if t != "" else "")
+	return t if t != "" else str(p.get("user", ""))
+
+
+## The player's own account, where he sees it (the server's home, the friends panel): his private login
+## name and the tag others see him by.
+static func account_label(me: Dictionary) -> String:
+	var t := _str(me.get("tag"))
+	return str(me.get("user", "")) + ("  ·  " + TranslationServer.translate("Your tag: %s") % t if t != "" else "")
 
 
 static func _str(v: Variant) -> String:

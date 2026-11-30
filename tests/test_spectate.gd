@@ -84,6 +84,10 @@ func test_the_spectator_table_is_read_only_and_leaves_back_to_the_screen() -> vo
 	check(v._match_time >= 125.0 and v._match_time < 135.0, "the match clock counts from the game's start: %s" % v._match_time)
 	check(not v._end_turn.visible and (v.find_child("LeaveWatch", true, false) as Button).visible, "Leave where End Turn was")
 	check(not (v.find_child("TrackerButton", true, false) as Control).visible, "no deck tracker")
+	var report: ReportView.Corner = m.find_child("ReportCorner", false, false)
+	report.place()
+	var eye := (v.find_child("WatchEye", true, false) as Control).get_global_rect()
+	check(report.button.visible and not report.button.get_global_rect().intersects(eye), "the report button beside the eye")
 	# nothing on the table acts: hand cards, End Turn, emotes, the mulligan
 	eq(v.my_action(), false, "never the spectator's move")
 	for e in v.g.players[0].hand:

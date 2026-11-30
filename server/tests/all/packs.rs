@@ -740,3 +740,104 @@ async fn old_hashes_are_migrated() {
     assert_eq!(packs::migrate_hashes(&app).await, 0, "once");
 }
 
+/// A media extension (docs/packs/format.md §14) for the game `base` (None: no `extends`): a manifest, pictures and
+/// the `more` files.
+fn extension_zip(id: &str, base: Option<&str>, more: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut m = json!({"format": 1, "id": id, "version": "1.0.0", "name": {"en": "Looks"}, "kind": "media",
+        "versions": {"from": "a", "to": "b"}, "looks": {"naxx": {"ui/board.jpg": "ui/eras/naxx/board.jpg"}}});
+    if let Some(b) = base {
+        m["extends"] = json!(b);
+    }
+    let man = m.to_string();
+    let mut files: Vec<(&str, &[u8])> = vec![("manifest.json", man.as_bytes()), ("art/hd/a.webp", b"art"), ("ui/eras/naxx/board.jpg", b"board")];
+    files.extend_from_slice(more);
+    let mut w = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+    for (name, body) in files {
+        w.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+        std::io::Write::write_all(&mut w, body).unwrap();
+    }
+    w.finish().unwrap().into_inner()
+}
+
+/// A media extension uploads like a pack when the server has its game (a player's own or a server pack), is listed
+/// with `extends`, downloads whole, and is never a game: no rules, never the default, never played.
+#[tokio::test]
+async fn a_media_extension_uploads_lists_and_downloads() {
+    let (addr, app, http) = server().await;
+    let mut pia = C::register(addr, "pia").await;
+    let mut bob = C::register(addr, "bob").await;
+    let ext = extension_zip("org.test.looks", Some("org.test.base"), &[]);
+    let hash = content(&ext);
+
+    // No game of that id here: refused, and so is an extension with rules or without `extends`.
+    let r = call(&http, upload(Some(&pia.token), &ext)).await;
+    assert_eq!((r.status, r.json()["code"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some("invalid")));
+    assert!(r.json()["error"].as_str().unwrap().contains("no game org.test.base"), "{}", r.json());
+    let r = call(&http, upload(Some(&pia.token), &extension_zip("org.test.looks", Some("org.test.base"), &[("cards.json", b"[]")]))).await;
+    assert!(r.json()["error"].as_str().unwrap().contains("carries no rules: cards.json"), "{}", r.json());
+    let r = call(&http, upload(Some(&pia.token), &extension_zip("org.test.looks", None, &[]))).await;
+    assert!(r.json()["error"].as_str().unwrap().contains("extends"), "{}", r.json());
+
+    // The player's own game: then the extension.
+    assert_eq!(call(&http, upload(Some(&pia.token), &pack_zip("org.test.base", "1.0.0", 11))).await.status, StatusCode::CREATED);
+    pia.want("packs").await;
+    let r = call(&http, upload(Some(&pia.token), &ext)).await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", String::from_utf8_lossy(&r.body));
+    let p = &r.json()["pack"];
+    assert_eq!((p["id"].as_str(), p["extends"].as_str(), p["rules_hash"].as_str()), (Some("org.test.looks"), Some("org.test.base"), Some("")));
+    let m = pia.want("packs").await;
+    let mine = m["mine"].as_array().unwrap();
+    assert_eq!(mine.iter().map(|p| (p["id"].as_str().unwrap(), p["extends"].as_str())).collect::<Vec<_>>(),
+        [("org.test.looks", Some("org.test.base")), ("org.test.base", None)]);
+    assert!(mine[0].get("versions").is_none(), "an extension has no versions of its own");
+    let r = call(&http, download(&hash, Some(&pia.token)).body(Body::empty()).unwrap()).await;
+    assert_eq!((r.status, r.body == ext), (StatusCode::OK, true));
+    // Bob has no such game, nor does the server.
+    assert_eq!(call(&http, upload(Some(&bob.token), &ext)).await.json()["code"], "invalid");
+
+    // The admin's: needs a server pack of that game.
+    let (cookie, csrf) = admin_session(&app, &http).await;
+    let up = |body: &[u8]| admin_post("/admin/api/packs", &cookie, Some(&csrf), "http://admin.test", "application/zip", body.to_vec());
+    assert_eq!(call(&http, up(&ext)).await.json()["code"], "invalid", "the player's own game is not the server's");
+    assert_eq!(call(&http, up(&pack_zip("org.test.base", "1.0.0", 11))).await.status, StatusCode::OK);
+    let r = call(&http, up(&ext)).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", String::from_utf8_lossy(&r.body));
+    assert_eq!(r.json()["pack"]["extends"], "org.test.base");
+    let ext_id = r.json()["pack"]["id"].as_i64().unwrap();
+    bob.send(json!({"t": "packs"})).await;
+    let m = bob.want("packs").await;
+    let listed = m["server"].as_array().unwrap().iter().find(|p| p["id"] == "org.test.looks").unwrap().clone();
+    assert_eq!((listed["extends"].as_str(), listed["content_hash"].as_str()), (Some("org.test.base"), Some(hash.as_str())));
+    let r = call(&http, download(&hash, Some(&bob.token)).body(Body::empty()).unwrap()).await;
+    assert_eq!((r.status, r.body == ext), (StatusCode::OK, true));
+    let v = call(&http, Request::get("/admin/api/packs").header(header::COOKIE, &cookie).body(Body::empty()).unwrap()).await.json();
+    let row = v["server"].as_array().unwrap().iter().find(|p| p["id"] == ext_id).unwrap().clone();
+    assert_eq!((row["extends"].as_str(), row["games"].as_i64()), (Some("org.test.base"), Some(0)));
+
+    // Never a game: not the default, not played by its empty rules_hash.
+    let r = call(&http, admin_post(&format!("/admin/api/packs/{ext_id}/default"), &cookie, Some(&csrf), "http://admin.test", "application/json", b"{}".to_vec())).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    assert!(packs::set_default(&app, 0, Some(ext_id), "").await.unwrap().is_none());
+    assert!(packs::set_default(&app, 0, None, "org.test.looks").await.unwrap().is_none());
+    assert!(packs::playable(&app, 0, Some(""), None).await.is_err());
+    assert!(packs::playable(&app, 0, Some(""), db::id_by_name(&app.db, "pia").await.unwrap()).await.is_err());
+    let row = pack::Entity::find_by_id(ext_id).one(&app.db).await.unwrap().unwrap();
+    assert_eq!((row.extends.as_deref(), row.rules_hash.as_str(), row.is_default), (Some("org.test.base"), "", false));
+}
+
+/// The bundled folder holds a game and its media extension ("eras-media" sorts before "eras"): the game goes in
+/// first, then its extension.
+#[tokio::test]
+async fn a_bundled_game_and_its_extension_are_installed() {
+    let (_addr, app, _http) = server().await;
+    let dir = temp_dir();
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("eras.cardpack"), pack_zip("hs-eras", "1.0.0", 12)).unwrap();
+    std::fs::write(dir.join("eras-media.cardpack"), extension_zip("hs-eras-media", Some("hs-eras"), &[])).unwrap();
+    assert_eq!(packs::import_bundled(&app, &dir).await, 2);
+    let rows = pack::Entity::find().all(&app.db).await.unwrap();
+    let got: Vec<_> = rows.iter().map(|p| (p.pack_id.as_str(), p.extends.as_deref(), p.enabled)).collect();
+    assert_eq!(got, [("hs-eras", None, true), ("hs-eras-media", Some("hs-eras"), true)]);
+    assert_eq!(packs::import_bundled(&app, &dir).await, 0, "once");
+}
+

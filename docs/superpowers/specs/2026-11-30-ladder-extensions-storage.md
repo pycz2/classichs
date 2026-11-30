@@ -7,6 +7,8 @@
   replays, ladders, spectating). What others see is the player's **tag**, which he sets himself (any text within the
   limits; unique per sub-server if needed for search; a player without a tag gets one generated, he can change it).
   The admin panel shows both.
+- An **Arena ladder** for every version too (the owner, 2026-11-30): players ranked by average wins per finished run (at
+  least 5 runs), then the best run, 12-win runs and runs played; a Top 100; tags only; in the game and the admin panel.
 
 ## 2. Media extension packs
 - A **base pack** carries the rules and a default look that is ours and small: procedural/vector pictures (the client's

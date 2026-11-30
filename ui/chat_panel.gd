@@ -175,7 +175,7 @@ func _on_message(msg: Dictionary) -> void:
 			_render()
 		"chat_msg":
 			if msg.get("msg") is Dictionary:
-				if str(msg.msg.get("from", "")) == str(link.me.get("user", "")):
+				if str(msg.msg.get("from", "")) == link.my_tag():
 					sending = false
 				messages.append(msg.msg)
 				if messages.size() > KEPT:
@@ -230,7 +230,7 @@ func _line(m: Dictionary) -> HBoxContainer:
 	l.add_theme_font_size_override("normal_font_size", 17)
 	l.add_theme_font_size_override("italics_font_size", 17)
 	var d := Time.get_datetime_dict_from_unix_time(int(m.get("at", 0)) + TournamentsView.tz_s())
-	var me := str(link.me.get("user", "")) if is_instance_valid(link) else ""
+	var me := link.my_tag() if is_instance_valid(link) else ""
 	var from := str(m.get("from", ""))
 	var s := "[color=#%s]%02d:%02d[/color] [color=#%s]%s[/color]" % [Palette.MUTED.to_html(false), d.hour, d.minute,
 		(Palette.SELECTED if from == me else Palette.ATTACK).to_html(false), _esc(from)]

@@ -80,6 +80,15 @@ file is installed, and a new version of the default game becomes the default. Th
 Neonfall (the default game) and Classic ship. `--default-pack <manifest id>` (default
 `neon`) names the game that becomes the default when none is set.
 
+**Media extensions** (docs/packs/format.md §14: manifest `"kind": "media"`, `"extends": "<game id>"`) carry
+pictures, sounds, music and looks for one game and no rules. They are uploaded, stored and downloaded like packs
+(`POST /packs`, the admin's upload, `GET /packs/<content_hash>.cardpack`), but only when the server has that game:
+a server pack of this sub-server or the library, or the uploader's own pack. The `packs` message lists them next to
+the games with `extends` (null for a game), so the client groups them under their game. An extension is never a
+game: its `rules_hash` is "", it is never played, never the default and has no versions. The bundled folder holds
+Classic's game (`eras.cardpack`, `hs-eras`) and its media extension (`eras-media.cardpack`, `hs-eras-media`); games
+are installed before extensions.
+
 **Hashes** are docs/packs/format.md §3: `rules_hash` is computed by the engine
 (`classichs_engine::pack::rules_hash`) and must equal the manifest's; `content_hash` is
 SHA-256 over every file's path and SHA-256 (not the zip's bytes) and is the storage key.
@@ -439,6 +448,19 @@ Full details: the design doc.
   `me = {user, tag, rank: {rank, stars, legend, streak}, arena, season, pack, format}`: the rank in
   that game and format (`pack`: a rules_hash; none: the default game; `auth` gives the default's), rank
   0 = Legend, `legend` = its number.
+- Names and tags: the account name (`user` of `register`/`login`, `me.user`) is private. Every account has a
+  public tag (3–16 letters or digits, unique ignoring case; a new account gets one like `Player1234`, `set_tag`
+  changes it). Whatever is about another player carries the tag in the field the name was in (`user`,
+  `from`, `with`, `to`, `by`, `opponent`, tournament entrants and matches, chats, spectating, replays), and the
+  messages that name a player take the tag (`friend_accept {user}`, `msg {to}`, `invite {to}`,
+  `spectate {user}`…); what is about the player himself carries his own tag (`me.tag`). The admin panel shows both.
+- Ladders: `ladder {pack?, format?, mode?: "ranked" | "arena", offset?}` → `ladder {mode, pack, format, season,
+  total, offset, page (50), list, me, top, min_runs}`: a page of the public ladder of that game (and format),
+  without `offset` the page around the player; `me` = his row (null: not on it); `top` = the Top 100 Legends
+  (Arena: the ranked players). Ranked rows `{place, tag, rank, stars, legend}` (who played ranked this season:
+  Legends by MMR, then rank and stars); Arena rows `{place (null: fewer than `min_runs` finished runs), tag, runs,
+  avg, best, twelve}` (by average wins per finished run). The admin panel: `/admin/api/ladders`,
+  `/admin/api/ladder?mode&key&offset` (with the names).
 - Social: `set_tag {tag}` → `me`; `friends {}` → `friends {list, requests_in,
   requests_out, blocked}` (also pushed after changes); `friend_add {tag}`,
   `friend_accept|friend_decline|friend_remove|block|unblock {user}`;
@@ -691,7 +713,7 @@ mulligans, choices, timeout moves, concede], result: {winner (-1 none), reason, 
 and `apply` of every action give that hash. The client's `.chsreplay` file is this JSON.
 
 - `replays {}` → `replays {list: [{game, mode, pack, pack_name, opponent, won, started, ended,
-  turns, you (the player's seat), winner (seat, -1 none), heroes, players (names, by seat)}]}`: the player's last 50
+  turns, you (the player's seat), winner (seat, -1 none), heroes, players (tags, by seat)}]}`: the player's last 50
   games, newest first.
 - `replay {game}` → `replay {game, data}` for one who may watch it (`replays::can_view`: its
   players), else `error not_found`.

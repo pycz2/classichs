@@ -15,7 +15,7 @@ const STATUS := {"online": [Color("5fd35a"), "Online"], "searching": [Color("f2c
 const ORDER := ["online", "searching", "in_game", "offline"]
 ## The server's answers to `spectate` (server/README.md, "Spectators"), shown translated.
 const SERVER_TEXTS := ["You can watch the games of friends only", "The friend is not in a game",
-	"This game has the most spectators it can have", "You are in a game", "The game is over"]
+	"This game has the most spectators it can have", "You are in a game", "The game is over", "This game has no ranked ladder"]
 const MAX_CHATS := 3
 const PANEL_W := 360.0
 const CHAT_SIZE := Vector2(300, 380)
@@ -44,6 +44,8 @@ var on_lobby := false
 ## Where the small button goes on a screen whose bottom left is taken (a game, the
 ## direct Arena); else it is the wide one in the bottom left corner.
 var corner := Vector2(-1, -1)
+## The screen shown (a game watched over it too).
+var screen: Node
 ## The panel's server's friends, presence, chats and unread counts (each server keeps its own).
 var friends: Dictionary:
 	get:
@@ -213,6 +215,7 @@ func _process(delta: float) -> void:
 
 ## main tells which screen is shown.
 func screen_changed(s: Node) -> void:
+	screen = s
 	in_match = s is MatchView
 	on_lobby = s is ServerView
 	# a replay: the corner right of its table (its bar's Back is where the button sits elsewhere)
@@ -234,8 +237,9 @@ func _place() -> void:
 	var font := _toast.get_theme_font("font")
 	var text_h := font.get_multiline_string_size(_toast.text, HORIZONTAL_ALIGNMENT_LEFT, TOAST_W - 24 - TOAST_CLOSE, 18).y
 	_toast.size = Vector2(TOAST_W, maxf(46.0, text_h + 20.0))
-	# beside the gear it hangs down from the corner; bottom left it stands over the friends button
-	_toast.position = Vector2(minf(corner.x, 1280 - TOAST_W - 12), corner.y + 48) if small else Vector2(12, 660 - _toast.size.y)
+	# beside the gear it hangs down from the corner; bottom left it stands over the friends button (both clear of the
+	# report button: ReportView.Corner)
+	_toast.position = Vector2(minf(corner.x, 1280 - TOAST_W - 12), corner.y + 108) if small else Vector2(12, 612 - _toast.size.y)
 	_layout_chats()
 	_update_button()
 
@@ -414,7 +418,7 @@ func rebuild_panel() -> void:
 		_list.remove_child(c)
 		c.queue_free()
 	var me: Dictionary = link.me if link else {}
-	var mine := Palette.label(ServerView.player_label(me), 22, Palette.TEXT)
+	var mine := Palette.label(str(me.get("user", "")), 22, Palette.TEXT)  # (the login: the tag others see is the line below)
 	mine.name = "Me"
 	_list.add_child(mine)
 	var tag := ServerView._str(me.get("tag"))
@@ -642,7 +646,7 @@ func send_message(user: String, text: String, srv: Server = null) -> void:
 	if text == "":
 		return
 	srv.link.send({"t": "msg", "to": user, "text": text})
-	srv.chats[user] = srv.chats.get(user, []) + [{"from": str(srv.link.me.get("user", "")), "text": text, "at": Time.get_unix_time_from_system()}]
+	srv.chats[user] = srv.chats.get(user, []) + [{"from": srv.link.my_tag(), "text": text, "at": Time.get_unix_time_from_system()}]
 	mark_read(user, srv)
 	var k := _key(srv, user)
 	if _windows.has(k):
@@ -1107,7 +1111,7 @@ class ChatWindow:
 		for c in _lines.get_children():
 			_lines.remove_child(c)
 			c.queue_free()
-		var me := str(srv.link.me.get("user", ""))
+		var me := srv.link.my_tag()
 		var font := get_theme_font("font", "Label")
 		var most := Social.CHAT_SIZE.x - 70
 		for m in srv.chats.get(user, []):

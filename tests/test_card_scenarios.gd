@@ -43,6 +43,8 @@ func test_every_generic_scene_builds_in_every_pack() -> void:
 	check(files.size() >= 3, "the packs are there: %d" % files.size())
 	for f in files:
 		Packs._active = Pack.open(f, "imported")
+		if Packs._active.is_media():  # (a media extension: no cards)
+			continue
 		Packs._changed()
 		var bad := []
 		var n := 0

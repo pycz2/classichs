@@ -5,7 +5,7 @@ extends Control
 ## A game's menu (pack set: main made it the active pack, so the screen has its look, menu
 ## music, pictures and logo): Collection, Training, Code play (Direct) or Play (Server: the
 ## server's ranked, casual and Arena games), Tutorial (when the pack has one), Replays, Settings (with
-## the debug tools of this game), Leave the game. Through a server also Tournaments.
+## the debug tools of this game), Leave the game. Through a server also Tournaments and the Ladder.
 
 signal direct
 signal server
@@ -16,13 +16,14 @@ signal training
 signal code_play
 signal play
 signal tournaments
+signal ladder
 signal tutorial
 signal replays
 signal leave
 
 ## Button labels (English keys); the translation tool reads this list.
 const ITEMS := ["Play", "Direct", "Server", "Back", "Settings", "Exit", "Collection", "Training", "Code play",
-	"Tutorial", "Tournaments", "Replays", "Leave the game", "Without a server: the games on this device, training, code play",
+	"Tutorial", "Tournaments", "Ladder", "Replays", "Leave the game", "Without a server: the games on this device, training, code play",
 	"Through a server: an account, ranked games, the Arena, friends"]
 
 ## The game whose menu this is (null: the client's main menu).
@@ -102,15 +103,6 @@ func _ready() -> void:
 	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	version.pressed.connect(func(): add_child(ChangelogView.new()))
 	add_child(version)
-	var report := Button.new()
-	report.name = "ReportButton"
-	report.text = tr("Report a problem")
-	report.flat = true
-	report.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	report.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	report.pressed.connect(func(): ReportView.open(self))
-	report.add_child(ReportView.Badge.new())  # the reports with an answer not seen yet
-	add_child(report)
 
 
 func _process(delta: float) -> void:
@@ -211,7 +203,7 @@ func show_play() -> void:
 func _show_game() -> void:
 	var why := Rules.can_play(pack)
 	var ok := why == ""
-	var items := [["Play", play, ok], ["Tournaments", tournaments, ok]] if through_server else []
+	var items := [["Play", play, ok], ["Tournaments", tournaments, ok], ["Ladder", ladder, true]] if through_server else []
 	items += [["Collection", collection, true], ["Training", training, ok]]
 	if not through_server:  # WebRTC: the browser, or the webrtc-native plugin
 		items.append(["Code play", code_play, ok and WebRtcTransport.available()])
@@ -233,6 +225,9 @@ func _fill(items: Array) -> void:
 		if c.name != "Title" and c.name != "GameVersion":
 			_box.remove_child(c)
 			c.queue_free()
+	# a version's menu through a server (and its tutorial): lower buttons, so all fit under its name
+	var h := 52 if items.size() <= 7 else (44 if items.size() == 8 else 40)
+	_box.add_theme_constant_override("separation", 12 if h == 52 else (8 if h == 44 else 6))
 	for it in items:
 		var b := Palette.button(tr(it[0]), it[0].capitalize().replace(" ", ""))
 		b.disabled = not it[2]
@@ -243,7 +238,7 @@ func _fill(items: Array) -> void:
 			b.pressed.connect(it[1])
 		_box.add_child(b)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		b.custom_minimum_size = Vector2(300, 52)
+		b.custom_minimum_size = Vector2(300, h)
 		_animate_button(b, _box.get_child_count() - 2)
 		if it[0] == "Leave the game":
 			b.modulate = Color(1, 1, 1, 0.85)
