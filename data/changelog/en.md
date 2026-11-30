@@ -4,6 +4,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.77.0] - 2026-11-30
+
+### Added
+- The server now has a public ladder for each game version: the Ladder button in the version's menu or in the lobby. The Ranked tab shows places, ranks and stars, Legend numbers and a separate Top 100 Legend list. The Arena tab shows average wins, the best run, 12-win runs and the number of runs. Your place is on top, your row is highlighted, and the list pages by 50.
+- Only you see your account name now. Friends, chats, games, tournaments, replays and the ladder show other players your tag. The server gives you one, and you can change it in the friends panel.
+- A game's pictures, sounds and music can now come as separate media packs. Classic is the game itself (the rules of every version, our sounds and music) and the media pack "Classic: pictures and music" (the card art, the backgrounds and boards of every expansion, the open music). Both come with the game.
+- A media pack is installed from a file or from a server. Its pictures, sounds and music join the game's choice in the game library and in a server's game list. Delete it and its looks go. Without media packs the game draws its cards itself. A server takes and hands out media packs as it does games, and lists each under its game.
+
+### Changed
+- Big games (Classic with all its versions) no longer freeze the browser: the first entry into Classic used to stop the page for about 37 seconds. Choosing a version, the decks, a new deck's templates and the first deck check now open in a fraction of a second instead of 2–6 seconds.
+- On desktop and Android an installed game is unpacked once in the background (the "Unpacking" stage in the install box, shown on every screen) and read from its folder after that. The game file stays. Games installed before are unpacked by themselves on the first start of the new client. A server also unpacks each game once next to its storage; downloads are still the game file.
+- "Report a problem" is now an icon next to the Friends button. It is on every screen (the menus, a game, watching a friend's game, replays), and the Friends button no longer hides it. The number of unread answers shows right on the icon.
+
 ## [0.76.0] - 2026-11-28
 
 ### Changed

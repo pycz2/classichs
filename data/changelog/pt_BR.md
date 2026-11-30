@@ -4,6 +4,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões: 
 
 ## [Unreleased]
 
+## [0.77.0] - 2026-11-30
+
+### Adicionado
+- O servidor agora tem um ranking público para cada versão do jogo: o botão "Ranking" no menu da versão ou no saguão. A aba "Ranqueado" mostra posições, ranks e estrelas, números de Lenda e uma lista à parte "Top 100 Lenda". A aba "Arena" mostra a média de vitórias, a melhor campanha, campanhas de 12 vitórias e o número de campanhas. Sua posição fica no topo, sua linha fica destacada e a lista avança de 50 em 50.
+- Agora só você vê o nome da sua conta. Em amigos, chats, partidas, torneios, replays e no ranking, os outros jogadores veem a sua tag. O servidor dá uma para você, e dá para trocá-la no painel de amigos.
+- As imagens, sons e músicas de um jogo agora podem vir em pacotes de mídia separados. Clássico é o jogo em si (as regras de cada versão, nossos sons e músicas) e o pacote de mídia "Clássico: imagens e música" (a arte das cartas, os fundos e tabuleiros de cada expansão, a música livre). Os dois vêm com o jogo.
+- Um pacote de mídia é instalado de um arquivo ou de um servidor. Suas imagens, sons e músicas entram na escolha do jogo, na biblioteca de jogos e na lista de jogos de um servidor. Apague-o e o visual dele some. Sem pacotes de mídia o jogo desenha as cartas sozinho. Um servidor recebe e distribui pacotes de mídia como faz com jogos, e mostra cada um sob o seu jogo.
+
+### Alterado
+- Jogos grandes (Clássico com todas as versões) não travam mais o navegador: antes, ao entrar pela primeira vez no Clássico, a página parava por cerca de 37 segundos. A escolha da versão, os decks, os modelos de um deck novo e a primeira verificação de um deck agora abrem em fração de segundo em vez de 2–6 segundos.
+- No computador e no Android um jogo instalado é descompactado uma vez em segundo plano (a etapa "Descompactando" na janela de instalação, visível em qualquer tela) e depois é lido da sua pasta. O arquivo do jogo continua lá. Jogos instalados antes são descompactados sozinhos no primeiro início do novo cliente. Um servidor também descompacta cada jogo uma vez ao lado do seu armazenamento; o download continua sendo o arquivo do jogo.
+- "Relatar um problema" agora é um ícone ao lado do botão de Amigos. Ele está em toda tela (menus, partida, assistir à partida de um amigo, replays), e o botão de Amigos não o cobre mais. O número de respostas não lidas aparece no próprio ícone.
+
 ## [0.76.0] - 2026-11-28
 
 ### Alterado

@@ -4,6 +4,19 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+## [0.77.0] - 2026-11-30
+
+### Ajouté
+- Le serveur a désormais un classement public pour chaque version du jeu : le bouton « Classement » dans le menu de la version ou dans le salon. L’onglet « Classé » montre les places, les rangs et les étoiles, les numéros de Légende et une liste à part « Top 100 Légende ». L’onglet « Arène » montre la moyenne de victoires, la meilleure course, les courses à 12 victoires et le nombre de courses. Votre place est en haut, votre ligne est surlignée, la liste avance par 50.
+- Vous seul voyez désormais le nom de votre compte. Dans les amis, les discussions, les parties, les tournois, les replays et le classement, les autres joueurs voient votre pseudo. Le serveur vous en donne un, et vous pouvez le changer dans le panneau des amis.
+- Les images, sons et musiques d’un jeu peuvent maintenant venir en paquets de médias séparés. Classique est le jeu lui-même (les règles de chaque version, nos sons et musiques) plus le paquet de médias « Classique : images et musique » (les illustrations des cartes, les fonds et plateaux de chaque extension, la musique libre). Les deux sont fournis avec le jeu.
+- Un paquet de médias s’installe depuis un fichier ou un serveur. Ses images, sons et musiques s’ajoutent au choix du jeu dans la bibliothèque et dans la liste des jeux d’un serveur. Supprimez-le et son apparence disparaît. Sans paquet de médias, le jeu dessine lui-même ses cartes. Un serveur reçoit et distribue les paquets de médias comme les jeux, et montre chacun sous son jeu.
+
+### Modifié
+- Les gros jeux (Classique avec toutes ses versions) ne figent plus le navigateur : à la première entrée dans Classique, la page restait bloquée environ 37 secondes. Le choix de la version, les decks, les modèles d’un nouveau deck et la première vérification d’un deck s’ouvrent maintenant en une fraction de seconde au lieu de 2 à 6 secondes.
+- Sur ordinateur et Android, un jeu installé est décompressé une fois en arrière-plan (l’étape « Décompression » dans la fenêtre d’installation, visible sur chaque écran) puis lu depuis son dossier. Le fichier du jeu reste. Les jeux installés avant se décompressent d’eux-mêmes au premier lancement du nouveau client. Un serveur décompresse aussi chaque jeu une fois à côté de son stockage ; on télécharge toujours le fichier du jeu.
+- « Signaler un problème » est maintenant une icône à côté du bouton Amis. Elle est sur chaque écran (menus, partie, observation d’un ami, replays), et le bouton Amis ne la cache plus. Le nombre de réponses non lues s’affiche directement sur l’icône.
+
 ## [0.76.0] - 2026-11-28
 
 ### Modifié

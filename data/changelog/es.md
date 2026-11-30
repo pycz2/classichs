@@ -4,6 +4,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versiones: [S
 
 ## [Unreleased]
 
+## [0.77.0] - 2026-11-30
+
+### Añadido
+- El servidor tiene ahora una clasificación pública para cada versión del juego: el botón «Clasificación» en el menú de la versión o en la sala. La pestaña «Clasificatoria» muestra puestos, rangos y estrellas, números de Leyenda y una lista aparte «Top 100 Leyenda». La pestaña «Arena» muestra la media de victorias, la mejor partida, las partidas de 12 victorias y el número de partidas. Tu puesto aparece arriba, tu fila está resaltada y la lista avanza de 50 en 50.
+- Ahora solo tú ves el nombre de tu cuenta. En amigos, chats, partidas, torneos, repeticiones y la clasificación, los demás jugadores ven tu etiqueta. El servidor te da una, y puedes cambiarla en el panel de amigos.
+- Las imágenes, sonidos y música de un juego pueden venir ahora en paquetes de medios aparte. Clásico es el juego en sí (las reglas de cada versión, nuestros sonidos y música) y el paquete de medios «Clásico: imágenes y música» (el arte de las cartas, los fondos y tableros de cada expansión, la música libre). Ambos vienen con el juego.
+- Un paquete de medios se instala desde un archivo o desde un servidor. Sus imágenes, sonidos y música se suman a la elección del juego en la biblioteca y en la lista de juegos de un servidor. Si lo borras, su aspecto desaparece. Sin paquetes de medios el juego dibuja las cartas por sí mismo. Un servidor recibe y reparte paquetes de medios como los juegos, y muestra cada uno bajo su juego.
+
+### Cambiado
+- Los juegos grandes (Clásico con todas sus versiones) ya no congelan el navegador: antes, al entrar por primera vez en Clásico, la página se detenía unos 37 segundos. Elegir versión, los mazos, las plantillas de un mazo nuevo y la primera comprobación de un mazo se abren ahora en una fracción de segundo en vez de 2–6 segundos.
+- En ordenador y Android un juego instalado se descomprime una vez en segundo plano (el paso «Descomprimiendo» en la ventana de instalación, visible en cualquier pantalla) y después se lee desde su carpeta. El archivo del juego se queda. Los juegos instalados antes se descomprimen solos al primer inicio del nuevo cliente. Un servidor también descomprime cada juego una vez junto a su almacén; lo que se descarga sigue siendo el archivo del juego.
+- «Informar de un problema» es ahora un icono junto al botón de Amigos. Está en cada pantalla (menús, partida, ver la partida de un amigo, repeticiones), y el botón de Amigos ya no lo tapa. El número de respuestas sin leer aparece en el propio icono.
+
 ## [0.76.0] - 2026-11-28
 
 ### Cambiado

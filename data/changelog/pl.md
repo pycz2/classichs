@@ -4,6 +4,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Wersjonowanie:
 
 ## [Unreleased]
 
+## [0.77.0] - 2026-11-30
+
+### Dodano
+- Serwer ma teraz publiczny ranking dla każdej wersji gry: przycisk „Ranking” w menu wersji albo w lobby. Karta „Rankingowa” pokazuje miejsca, rangi i gwiazdki, numery Legendy i osobną listę „Top 100 Legendy”. Karta „Arena” pokazuje średnią liczbę zwycięstw, najlepszy przebieg, przebiegi z 12 zwycięstwami i liczbę przebiegów. Twoje miejsce jest na górze, twój wiersz jest podświetlony, lista przewija się po 50.
+- Nazwę konta widzisz teraz tylko ty. W znajomych, czatach, meczach, turniejach, powtórkach i rankingu inni gracze widzą twój tag. Serwer nadaje go sam, a zmienić go możesz w panelu znajomych.
+- Obrazki, dźwięki i muzyka gry mogą teraz przychodzić jako osobne pakiety mediów. Klasyka to sama gra (zasady każdej wersji, nasze dźwięki i muzyka) oraz pakiet mediów „Klasyka: obrazki i muzyka” (grafiki kart, tła i plansze każdego dodatku, wolna muzyka). Oba są w grze od razu.
+- Pakiet mediów instaluje się z pliku albo z serwera. Jego obrazki, dźwięki i muzyka trafiają do wyboru gry w bibliotece gier i na liście gier serwera. Usuń go, a jego wygląd zniknie. Bez pakietów mediów gra sama rysuje karty. Serwer przyjmuje i rozdaje pakiety mediów tak jak gry i pokazuje każdy pod jego grą.
+
+### Zmieniono
+- Duże gry (Klasyka ze wszystkimi wersjami) nie zawieszają już przeglądarki: wcześniej przy pierwszym wejściu do Klasyki strona stała około 37 sekund. Wybór wersji, talie, szablony nowej talii i pierwsze sprawdzenie talii otwierają się teraz w ułamku sekundy zamiast w 2–6 sekund.
+- Na komputerze i Androidzie zainstalowana gra jest raz rozpakowywana w tle (etap „Rozpakowywanie” w okienku instalacji, widocznym na każdym ekranie) i potem czytana z folderu. Plik gry zostaje. Gry zainstalowane wcześniej rozpakują się same przy pierwszym uruchomieniu nowego klienta. Serwer też raz rozpakowuje każdą grę obok swojego magazynu; pobiera się nadal plik gry.
+- „Zgłoś problem” to teraz ikona obok przycisku Znajomi. Jest na każdym ekranie (menu, gra, oglądanie gry znajomego, powtórki), a przycisk Znajomi już jej nie zasłania. Liczba nieprzeczytanych odpowiedzi widać prosto na ikonie.
+
 ## [0.76.0] - 2026-11-28
 
 ### Zmieniono

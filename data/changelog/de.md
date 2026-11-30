@@ -4,6 +4,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versionen: [Se
 
 ## [Unreleased]
 
+## [0.77.0] - 2026-11-30
+
+### Hinzugefügt
+- Der Server hat jetzt eine öffentliche Rangliste für jede Spielversion: der Knopf „Rangliste“ im Menü der Version oder in der Lobby. Der Reiter „Gewertet“ zeigt Plätze, Ränge und Sterne, Legendenplätze und eine eigene Liste „Top 100 Legende“. Der Reiter „Arena“ zeigt die durchschnittlichen Siege, den besten Lauf, Läufe mit 12 Siegen und die Zahl der Läufe. Dein Platz steht oben, deine Zeile ist hervorgehoben, die Liste blättert in 50er-Schritten.
+- Deinen Kontonamen siehst jetzt nur du. In Freunden, Chats, Partien, Turnieren, Wiederholungen und der Rangliste sehen andere Spieler dein Kürzel. Der Server vergibt es selbst, ändern kannst du es in der Freundesleiste.
+- Bilder, Klänge und Musik eines Spiels gibt es jetzt als eigene Medienpakete. Klassik besteht aus dem Spiel selbst (die Regeln jeder Version, unsere Klänge und Musik) und dem Medienpaket „Klassik: Bilder und Musik“ (Kartenbilder, Hintergründe und Spielfelder jeder Erweiterung, freie Musik). Beide liegen dem Spiel bei.
+- Ein Medienpaket wird aus einer Datei oder von einem Server installiert. Seine Bilder, Klänge und Musik erscheinen in der Auswahl des Spiels: in der Spielebibliothek und in der Spieleliste eines Servers. Löschst du es, verschwindet sein Aussehen. Ohne Medienpakete zeichnet das Spiel die Karten selbst. Ein Server nimmt und verteilt Medienpakete wie Spiele und zeigt jedes unter seinem Spiel.
+
+### Geändert
+- Große Spiele (Klassik mit allen Versionen) frieren den Browser nicht mehr ein: Beim ersten Öffnen von Klassik stand die Seite früher etwa 37 Sekunden still. Versionswahl, Decks, die Vorlagen eines neuen Decks und die erste Deckprüfung öffnen sich jetzt in Sekundenbruchteilen statt in 2–6 Sekunden.
+- Auf Desktop und Android wird ein installiertes Spiel einmal im Hintergrund entpackt (der Schritt „Entpacken“ im Installationsfenster, sichtbar auf jedem Bildschirm) und danach aus seinem Ordner gelesen. Die Spieldatei bleibt. Früher installierte Spiele werden beim ersten Start des neuen Clients von selbst entpackt. Auch ein Server entpackt jedes Spiel einmal neben seinem Speicher; heruntergeladen wird weiterhin die Spieldatei.
+- „Problem melden“ ist jetzt ein Symbol neben dem Freunde-Knopf. Es ist auf jedem Bildschirm (Menüs, Partie, Zuschauen bei Freunden, Wiederholungen), und der Freunde-Knopf verdeckt es nicht mehr. Die Zahl ungelesener Antworten steht direkt auf dem Symbol.
+
 ## [0.76.0] - 2026-11-28
 
 ### Geändert

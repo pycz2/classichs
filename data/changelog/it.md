@@ -4,6 +4,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+## [0.77.0] - 2026-11-30
+
+### Aggiunto
+- Il server ha ora una classifica pubblica per ogni versione del gioco: il pulsante «Classifica» nel menu della versione o nella sala. La scheda «Classificata» mostra posizioni, ranghi e stelle, numeri di Leggenda e un elenco a parte «Top 100 Leggenda». La scheda «Arena» mostra la media di vittorie, la corsa migliore, le corse da 12 vittorie e il numero di corse. La tua posizione è in alto, la tua riga è evidenziata e l’elenco scorre di 50 in 50.
+- Ora solo tu vedi il nome del tuo account. Negli amici, nelle chat, nelle partite, nei tornei, nei replay e in classifica gli altri giocatori vedono il tuo tag. Il server te ne assegna uno, e puoi cambiarlo nel pannello amici.
+- Immagini, suoni e musica di un gioco possono ora arrivare in pacchetti multimediali separati. Classico è il gioco stesso (le regole di ogni versione, i nostri suoni e la nostra musica) più il pacchetto multimediale «Classico: immagini e musica» (le illustrazioni delle carte, gli sfondi e i tabelloni di ogni espansione, la musica libera). Entrambi sono inclusi nel gioco.
+- Un pacchetto multimediale si installa da un file o da un server. Le sue immagini, suoni e musica si aggiungono alla scelta del gioco nella libreria e nell’elenco dei giochi di un server. Se lo elimini, il suo aspetto sparisce. Senza pacchetti multimediali il gioco disegna da sé le carte. Un server riceve e distribuisce i pacchetti multimediali come i giochi, e mostra ognuno sotto il suo gioco.
+
+### Modificato
+- I giochi grandi (Classico con tutte le versioni) non bloccano più il browser: al primo ingresso in Classico la pagina si fermava per circa 37 secondi. La scelta della versione, i mazzi, i modelli di un mazzo nuovo e il primo controllo di un mazzo ora si aprono in una frazione di secondo invece che in 2–6 secondi.
+- Su computer e Android un gioco installato viene estratto una volta in background (la fase «Estrazione» nella finestra di installazione, visibile su ogni schermata) e poi letto dalla sua cartella. Il file del gioco resta. I giochi installati prima si estraggono da soli al primo avvio del nuovo client. Anche un server estrae ogni gioco una volta accanto al suo archivio; si scarica sempre il file del gioco.
+- «Segnala un problema» ora è un’icona accanto al pulsante Amici. È su ogni schermata (menu, partita, guardare la partita di un amico, replay), e il pulsante Amici non la copre più. Il numero di risposte non lette appare direttamente sull’icona.
+
 ## [0.76.0] - 2026-11-28
 
 ### Modificato
