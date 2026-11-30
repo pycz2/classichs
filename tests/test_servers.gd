@@ -78,6 +78,20 @@ func test_main_starts_without_a_server_and_one_is_added_later() -> void:
 	m.free()
 
 
+## A server just added opens at once (its connection made then), not only after leaving the list and coming back.
+func test_a_server_just_added_opens_at_once() -> void:
+	Settings.data.servers = []
+	var m := _main()
+	m.show_connections()
+	var c: ConnectionsView = m.screen
+	(c.find_child("NewUrl", true, false) as LineEdit).text = "ws://127.0.0.1:9"  # (nothing listens: it stays connecting)
+	(c.find_child("AddServerButton", true, false) as Button).pressed.emit()
+	(c.find_child("Server0", true, false).find_child("Open", true, false) as Button).pressed.emit()
+	check(m.screen is ServerView and (m.screen as ServerView).login_only, "its login, not the list still")
+	eq(m.server_link.url if m.server_link else "", "ws://127.0.0.1:9", "its connection")
+	m.free()
+
+
 func test_old_saved_session_is_read_as_its_server() -> void:
 	var f := FileAccess.open(ServerLink.session_path, FileAccess.WRITE)
 	f.store_string(JSON.stringify({"token": "t1", "server": A, "deck": {"name": "D", "hero": "HERO_08"}, "tab": "Arena"}))

@@ -493,6 +493,7 @@ func show_connections() -> ConnectionsView:
 
 ## A connection was opened: its home when logged in, else the login there.
 func open_connection(id: String) -> void:
+	sync_server_links()  # one just added in the list has no connection yet
 	var l := link_for(id)
 	if l == null:
 		return
