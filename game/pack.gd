@@ -1,7 +1,9 @@
 class_name Pack
 extends RefCounted
-## One game pack (a .cardpack zip, docs/packs/format.md), read straight from the
-## zip with ZIPReader (nothing is unpacked). Packs (game/packs.gd) keeps the list.
+## One game pack (a .cardpack zip, docs/packs/format.md). Its files are read from its unpacked folder
+## (user://packs/<content hash>/, Packs.unpacked_dir; desktop and Android) or straight from the zip through the
+## zip's own directory, read once (the web, and a pack not unpacked yet): a file costs one seek either way.
+## Packs (game/packs.gd) keeps the list.
 
 ## Where it came from: "builtin" (res://packs), "imported" (a file), "downloaded" (a server), "p2p".
 var origin := "builtin"
@@ -13,9 +15,11 @@ var size := 0
 var server := ""
 ## The version this is a view of (docs/packs/format.md §13; "" = the pack itself): version_view().
 var version_id := ""
-var _whole: Pack  # the pack a version view is of (it reads its zip)
-var _zip: ZIPReader
-var _files := {}  # path -> its path in the zip (no directory entries; a version view's own files are in versions/<id>/)
+var _whole: Pack  # the pack a version view is of (it reads its files)
+var _dir := ""  # the unpacked folder the files are read from ("" = the zip)
+var _zip: FileAccess  # the .cardpack, open while files are read from it
+var _entries := {}  # path in the zip -> [its local header's offset, compressed size, size, method, CRC-32]
+var _files := {}  # path -> its stored path (no directory entries; a version view's own files are in versions/<id>/)
 var _json := {}  # path -> parsed value (cached)
 var _content_hash := ""
 var _rules_hash := ""
@@ -29,29 +33,28 @@ const DIRS := ["scripts", "locales", "layout", "decks", "missions", "ui", "art",
 const PRESENTATION := ["fx", "sounds", "voice"]
 const IMAGE_EXT := ["png", "jpg", "jpeg", "webp"]
 const AUDIO_EXT := ["opus", "ogg", "wav", "mp3"]
+## The list of an unpacked folder's files, written last (a folder without it is no unpacked pack). No pack path
+## starts with a dot, so it never is one of the pack's files.
+const INDEX := ".index.json"
 
 static var _segment := RegEx.create_from_string("^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
 static var _id_re := RegEx.create_from_string("^[a-z0-9][a-z0-9._-]{0,63}$")
 
 
-## The pack in a file, or null when it is not a readable zip with a manifest.
-static func open(p_path: String, p_origin := "builtin") -> Pack:
-	var z := ZIPReader.new()
-	if z.open(p_path) != OK:
-		return null
+## The pack in a file, or null when it is not a readable zip with a manifest. dir: its unpacked folder (Packs);
+## a folder that is not whole is passed over for the zip.
+static func open(p_path: String, p_origin := "builtin", dir := "") -> Pack:
 	var p := Pack.new()
 	p.path = p_path
 	p.origin = p_origin
-	p._zip = z
-	for f in z.get_files():
-		if not f.ends_with("/"):
-			p._twice = p._twice or p._files.has(f)
-			p._files[f] = f
 	var f := FileAccess.open(p_path, FileAccess.READ)
 	p.size = f.get_length() if f else 0
+	f = null
+	if not (dir != "" and p.use_dir(dir)) and not p._open_zip():
+		return null
 	var m = p.json("manifest.json")
 	if not m is Dictionary:
-		z.close()
+		p.close()
 		return null
 	p.manifest = m
 	var links = m.get("files", {})  # each picture, sound and font kept once: a path -> the file with the same bytes
@@ -61,10 +64,100 @@ static func open(p_path: String, p_origin := "builtin") -> Pack:
 	return p
 
 
-func close() -> void:
-	if _zip and _whole == null:  # (a version view reads its pack's zip)
-		_zip.close()
+## Reads the files from an unpacked folder from now on (its INDEX lists them); false when it is none.
+func use_dir(dir: String) -> bool:
+	var idx = JSON.parse_string(FileAccess.get_file_as_string(dir + "/" + INDEX)) if FileAccess.file_exists(dir + "/" + INDEX) else null
+	if not idx is Dictionary or not idx.get("files") is Array:
+		return false
+	_dir = dir
 	_zip = null
+	if _files.is_empty():
+		for f in idx.files:
+			_files[str(f)] = str(f)
+	return true
+
+
+## The unpacked folder the files are read from ("" = the zip).
+func dir() -> String:
+	return whole()._dir
+
+
+## The zip's central directory, read once.
+func _open_zip() -> bool:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return false
+	var entries := Pack.zip_entries(f)
+	if entries.is_empty():
+		return false
+	_zip = f
+	_entries = entries
+	if _files.is_empty():
+		for name: String in entries:
+			if name.ends_with("/twice"):
+				_twice = true
+			else:
+				_files[name] = name
+	return true
+
+
+## The files of a zip: {path: [local header offset, compressed size, size, method, CRC-32]}; {} when it is none
+## (zip64 is not taken, as in the rules engine). A path in the zip twice comes again as "<path>/twice"; directory
+## entries are left out.
+static func zip_entries(f: FileAccess) -> Dictionary:
+	var n := f.get_length()
+	var from := maxi(0, n - 22 - 65535)
+	f.seek(from)
+	var tail := f.get_buffer(n - from)
+	var eocd := -1
+	for i in range(tail.size() - 22, -1, -1):
+		if tail.decode_u32(i) == 0x06054b50:
+			eocd = i
+			break
+	if eocd < 0:
+		return {}
+	f.seek(tail.decode_u32(eocd + 16))
+	var d := f.get_buffer(tail.decode_u32(eocd + 12))
+	var out := {}
+	var at := 0
+	for i in tail.decode_u16(eocd + 10):
+		if at + 46 > d.size() or d.decode_u32(at) != 0x02014b50:
+			return {}
+		var len := d.decode_u16(at + 28)
+		var name := d.slice(at + 46, at + 46 + len).get_string_from_utf8()
+		if not name.ends_with("/"):  # (no directory entries)
+			out[name + ("/twice" if out.has(name) else "")] = [d.decode_u32(at + 42), d.decode_u32(at + 20),
+				d.decode_u32(at + 24), d.decode_u16(at + 10), d.decode_u32(at + 16)]
+		at += 46 + len + d.decode_u16(at + 30) + d.decode_u16(at + 32)
+	return out
+
+
+## One file of a zip by its entry (zip_entries): one seek; empty when it can't be read.
+static func zip_read(f: FileAccess, e: Array) -> PackedByteArray:
+	f.seek(e[0])
+	var head := f.get_buffer(30)
+	if head.size() < 30 or head.decode_u32(0) != 0x04034b50:
+		return PackedByteArray()
+	f.seek(e[0] + 30 + head.decode_u16(26) + head.decode_u16(28))
+	var data := f.get_buffer(e[1])
+	if e[3] == 0:
+		return data
+	if e[3] != 8 or e[2] == 0:
+		return PackedByteArray()
+	# the raw deflate data as a gzip stream (the zip has its CRC-32 and size): Godot inflates that
+	var gz := PackedByteArray([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff])
+	gz.append_array(data)
+	var end := PackedByteArray()
+	end.resize(8)
+	end.encode_u32(0, e[4])
+	end.encode_u32(4, e[2])
+	gz.append_array(end)
+	return gz.decompress(e[2], FileAccess.COMPRESSION_GZIP)
+
+
+func close() -> void:
+	if _whole == null:  # (a version view reads its pack's files)
+		_zip = null
 
 
 ## The versions of a pack with versions (manifest `versions`: [{id, build, patch, date, era, name, formats,
@@ -99,7 +192,6 @@ func version_view(vid: String) -> Pack:
 	p.server = server
 	p.version_id = vid
 	p._whole = self
-	p._zip = _zip
 	var dir := "versions/%s/" % vid
 	for f: String in _files:
 		if f.begins_with(dir):
@@ -164,9 +256,20 @@ func files() -> Array:
 
 
 func read(file: String) -> PackedByteArray:
-	if _zip == null or not _files.has(file):
+	return whole()._stored(_files[file]) if _files.has(file) else PackedByteArray()
+
+
+## A file by its stored path: from the unpacked folder (a folder that lost it: the zip from then on), else the zip.
+func _stored(at: String) -> PackedByteArray:
+	if _dir != "":
+		var b := FileAccess.get_file_as_bytes(_dir + "/" + at)
+		if not b.is_empty() or FileAccess.get_open_error() == OK:
+			return b
+		push_warning("%s: %s is missing in the unpacked folder: the pack is read from its zip" % [path, at])
+		_dir = ""
+	if _zip == null and not _open_zip():
 		return PackedByteArray()
-	return _zip.read_file(_files[file])
+	return Pack.zip_read(_zip, _entries.get(at, [0, 0, 0, -1, 0]))
 
 
 ## A JSON file of the pack (parsed once; null when missing or broken).
@@ -411,12 +514,17 @@ static func _quote(s: String) -> String:
 
 ## SHA-256(tag + "\n" + Σ path + ":" + hex(SHA-256(bytes)) + "\n"), items [[path, bytes]] sorted by path.
 static func digest(tag: String, items: Array) -> String:
+	return digest_of(tag, items.map(func(it): return [it[0], sha256(it[1])]))
+
+
+## The same of [[path, hex SHA-256 of its bytes]].
+static func digest_of(tag: String, items: Array) -> String:
 	items.sort_custom(func(a, b): return a[0] < b[0])
 	var h := HashingContext.new()
 	h.start(HashingContext.HASH_SHA256)
 	h.update((tag + "\n").to_utf8_buffer())
 	for it in items:
-		h.update(("%s:%s\n" % [it[0], sha256(it[1])]).to_utf8_buffer())
+		h.update(("%s:%s\n" % [it[0], it[1]]).to_utf8_buffer())
 	return h.finish().hex_encode()
 
 

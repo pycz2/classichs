@@ -80,5 +80,5 @@ static func cleanup() -> void:
 ## Runs the pack installs under way to the end now (their checks go on a frame at a time).
 static func installs() -> void:
 	for j: PackInstall in PackInstall.jobs.duplicate():
-		if j.stage == "checking" and not j.upload:
+		if j.stage in PackInstall.WORKING and not j.upload:
 			j.run_now()

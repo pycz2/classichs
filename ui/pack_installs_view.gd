@@ -36,7 +36,9 @@ func _process(delta: float) -> void:
 			r.bar.max_value = maxi(j.total, 1)
 			r.bar.value = j.done
 			continue
-		if r.left == RESULT_SECONDS:
+		if j.result.get("quiet", false):  # (a pack unpacked at the start: nothing to tell when it ends)
+			r.left = 0.0
+		elif r.left == RESULT_SECONDS:
 			r.text.text = result_text(j)
 			r.text.add_theme_color_override("font_color", Palette.ATTACK if j.result.has("error") else Palette.SELECTED)
 			r.bar.visible = false

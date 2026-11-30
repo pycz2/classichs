@@ -51,6 +51,10 @@ func _ready() -> void:
 	_start_server_link()
 	if not await _wait_for_rules():
 		return
+	if OS.has_feature("web") and str(JavaScriptBridge.eval("location.search", true)).contains("bench"):
+		load("res://tools/pack_bench.gd").bench(get_tree())  # (the timings of a big pack: docs/perf/pack-storage.md)
+		return
+	Packs.unpack_all()  # (packs installed before, a new built-in one: in the background)
 	if Settings.first_run:
 		show_language_picker()
 	else:
