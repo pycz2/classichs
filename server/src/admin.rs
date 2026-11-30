@@ -115,6 +115,7 @@ const ASSETS: &[(&str, &str)] = assets![
     "bots.js",
     "settings.js",
     "tournaments.js",
+    "ladder.js",
     "extra.js",
     "stats.js",
     "subservers.js",

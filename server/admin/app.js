@@ -14,6 +14,7 @@ import { Packs } from './packs.js'
 import { Bots } from './bots.js'
 import { Settings, InviteKeys } from './settings.js'
 import { Tournaments, TournamentPage } from './tournaments.js'
+import { Ladder } from './ladder.js'
 import { VersionTag, ReplayDock } from './extra.js'
 import { Stats } from './stats.js'
 import { Subservers, Limits, Claim } from './subservers.js'
@@ -28,6 +29,7 @@ const NAV = [
   ['games', 'Matches', 'games', 'replays.view'],
   ['stats', 'Statistics', 'stats', 'stats.view'],
   ['tournaments', 'Tournaments', 'tournaments', 'tournaments.view'],
+  ['ladder', 'Ladder', 'star', 'players.view'],
   ['packs', 'Games', 'packs', 'packs.view'],
   ['bots', 'Bots', 'bots', 'bots.view'],
   ['accounts', 'Accounts', 'accounts', 'players.view'],
@@ -130,6 +132,7 @@ function Shell ({ me, onLogout }) {
     case 'accounts': page = route.path[1] ? html`<${AccountPage} id=${route.path[1]} key=${route.path[1]} />` : html`<${Accounts} query=${route.query} key=${qkey} />`; break
     case 'tournaments': page = route.path[1] ? html`<${TournamentPage} id=${route.path[1]} key=${route.path[1]} />` : html`<${Tournaments} query=${route.query} key=${qkey} />`; break
     case 'stats': page = html`<${Stats} query=${route.query} />`; break
+    case 'ladder': page = html`<${Ladder} />`; break
     case 'packs': page = html`<${Packs} />`; break
     case 'bots': page = html`<${Bots} />`; break
     case 'invites': page = html`<${InviteKeys} />`; break
