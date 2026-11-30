@@ -331,14 +331,14 @@ func bind_online(m: Match, s: Node) -> void:
 	bind(m)
 
 
-## The spectator's table: an eye under the friends button (pressed: a banner says who plays whom)
+## The spectator's table: an eye under the gear (pressed: a banner says who plays whom)
 ## and a big Leave in the place of End Turn; the player's own controls (End Turn, emotes, the deck
 ## tracker) are gone.
 func _build_watch_bar() -> void:
 	var eye_b := Button.new()
 	eye_b.name = "WatchEye"
 	eye_b.custom_minimum_size = Vector2(42, 40)
-	eye_b.position = Vector2(1188, 50)  # (under the friends button, beside the gear)
+	eye_b.position = Vector2(1236, 50)  # (under the gear, in the deck tracker's place; under the friends button: the report)
 	eye_b.tooltip_text = tr("Spectator")
 	eye_b.focus_mode = Control.FOCUS_NONE
 	for st in ["normal", "hover", "pressed"]:
@@ -902,9 +902,6 @@ func _build_menu() -> void:
 		["Settings", "SettingsButton", open_settings]]
 	if debug_mode:
 		items.append(["Position -> JSON", "JsonButton", show_json])
-	items.append(["Report a problem", "ReportButton", func():  # (the match's id and connection when on a server)
-		var s := session as ServerSession
-		ReportView.open(self, s.game if s else "", s.link if s and s.link is ServerLink else null)])
 	if not replay:  # (a replay is left by its own bar)
 		items.append(["Concede", "Concede", _on_concede])
 	for it in items:
@@ -917,7 +914,6 @@ func _build_menu() -> void:
 		box.add_child(b)
 	add_child(_menu)
 	_menu.position = Vector2(1036, 50)
-	box.get_node("ReportButton").add_child(ReportView.Badge.new())  # the reports with an answer not seen yet
 
 
 func _build_emote_wheel() -> void:

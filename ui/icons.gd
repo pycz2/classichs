@@ -194,6 +194,16 @@ class _Pen:
 		for x in [0.33, 0.5, 0.67]:
 			circle(x, 0.44, 0.06, Icons.DARK)
 
+	func i_report() -> void:  # a speech bubble with an exclamation mark (report a problem)
+		var pts := []
+		for i in 24:
+			var a := TAU * i / 24.0
+			pts.append_array([0.5 + cos(a) * 0.4, 0.44 + sin(a) * 0.34])
+		poly(pts, Icons.GOLD)
+		poly([0.62, 0.7, 0.78, 0.9, 0.46, 0.76], Icons.GOLD)
+		line(0.5, 0.24, 0.5, 0.5, Icons.DARK, 0.1)
+		circle(0.5, 0.62, 0.055, Icons.DARK)
+
 	func i_swords() -> void:  # crossed swords (a friendly duel)
 		for s in [1.0, -1.0]:
 			var a := Vector2(0.5 - 0.34 * s, 0.16)
