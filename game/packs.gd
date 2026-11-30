@@ -118,7 +118,7 @@ static func to_unpack(p: Pack) -> bool:
 	p = p.whole()
 	if p.builtin() and not OS.has_feature("template"):
 		return false
-	return p.dir() == "" if unpacks() else p._content_hash == ""
+	return p.folder() == "" if unpacks() else p._content_hash == ""
 
 
 ## At the start: every pack not unpacked yet (installed before 0.77, a new built-in one) is unpacked in the
@@ -128,11 +128,12 @@ static func unpack_all() -> void:
 	var keep := {}
 	for p: Pack in all():
 		keep[p._content_hash] = true
+	for d in DirAccess.get_directories_at(user_dir) if unpacks() and PackInstall.jobs.is_empty() else []:
+		if not keep.has(d):  # (before the unpacks below start: their folders are new)
+			remove_tree(user_dir + "/" + d)
+	for p: Pack in all():
 		if to_unpack(p) and not PackInstall.jobs.any(func(j: PackInstall): return j.pack == p):
 			PackInstall.unpacking(p).start()
-	for d in DirAccess.get_directories_at(user_dir) if unpacks() else []:
-		if not keep.has(d):
-			remove_tree(user_dir + "/" + d)
 
 
 ## The end of an unpack (PackInstall): the pack's content hash is h; tmp (its files and Pack.INDEX) becomes its

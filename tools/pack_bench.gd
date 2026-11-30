@@ -94,7 +94,7 @@ static func bench(tree: SceneTree, src := "") -> void:
 		if e.id() == "hs-eras" and (p == null or p.builtin()):
 			p = e
 	print("  the pack: %s (%s), %d files, %d versions, read from %s" % [p.path, p.origin, p.files().size(),
-		p.versions().size(), p.dir() if p.dir() != "" else "the zip"])
+		p.versions().size(), p.folder() if p.folder() != "" else "the zip"])
 	_t = Time.get_ticks_usec()
 	Packs.content_hash(p)
 	_lap("Packs.content_hash (%s)" % ("known" if p.builtin() else "from the index"))

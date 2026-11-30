@@ -41,16 +41,16 @@ static var _segment := RegEx.create_from_string("^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
 static var _id_re := RegEx.create_from_string("^[a-z0-9][a-z0-9._-]{0,63}$")
 
 
-## The pack in a file, or null when it is not a readable zip with a manifest. dir: its unpacked folder (Packs);
+## The pack in a file, or null when it is not a readable zip with a manifest. folder_: its unpacked folder (Packs);
 ## a folder that is not whole is passed over for the zip.
-static func open(p_path: String, p_origin := "builtin", dir := "") -> Pack:
+static func open(p_path: String, p_origin := "builtin", folder_ := "") -> Pack:
 	var p := Pack.new()
 	p.path = p_path
 	p.origin = p_origin
 	var f := FileAccess.open(p_path, FileAccess.READ)
 	p.size = f.get_length() if f else 0
 	f = null
-	if not (dir != "" and p.use_dir(dir)) and not p._open_zip():
+	if not (folder_ != "" and p.use_dir(folder_)) and not p._open_zip():
 		return null
 	var m = p.json("manifest.json")
 	if not m is Dictionary:
@@ -65,11 +65,11 @@ static func open(p_path: String, p_origin := "builtin", dir := "") -> Pack:
 
 
 ## Reads the files from an unpacked folder from now on (its INDEX lists them); false when it is none.
-func use_dir(dir: String) -> bool:
-	var idx = JSON.parse_string(FileAccess.get_file_as_string(dir + "/" + INDEX)) if FileAccess.file_exists(dir + "/" + INDEX) else null
+func use_dir(at: String) -> bool:
+	var idx = JSON.parse_string(FileAccess.get_file_as_string(at + "/" + INDEX)) if FileAccess.file_exists(at + "/" + INDEX) else null
 	if not idx is Dictionary or not idx.get("files") is Array:
 		return false
-	_dir = dir
+	_dir = at
 	_zip = null
 	if _files.is_empty():
 		for f in idx.files:
@@ -78,7 +78,7 @@ func use_dir(dir: String) -> bool:
 
 
 ## The unpacked folder the files are read from ("" = the zip).
-func dir() -> String:
+func folder() -> String:
 	return whole()._dir
 
 
