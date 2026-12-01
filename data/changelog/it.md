@@ -4,6 +4,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+## [0.77.1] - 2026-12-01
+
+### Corretto
+- Nel browser giochi e pacchetti multimediali si scaricano di nuovo da un server. Prima il download arrivava in fondo, ma il pacchetto non si installava: «Questo non è un pacchetto di gioco» e «Il download è danneggiato».
+- Un server appena aggiunto si apre subito: «Apri» porta all’accesso. Prima «Apri» non faceva nulla finché non si usciva dall’elenco dei server e si tornava.
+- Nel pannello di amministrazione immagini e suoni di un gioco stanno sotto quel gioco, rientrati. Se il server non ha il gioco, il pacchetto è elencato a parte in fondo, con un avviso.
+- Il server rifiuta immagini e suoni finché non ha il loro gioco, e lo dice chiaramente. Un gioco non si può eliminare finché sul server ci sono immagini e suoni per lui: il pannello li elenca, e vanno eliminati prima.
+
 ## [0.77.0] - 2026-11-30
 
 ### Aggiunto

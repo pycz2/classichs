@@ -4,6 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Wersjonowanie:
 
 ## [Unreleased]
 
+## [0.77.1] - 2026-12-01
+
+### Naprawiono
+- W przeglądarce gry i pakiety mediów znów pobierają się z serwera. Wcześniej pobieranie dochodziło do końca, ale pakiet się nie instalował: „To nie jest pakiet gry” i „Pobrany plik jest uszkodzony”.
+- Właśnie dodany serwer otwiera się od razu: „Otwórz” prowadzi do logowania. Wcześniej „Otwórz” nic nie robił, dopóki nie wyszło się z listy serwerów i nie wróciło.
+- W panelu administratora obrazki i dźwięki gry stoją pod tą grą, z wcięciem. Jeśli serwer nie ma gry, taki pakiet jest pokazany osobno na dole, z ostrzeżeniem.
+- Serwer nie przyjmie obrazków i dźwięków, dopóki nie ma ich gry, i mówi o tym wprost. Gry nie da się usunąć, dopóki są na serwerze obrazki i dźwięki dla niej: panel je wymienia i trzeba je usunąć najpierw.
+
 ## [0.77.0] - 2026-11-30
 
 ### Dodano

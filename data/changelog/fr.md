@@ -4,6 +4,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+## [0.77.1] - 2026-12-01
+
+### Corrigé
+- Dans le navigateur, les jeux et les paquets de médias se téléchargent de nouveau depuis un serveur. Avant, le téléchargement allait au bout mais le paquet ne s’installait pas : « Ce n’est pas un paquet de jeu » et « Le téléchargement est endommagé ».
+- Un serveur que vous venez d’ajouter s’ouvre tout de suite : « Ouvrir » mène à sa connexion. Avant, « Ouvrir » ne faisait rien tant qu’on ne quittait pas la liste des serveurs pour y revenir.
+- Dans le panneau d’administration, les images et les sons d’un jeu sont placés sous ce jeu, en retrait. Si le serveur n’a pas le jeu, le paquet est listé à part en bas, avec un avertissement.
+- Le serveur refuse des images et des sons tant qu’il n’a pas leur jeu, et le dit clairement. On ne peut pas supprimer un jeu tant que des images et des sons pour lui sont sur le serveur : le panneau les nomme, il faut les supprimer d’abord.
+
 ## [0.77.0] - 2026-11-30
 
 ### Ajouté

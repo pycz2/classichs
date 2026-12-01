@@ -4,6 +4,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões: 
 
 ## [Unreleased]
 
+## [0.77.1] - 2026-12-01
+
+### Corrigido
+- No navegador, jogos e pacotes de mídia voltam a ser baixados de um servidor. Antes o download terminava, mas o pacote não era instalado: "Isto não é um pacote de jogo" e "O download está corrompido".
+- Um servidor que você acabou de adicionar abre na hora: "Abrir" leva ao login. Antes "Abrir" não fazia nada até você sair da lista de servidores e voltar.
+- No painel de administração, as imagens e sons de um jogo ficam sob esse jogo, recuados. Se o servidor não tem o jogo, o pacote aparece à parte no fim, com um aviso.
+- O servidor recusa imagens e sons enquanto não tiver o jogo deles, e diz isso claramente. Um jogo não pode ser apagado enquanto houver imagens e sons dele no servidor: o painel os lista, e eles saem primeiro.
+
 ## [0.77.0] - 2026-11-30
 
 ### Adicionado

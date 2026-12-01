@@ -4,6 +4,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versiones: [S
 
 ## [Unreleased]
 
+## [0.77.1] - 2026-12-01
+
+### Corregido
+- En el navegador, los juegos y los paquetes de medios vuelven a descargarse de un servidor. Antes la descarga terminaba pero el paquete no se instalaba: «Esto no es un paquete de juego» y «La descarga está dañada».
+- Un servidor recién añadido se abre al momento: «Abrir» lleva a su inicio de sesión. Antes «Abrir» no hacía nada hasta salir de la lista de servidores y volver.
+- En el panel de administración, las imágenes y sonidos de un juego aparecen bajo ese juego, con sangría. Si el servidor no tiene el juego, el paquete aparece aparte al final, con un aviso.
+- El servidor rechaza imágenes y sonidos hasta tener su juego, y lo dice claramente. Un juego no se puede borrar mientras haya imágenes y sonidos para él en el servidor: el panel los nombra y hay que borrarlos primero.
+
 ## [0.77.0] - 2026-11-30
 
 ### Añadido

@@ -4,6 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versionen: [Se
 
 ## [Unreleased]
 
+## [0.77.1] - 2026-12-01
+
+### Behoben
+- Im Browser lassen sich Spiele und Medienpakete wieder von einem Server laden. Vorher lief der Download durch, aber das Paket wurde nicht installiert: „Das ist kein Spielpaket“ und „Der Download ist beschädigt“.
+- Ein gerade hinzugefügter Server öffnet sich sofort: „Öffnen“ führt zur Anmeldung. Vorher tat „Öffnen“ nichts, bis man die Serverliste verließ und zurückkam.
+- Im Adminbereich stehen Bilder und Klänge eines Spiels jetzt eingerückt unter diesem Spiel. Hat der Server das Spiel nicht, steht das Paket unten getrennt mit einer Warnung.
+- Der Server nimmt Bilder und Klänge erst an, wenn er ihr Spiel hat, und sagt das deutlich. Ein Spiel lässt sich nicht löschen, solange Bilder und Klänge dafür auf dem Server liegen: der Adminbereich nennt sie, sie werden zuerst gelöscht.
+
 ## [0.77.0] - 2026-11-30
 
 ### Hinzugefügt

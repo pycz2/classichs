@@ -4,6 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.77.1] - 2026-12-01
+
+### Fixed
+- In the browser, games and media packs download from a server again. Before, the download finished but the pack did not install: "This is not a game pack" and "The download is damaged".
+- A server you just added opens right away: Open takes you to its login. Before, Open did nothing until you left the server list and came back.
+- In the admin panel a game's pictures and sounds sit under that game, indented. When the server doesn't have the game, the set is listed apart at the bottom with a warning.
+- The server refuses pictures and sounds until it has their game, and says so plainly. A game can't be deleted while pictures and sounds for it are on the server: the panel names them, and they go first.
+
 ## [0.77.0] - 2026-11-30
 
 ### Added
