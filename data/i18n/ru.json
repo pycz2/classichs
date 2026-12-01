@@ -1415,5 +1415,6 @@
 "Your tag: %s": "Ваш тег: %s",
 "Pictures and sounds": "Картинки и звуки",
 "Pictures and sounds for %s": "Картинки и звуки для игры %s",
-"Its game is not on this device: %s": "Игры, для которой они сделаны, нет на этом устройстве: %s"
+"Its game is not on this device: %s": "Игры, для которой они сделаны, нет на этом устройстве: %s",
+"This server does not have the game for these pictures and sounds: upload the game first": "На этом сервере нет игры для этих картинок и звуков: сначала загрузите игру"
 }

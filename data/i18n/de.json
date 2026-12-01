@@ -1415,5 +1415,6 @@
 "Your tag: %s": "Dein Tag: %s",
 "Pictures and sounds": "Bilder und Klänge",
 "Pictures and sounds for %s": "Bilder und Klänge für %s",
-"Its game is not on this device: %s": "Das Spiel dazu ist nicht auf diesem Gerät: %s"
+"Its game is not on this device: %s": "Das Spiel dazu ist nicht auf diesem Gerät: %s",
+"This server does not have the game for these pictures and sounds: upload the game first": "Dieser Server hat das Spiel zu diesen Bildern und Klängen nicht: lade zuerst das Spiel hoch"
 }

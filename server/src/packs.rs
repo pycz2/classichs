@@ -640,7 +640,7 @@ pub async fn add(app: &AppRef, sub: i64, file: &FsPath, size: u64, owner: Option
         let mine = Condition::any().add(pack::Column::Owner.is_null()).add_option(owner.map(|o| pack::Column::Owner.eq(o)));
         let has = pack::Entity::find().filter(of_sub(sub)).filter(mine).filter(pack::Column::PackId.eq(base)).filter(pack::Column::Extends.is_null()).count(&app.db).await?;
         if has == 0 {
-            return Err(PackErr::new(StatusCode::UNPROCESSABLE_ENTITY, "invalid", format!("This server has no game {base} for this extension: upload the game first")));
+            return Err(PackErr::new(StatusCode::UNPROCESSABLE_ENTITY, "no_game", format!("This server has no game {base} for this extension: upload the game first")));
         }
     }
     let checked = started.elapsed();
@@ -894,6 +894,21 @@ pub async fn packs_msg(db: &Db, sub: i64, me: i64) -> Result<Value, DbErr> {
     Ok(json!({"t": "packs", "server": server.iter().map(with_versions).collect::<Vec<_>>(), "mine": mine}))
 }
 
+/// The media extensions that would have no game left without the game pack `g` (`add`'s rule: a server pack of their
+/// sub-server or the library, or the extension owner's own); the admin panel does not delete `g` while there are any.
+pub async fn left_without(db: &Db, g: &pack::Model) -> Result<Vec<pack::Model>, DbErr> {
+    if g.extends.is_some() {
+        return Ok(vec![]);
+    }
+    let mut exts = pack::Entity::find().filter(pack::Column::Extends.eq(&g.pack_id));
+    if g.subserver != LIBRARY {
+        exts = exts.filter(pack::Column::Subserver.eq(g.subserver));
+    }
+    let games = pack::Entity::find().filter(pack::Column::PackId.eq(&g.pack_id)).filter(pack::Column::Extends.is_null()).filter(pack::Column::Id.ne(g.id)).all(db).await?;
+    let other_game = |m: &pack::Model| games.iter().any(|x| [m.subserver, LIBRARY].contains(&x.subserver) && (x.owner.is_none() || x.owner == m.owner));
+    Ok(exts.all(db).await?.into_iter().filter(|m| (g.owner.is_none() || g.owner == m.owner) && !other_game(m)).collect())
+}
+
 /// `pack_delete {content_hash}`: the player's own pack. false = no such pack of theirs.
 pub async fn delete_own(app: &AppRef, sub: i64, me: i64, my_name: &str, hash: &str) -> Result<bool, DbErr> {
     let Some(p) = pack::Entity::find().filter(pack::Column::Subserver.eq(sub)).filter(pack::Column::Owner.eq(me)).filter(pack::Column::ContentHash.eq(hash)).one(&app.db).await? else {
@@ -963,7 +978,7 @@ async fn upload(State(app): State<AppRef>, scope: crate::scope::Scope, Query(q):
     let p = match add(&app, sub, &up.path, up.size, Some(a.id), Some(&stages)).await {
         Ok(p) => p,
         Err(e) => {
-            if e.1 == "invalid" {
+            if matches!(e.1, "invalid" | "no_game") {
                 app.event(Event::new("pack_rejected", format!("{}'s pack was refused: {}", a.name, e.2)).user(a.id, &a.name).sub(sub)
                     .data(json!({"reason": e.2, "sha256": up.hash, "size": up.size})));
             }
@@ -1079,7 +1094,7 @@ pub async fn import_bundled(app: &AppRef, dir: &FsPath) -> usize {
                 true
             }
             Err(PackErr(_, "exists", _)) => true,
-            Err(PackErr(_, "invalid", why)) => {
+            Err(PackErr(_, "invalid" | "no_game", why)) => {
                 app.event(Event::new("pack_rejected", format!("Bundled pack {} refused: {why}", f.display())).data(json!({"reason": why, "sha256": hash})));
                 tracing::error!("bundled pack {} refused: {why}", f.display());
                 true

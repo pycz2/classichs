@@ -1259,11 +1259,23 @@ async fn packs_list(State(app): State<AppRef>, scope: Scope) -> Response {
         }
         let classic = GameRules::classic().rules_hash.clone();
         let default = packs::default_hash(db, sub).await?;
+        // The game pack each media extension is listed under: of the games with its `extends` id it may use
+        // (`packs::add`'s rule), the owner's own first (the same list), then an enabled one, then the newest.
+        let games = pack::Entity::find().filter(packs::of_sub(sub)).filter(pack::Column::Extends.is_null()).all(db).await?;
+        let game_of = |m: &pack::Model| {
+            let base = m.extends.as_deref()?;
+            let g = games.iter().filter(|g| g.pack_id == base && (g.owner.is_none() || g.owner == m.owner)).max_by_key(|g| (g.owner == m.owner, g.enabled, g.id))?;
+            Some(json!({"id": g.id, "pack_id": g.pack_id, "version": g.version, "name": serde_json::from_str::<Value>(&g.name).unwrap_or(Value::Null),
+                        "library": g.subserver == packs::LIBRARY, "owner": g.owner.is_some()}))
+        };
         let list = |v: &[&pack::Model]| {
             v.iter()
                 .map(|p| {
                     let mut j = packs::admin_json(p, &names);
                     let game = p.extends.is_none(); // a media extension has no games (its rules_hash "" is not the old Classic's)
+                    if !game {
+                        j["game"] = json!(game_of(p)); // null: no game on this server
+                    }
                     let mut games = played.get(&p.rules_hash).copied().filter(|_| game).unwrap_or(0);
                     if p.rules_hash == classic {
                         games += played.get("").copied().unwrap_or(0); // before packs: Classic
@@ -1303,7 +1315,7 @@ async fn packs_upload(State(app): State<AppRef>, Extension(a): Extension<Admin>,
             Json(json!({"pack": packs::admin_json(&p, &HashMap::new())})).into_response()
         }
         Err(e) => {
-            if e.1 == "invalid" {
+            if matches!(e.1, "invalid" | "no_game") {
                 app.event(Event::new("pack_rejected", format!("{} uploaded a pack that was refused: {}", a.me.name, e.2))
                     .user(a.me.id, &a.me.name)
                     .data(json!({"reason": e.2, "content_hash": up.hash, "size": up.size, "admin": true})));
@@ -1348,6 +1360,15 @@ async fn pack_action(State(app): State<AppRef>, Extension(a): Extension<Admin>, 
             ("pack_default", format!("{} made {} the default game", a.me.name, packs::label(&p)), r)
         }
         "delete" => {
+            let need = match packs::left_without(db, &p).await {
+                Ok(v) => v,
+                Err(e) => return db_err(e),
+            };
+            if !need.is_empty() {
+                let names: Vec<String> = need.iter().map(packs::label).collect();
+                let text = format!("{} has pictures and sounds that need it: delete them first ({})", packs::label(&p), names.join(", "));
+                return (StatusCode::CONFLICT, Json(json!({"error": text, "code": "has_extensions"}))).into_response();
+            }
             let r = pack::Entity::delete_by_id(id).exec(db).await.map(|_| ());
             if r.is_ok() {
                 packs::gc(&app, &p.content_hash).await;

@@ -771,8 +771,9 @@ async fn a_media_extension_uploads_lists_and_downloads() {
 
     // No game of that id here: refused, and so is an extension with rules or without `extends`.
     let r = call(&http, upload(Some(&pia.token), &ext)).await;
-    assert_eq!((r.status, r.json()["code"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some("invalid")));
+    assert_eq!((r.status, r.json()["code"].as_str()), (StatusCode::UNPROCESSABLE_ENTITY, Some("no_game")));
     assert!(r.json()["error"].as_str().unwrap().contains("no game org.test.base"), "{}", r.json());
+    kinds(&app, "pack_rejected", 1).await;
     let r = call(&http, upload(Some(&pia.token), &extension_zip("org.test.looks", Some("org.test.base"), &[("cards.json", b"[]")]))).await;
     assert!(r.json()["error"].as_str().unwrap().contains("carries no rules: cards.json"), "{}", r.json());
     let r = call(&http, upload(Some(&pia.token), &extension_zip("org.test.looks", None, &[]))).await;
@@ -793,12 +794,12 @@ async fn a_media_extension_uploads_lists_and_downloads() {
     let r = call(&http, download(&hash, Some(&pia.token)).body(Body::empty()).unwrap()).await;
     assert_eq!((r.status, r.body == ext), (StatusCode::OK, true));
     // Bob has no such game, nor does the server.
-    assert_eq!(call(&http, upload(Some(&bob.token), &ext)).await.json()["code"], "invalid");
+    assert_eq!(call(&http, upload(Some(&bob.token), &ext)).await.json()["code"], "no_game");
 
     // The admin's: needs a server pack of that game.
     let (cookie, csrf) = admin_session(&app, &http).await;
     let up = |body: &[u8]| admin_post("/admin/api/packs", &cookie, Some(&csrf), "http://admin.test", "application/zip", body.to_vec());
-    assert_eq!(call(&http, up(&ext)).await.json()["code"], "invalid", "the player's own game is not the server's");
+    assert_eq!(call(&http, up(&ext)).await.json()["code"], "no_game", "the player's own game is not the server's");
     assert_eq!(call(&http, up(&pack_zip("org.test.base", "1.0.0", 11))).await.status, StatusCode::OK);
     let r = call(&http, up(&ext)).await;
     assert_eq!(r.status, StatusCode::OK, "{}", String::from_utf8_lossy(&r.body));
@@ -834,10 +835,61 @@ async fn a_bundled_game_and_its_extension_are_installed() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("eras.cardpack"), pack_zip("hs-eras", "1.0.0", 12)).unwrap();
     std::fs::write(dir.join("eras-media.cardpack"), extension_zip("hs-eras-media", Some("hs-eras"), &[])).unwrap();
+    // an extension whose game is not bundled (nor on the server) is refused
+    std::fs::write(dir.join("lost-media.cardpack"), extension_zip("hs-lost-media", Some("hs-lost"), &[])).unwrap();
     assert_eq!(packs::import_bundled(&app, &dir).await, 2);
+    let why = kinds(&app, "pack_rejected", 1).await;
+    assert!(why[0].text.contains("no game hs-lost"), "{why:?}");
     let rows = pack::Entity::find().all(&app.db).await.unwrap();
     let got: Vec<_> = rows.iter().map(|p| (p.pack_id.as_str(), p.extends.as_deref(), p.enabled)).collect();
     assert_eq!(got, [("hs-eras", None, true), ("hs-eras-media", Some("hs-eras"), true)]);
     assert_eq!(packs::import_bundled(&app, &dir).await, 0, "once");
 }
 
+
+/// In the panel a media extension goes under its game: `game` names the game pack it is listed under (the owner's own,
+/// else the newest enabled, else the newest; null: no game on this server). A game pack its extensions need is not deleted.
+#[tokio::test]
+async fn the_panel_nests_media_under_their_game_and_keeps_that_game() {
+    let (addr, app, http) = server().await;
+    let (cookie, csrf) = admin_session(&app, &http).await;
+    let up = |body: &[u8]| admin_post("/admin/api/packs", &cookie, Some(&csrf), "http://admin.test", "application/zip", body.to_vec());
+    let act = |id: i64, a: &str| admin_post(&format!("/admin/api/packs/{id}/{a}"), &cookie, Some(&csrf), "http://admin.test", "application/json", b"{}".to_vec());
+    let list = || call(&http, Request::get("/admin/api/packs").header(header::COOKIE, &cookie).body(Body::empty()).unwrap());
+    let id_of = |r: Res| r.json()["pack"]["id"].as_i64().unwrap();
+    let old = id_of(call(&http, up(&pack_zip("org.test.base", "1.0.0", 11))).await);
+    let new = id_of(call(&http, up(&pack_zip("org.test.base", "1.1.0", 12))).await);
+    let ext = id_of(call(&http, up(&extension_zip("org.test.looks", Some("org.test.base"), &[]))).await);
+    let mut pia = C::register(addr, "pia").await;
+    assert_eq!(call(&http, upload(Some(&pia.token), &extension_zip("org.test.pia", Some("org.test.base"), &[]))).await.status, StatusCode::CREATED);
+    pia.want("packs").await;
+    let game_of = |v: &Value, list: &str, id: &str| v[list].as_array().unwrap().iter().find(|p| p["pack_id"] == id).unwrap()["game"].clone();
+
+    // The newest enabled game; a player's extension of a server game names that server pack.
+    let v = list().await.json();
+    assert_eq!((game_of(&v, "server", "org.test.looks")["id"].as_i64(), game_of(&v, "server", "org.test.looks")["version"].as_str()), (Some(new), Some("1.1.0")));
+    assert_eq!(game_of(&v, "players", "org.test.pia")["id"].as_i64(), Some(new));
+    assert_eq!(game_of(&v, "server", "org.test.base"), Value::Null, "a game has no `game`");
+    assert_eq!(call(&http, act(new, "disable")).await.status, StatusCode::OK);
+    assert_eq!(game_of(&list().await.json(), "server", "org.test.looks")["id"].as_i64(), Some(old));
+
+    // Deleting one of two versions is fine; the last one is refused while extensions need it, with their names.
+    assert_eq!(call(&http, act(old, "delete")).await.status, StatusCode::OK);
+    let r = call(&http, act(new, "delete")).await;
+    assert_eq!((r.status, r.json()["code"].as_str()), (StatusCode::CONFLICT, Some("has_extensions")), "{}", r.json());
+    let text = r.json()["error"].as_str().unwrap().to_string();
+    assert!(text.contains("org.test.looks") && text.contains("org.test.pia"), "{text}");
+    assert!(pack::Entity::find_by_id(new).one(&app.db).await.unwrap().is_some());
+
+    // Without its game (an older server, a game moved out of the library): `game` null, the panel lists it apart.
+    assert_eq!(call(&http, act(ext, "delete")).await.status, StatusCode::OK);
+    let pias = pack::Entity::find().filter(pack::Column::PackId.eq("org.test.pia")).one(&app.db).await.unwrap().unwrap();
+    assert_eq!(call(&http, act(pias.id, "delete")).await.status, StatusCode::OK);
+    assert_eq!(call(&http, act(new, "delete")).await.status, StatusCode::OK);
+    let lost = pack::ActiveModel { pack_id: Set("org.test.lost".into()), version: Set("1".into()), name: Set("{}".into()), rules_hash: Set(String::new()),
+        content_hash: Set("ab".repeat(32)), size: Set(1), owner: Set(None), enabled: Set(true), created: Set(1), downloads: Set(0), hashes: Set(2),
+        is_default: Set(false), extends: Set(Some("org.test.gone".into())), subserver: Set(0), ..Default::default() };
+    pack::Entity::insert(lost).exec(&app.db).await.unwrap();
+    let v = list().await.json();
+    assert_eq!(game_of(&v, "server", "org.test.lost"), Value::Null);
+}

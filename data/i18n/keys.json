@@ -1126,5 +1126,6 @@
   "Your tag: %s",
   "Pictures and sounds",
   "Pictures and sounds for %s",
-  "Its game is not on this device: %s"
+  "Its game is not on this device: %s",
+  "This server does not have the game for these pictures and sounds: upload the game first"
 ]
