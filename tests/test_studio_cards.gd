@@ -113,6 +113,47 @@ func test_effect_blocks_and_raw_lua() -> void:
 	t.free()
 
 
+## The picture's own framing for a deck row and a hero's portrait (framing.json's deck_row and hero, as the game
+## reads them); Reset drops a window's own framing, the general one stays.
+func test_picture_framing_for_deck_rows_and_heroes() -> void:
+	var t := _tab()
+	var p := t.project
+	var id := t.new_card("CHAMPION")
+	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	img.fill(Color.ORANGE)
+	eq(t.load_art(img), "", "a picture")
+	var names := func(): return range(t._windows.item_count).map(func(i): return t._windows.get_item_metadata(i))
+	eq(names.call(), ["", "deck_row", "hero"], "a hero's windows")
+	t.set_frame(0.1, 0, 1.2)
+	t.set_frame_window("deck_row")
+	check(t._framer.shape == "rect" and is_equal_approx(t._sliders.y.value, 0.2), "a deck row: the band it shows without its own framing")
+	t.set_frame(0, 0.3, 1)
+	t.set_frame_window("hero")
+	eq([t._framer.shape, t._sliders.zoom.value], ["arch", 1.2], "the hero's portrait: the general framing until its own")
+	t.set_frame(0, -0.1, 1.5)
+	eq([p.framing(id), p.framing(id, "deck_row"), p.framing(id, "hero")], [Vector3(0.1, 0, 1.2), Vector3(0, 0.3, 1), Vector3(0, -0.1, 1.5)], "kept")
+	t.refresh_preview()
+	CardDb.begin(t.preview)
+	Art.texture(id)
+	var r := Rect2(0, 0, 100, 100)
+	eq([Art.square(r, id, "deck_row"), Art.square(r, id, "hero")], [Rect2(0, 30, 100, 100), Rect2(-25, -35, 150, 150)], "as the game reads them")
+	CardDb.end()
+	var copy := t.duplicate_card()
+	eq(p.framing_entry(copy), p.framing_entry(id), "a copy has them")
+	t.select(id)
+	t.set_frame_window("deck_row")
+	t.set_frame(0, 0, 1)
+	check(not p.has_framing(id, "deck_row") and p.has_framing(id, "hero"), "Reset drops the deck row's own")
+	t.set_frame_window("")
+	t.set_frame(0, 0, 1)
+	eq(p.framing_entry(id).keys(), ["hero"], "and the general one: the hero's stays")
+	t.set_frame_window("deck_row")
+	t.new_card("MINION")
+	eq(names.call(), ["", "deck_row"], "a minion has no hero window")
+	eq(t.frame_window, "deck_row", "the window chosen stays")
+	t.free()
+
+
 func test_picture_framing_and_sounds() -> void:
 	var t := _tab()
 	var p := t.project

@@ -61,6 +61,9 @@ var _lua := CodeEdit.new()
 var _lua_box := VBoxContainer.new()
 var _framer := Framer.new()
 var _sliders := {}  # x, y, zoom -> HSlider
+## The window the picture is framed for: "" (the card and every window without its own), "deck_row", "hero".
+var frame_window := ""
+var _windows := OptionButton.new()
 var _art_message := Label.new()
 var _sounds := VBoxContainer.new()
 var _player := AudioStreamPlayer.new()
@@ -257,8 +260,7 @@ func duplicate_card() -> String:
 		project.effects[id] = project.effects[cid].duplicate(true)
 	if project.art_path(cid) != "":
 		project.set_art(id, Image.load_from_file(project.art_path(cid)))
-		var f := project.framing(cid)
-		project.set_framing(id, f.x, f.y, f.z)
+		project.set_framing_entry(id, project.framing_entry(cid).duplicate(true))
 	for slot in StudioProject.SOUND_SLOTS:
 		var p := project.sound_path(cid, slot)
 		if p != "":
@@ -810,6 +812,9 @@ func _art_tab() -> Control:
 	reset.pressed.connect(func(): set_frame(0, 0, 1))
 	buttons.add_child(reset)
 	box.add_child(buttons)
+	_windows.name = "FramingWindow"
+	_windows.item_selected.connect(func(i): set_frame_window(str(_windows.get_item_metadata(i))))
+	box.add_child(_windows)
 	_art_message.add_theme_color_override("font_color", Palette.DANGER)
 	box.add_child(_art_message)
 	_framer.name = "Framer"
@@ -836,13 +841,42 @@ func _art_tab() -> Control:
 
 func _fill_art() -> void:
 	var type: String = project.card(cid).type
+	var hero := type == "CHAMPION"
+	if frame_window == "hero" and not hero:
+		frame_window = ""
+	_windows.clear()
+	for w in [["", tr("Card")], ["deck_row", tr("Deck row")]] + ([["hero", tr("Hero")]] if hero else []):
+		_windows.add_item(w[1])
+		_windows.set_item_metadata(_windows.item_count - 1, w[0])
+		if w[0] == frame_window:
+			_windows.select(_windows.item_count - 1)
 	_framer.shape = {"MINION": "oval", "WEAPON": "circle", "POWER": "circle"}.get(type, "arch")
 	_framer.window = {"oval": Vector2(76, 84), "circle": Vector2(70, 70), "arch": Vector2(92, 76)}[_framer.shape]
+	if frame_window == "deck_row":  # a card's row in a deck list (DeckTiles.DeckTile), a hero's in the list of decks
+		_framer.shape = "rect"
+		_framer.window = Vector2(290, 58) if hero else Vector2(244, 30)
+	elif frame_window == "hero":  # the portrait on the board (HeroView.PORTRAIT)
+		_framer.shape = "arch"
+		_framer.window = HeroView.PORTRAIT.size
 	var path := project.art_path(cid)
 	var img := Image.load_from_file(path) if path != "" else null
 	_framer.texture = ImageTexture.create_from_image(img) if img else null
 	_art_message.text = "" if img else tr("No picture: the game draws one.")
-	_show_frame(project.framing(cid))
+	_show_frame(_frame_now())
+
+
+## The framing the game uses in the window now: a deck row without its own shows the band at 45 % of the picture's
+## height (a hero's row at 30 %: DeckTiles.strip's focus), as a framing.
+func _frame_now() -> Vector3:
+	if frame_window == "deck_row" and not project.has_framing(cid, "deck_row"):
+		return Vector3(0, 0.2 if project.card(cid).type == "CHAMPION" else 0.05, 1)
+	return project.framing(cid, frame_window)
+
+
+## Frames the picture for another window ("", "deck_row", "hero").
+func set_frame_window(w: String) -> void:
+	frame_window = w
+	_fill_art()
 
 
 func _show_frame(f: Vector3) -> void:
@@ -862,7 +896,7 @@ func load_art(img: Image) -> String:
 	if why != "":
 		_art_message.text = tr(why)
 		return why
-	project.set_framing(cid, 0, 0, 1)
+	project.set_framing_entry(cid, {})
 	_touch()
 	_fill_art()
 	return ""
@@ -874,12 +908,13 @@ func remove_art() -> void:
 	_fill_art()
 
 
-## Where the picture sits in its window (x, y: -1…1 of the side, zoom 0.5…3), as the game's framing.json.
+## Where the picture sits in the window framed now (x, y: -1…1 of the side, zoom 0.5…3), as the game's
+## framing.json; a deck row's or a hero's (0, 0, 1) drops its own framing (Reset).
 func set_frame(x: float, y: float, zoom: float) -> void:
 	if cid == "":
 		return
-	project.set_framing(cid, x, y, zoom)
-	_show_frame(project.framing(cid))
+	project.set_framing(cid, x, y, zoom, frame_window)
+	_show_frame(_frame_now())
 	_touch()
 
 
