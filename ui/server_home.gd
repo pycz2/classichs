@@ -88,10 +88,12 @@ func _build() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 10)
 	_body.add_child(row)
-	for spec in [["Friends", "Friends", func(): friends.emit()], ["Log out", "Logout", log_out], ["Back", "Back", func(): back.emit()]]:
-		var b := Palette.button(tr(spec[0]), spec[1])
-		b.custom_minimum_size = Vector2(150, 46)
-		b.pressed.connect(spec[2])
+	for spec in [["friends", "Friends", "Friends", func(): friends.emit()], ["logout", "Log out", "Logout", log_out],
+			["back", "Back", "Back", func(): back.emit()]]:
+		var b := Icons.button(spec[0], spec[1], 48)
+		b.name = spec[2]
+		b.pressed.connect(Sound.play.bind("click"))
+		b.pressed.connect(spec[3])
 		row.add_child(b)
 	var head := Palette.label(tr("Games on this server"), 26, Palette.ATTACK)
 	head.position = Vector2(40, 112)

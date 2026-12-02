@@ -172,8 +172,8 @@ func test_entry_points() -> void:
 	root().add_child(menu)
 	var got := []
 	menu.ladder.connect(func(): got.append("menu"))
-	_press(menu, "Ladder")
-	eq(got, ["menu"], "the game's menu has the Ladder")
+	_press(menu, "Scoreboard")
+	eq(got, ["menu"], "the game's menu has the Scoreboard")
 	menu.free()
 	var v := ServerView.new()
 	v.link = _link()

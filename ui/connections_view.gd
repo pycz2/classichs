@@ -67,8 +67,7 @@ func _build() -> void:
 	url_ed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add.add_child(name_ed)
 	add.add_child(url_ed)
-	var go := Palette.button(tr("Add"), "AddServerButton")
-	go.custom_minimum_size = Vector2(120, 40)
+	var go := _icon("server_add", "Add a server", "AddServerButton")
 	go.pressed.connect(func(): add_server(name_ed.text, url_ed.text))
 	url_ed.text_submitted.connect(func(_t): add_server(name_ed.text, url_ed.text))
 	add.add_child(go)
@@ -78,9 +77,10 @@ func _build() -> void:
 	note.position = Vector2(24, 544)
 	note.size = Vector2(660, 60)
 	p.add_child(note)
-	var done := Palette.button(tr("Back"), "Back")
-	done.position = Vector2(716, 550)
-	done.custom_minimum_size = Vector2(160, 50)
+	var done := Icons.button("back", "Back", 52)
+	done.name = "Back"
+	done.position = Vector2(824, 550)
+	done.pressed.connect(Sound.play.bind("click"))
 	done.pressed.connect(func(): back.emit())
 	p.add_child(done)
 
@@ -163,32 +163,36 @@ func _server_row(i: int, e: Dictionary) -> Control:
 	who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	who.custom_minimum_size.x = 220
 	words.add_child(who)
-	var open := Palette.button(tr("Open"), "Open")
-	open.custom_minimum_size = Vector2(0, 40)
+	var open := _icon("server_open", "Open", "Open")
 	open.pressed.connect(func(): chosen.emit(id))
 	hb.add_child(open)
-	var out := Palette.button(tr("Log out"), "Logout")
-	out.custom_minimum_size = Vector2(0, 40)
+	var out := _icon("logout", "Log out", "Logout")
 	out.disabled = str(ServerLink.saved_for(id).get("token", "")) == ""
 	out.pressed.connect(func():
 		log_out_server(id)
 		_build())
 	hb.add_child(out)
-	var rm := Palette.button(tr("Remove"), "Remove")
-	rm.custom_minimum_size = Vector2(0, 40)
-	rm.ready.connect(func():  # as wide as its second word, so the row stays put when it asks again
-		rm.text = tr("Remove? Press again")
-		rm.custom_minimum_size.x = rm.get_combined_minimum_size().x
-		rm.text = tr("Remove"))
-	rm.pressed.connect(func():
+	var rm := _icon("server_remove", "Remove", "Remove")
+	rm.pressed.connect(func():  # the first press asks (in the row's line, red), the second removes
 		if rm.has_meta("armed"):
 			remove_server(id)
 			_build()
 			return
 		rm.set_meta("armed", true)
-		rm.text = tr("Remove? Press again"))
+		rm.tooltip_text = tr("Remove? Press again")
+		rm.modulate = Color(1, 0.5, 0.45)
+		who.text = tr("Remove? Press again")
+		who.add_theme_color_override("font_color", Palette.OPPONENT))
 	hb.add_child(rm)
 	return row
+
+
+## An icon button of a row (Icons.button: the tooltip and the accessible name).
+static func _icon(kind: String, tip: String, id: String) -> Button:
+	var b := Icons.button(kind, tip, 44)
+	b.name = id
+	b.pressed.connect(Sound.play.bind("click"))
+	return b
 
 
 ## Who is logged in: the account (when connected), "Logged in", "Logged in on another device"

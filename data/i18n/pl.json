@@ -1454,5 +1454,17 @@
 "This deck has Wild cards: take them out to make it Standard": "Ta talia ma karty Dzikie: usuń je, aby zmienić ją na Standardową",
 "Make \"%s\" Wild?": "Zmienić „%s” na Dziką?",
 "A Wild deck takes every card, but it can't be played in Standard.": "Talia Dzika przyjmuje każdą kartę, ale nie można nią grać w formacie Standardowym.",
-"Make Wild": "Zmień na Dziką"
+"Make Wild": "Zmień na Dziką",
+"Only through a game server": "Tylko przez serwer gry",
+"Single player": "Gra jednoosobowa",
+"Multiplayer": "Gra wieloosobowa",
+"Scoreboard": "Tabela wyników",
+"Collection: create or import a deck": "Kolekcja: utwórz lub zaimportuj talię",
+"Add a server": "Dodaj serwer",
+"Last online %s": "Ostatnio online: %s",
+"just now": "przed chwilą",
+"%d min ago": "%d min temu",
+"%d h ago": "%d godz. temu",
+"%d d ago": "%d dni temu",
+"Offline: they will read it when they log in": "Offline: przeczyta po zalogowaniu"
 }

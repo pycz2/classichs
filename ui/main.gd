@@ -258,11 +258,12 @@ func enter_game(p: Pack) -> MainMenu:
 	return show_game_menu()
 
 
-## The active game's menu.
-func show_game_menu() -> MainMenu:
+## The active game's menu, at a level of it (MainMenu.level: "", "play", "single", "multi").
+func show_game_menu(level := "") -> MainMenu:
 	Packs.set_shell(false)
 	var m := MainMenu.new()
 	m.pack = Packs.active()
+	m.level = level
 	m.through_server = mode == "server"
 	m.collection.connect(show_collection)
 	m.training.connect(show_training_setup)
@@ -274,7 +275,7 @@ func show_game_menu() -> MainMenu:
 	m.replays.connect(show_replays)
 	m.settings.connect(show_settings)
 	m.leave.connect(leave_game)
-	_set_screen(m, "show_game_menu")
+	_set_screen(m, "show_game_menu", [level])
 	return m
 
 
@@ -328,8 +329,8 @@ func _leave_to_games() -> void:
 
 func show_training_setup() -> void:
 	var t := TrainingSetup.new()
-	t.back.connect(show_game_menu)
-	t.edit_decks.connect(show_collection)
+	t.back.connect(show_game_menu.bind("single"))
+	t.edit_decks.connect(show_collection.bind(show_training_setup))
 	t.start.connect(func(deck: Deck, bot: String):
 		var req := {"decks": [{"hero": deck.hero, "cards": Array(deck.cards)},
 			{"hero": Decks.hero(bot), "cards": Decks.basic(bot, t.format)}], "seed": randi()}
@@ -339,15 +340,34 @@ func show_training_setup() -> void:
 	_set_screen(t, "show_training_setup")
 
 
+## The game whose tutorial is played (a version without one of its own plays its game's, Pack.tutorial_pack: that
+## version is the active one until the tutorial's Back), null when it is the active one's own.
+var _tutorial_of: Pack
+
+
+func _enter_tutorial() -> void:
+	var own := Packs.active()
+	var tp := own.tutorial_pack() if own else null
+	if tp and not Packs.is_active(tp):
+		_tutorial_of = own
+		Packs.set_active(tp)
+
+
 func show_tutorial() -> void:
+	_enter_tutorial()
 	var t := TutorialView.new()
-	t.back.connect(show_game_menu)
+	t.back.connect(func():
+		if _tutorial_of:
+			Packs.set_active(_tutorial_of)
+			_tutorial_of = null
+		show_game_menu("single"))
 	t.start.connect(start_tutorial)
 	_set_screen(t, "show_tutorial")
 
 
 ## Mission n's intro as its own screen, then the mission (Back: the mission list).
 func show_tutorial_intro(n: int) -> void:
+	_enter_tutorial()
 	var intro := TutorialIntro.make(n)
 	intro.done.connect(start_tutorial.bind(n))
 	intro.back.connect(show_tutorial)
@@ -355,6 +375,7 @@ func show_tutorial_intro(n: int) -> void:
 
 
 func start_tutorial(n: int) -> MatchView:
+	_enter_tutorial()
 	var m := Match.new()
 	var why := m.setup({"mission": n}, [false, true])
 	assert(why == "", why)
@@ -371,8 +392,8 @@ func start_tutorial(n: int) -> MatchView:
 ## Code play: two players connect directly (WebRTC); the name is asked first.
 func show_online() -> void:
 	var o := OnlineView.new()
-	o.back.connect(show_game_menu)
-	o.edit_decks.connect(show_collection)
+	o.back.connect(show_game_menu.bind("multi"))
+	o.edit_decks.connect(show_collection.bind(show_online))
 	o.play.connect(start_online_match)
 	o.arena.connect(show_arena)
 	_set_screen(o, "show_online")
@@ -536,8 +557,9 @@ func show_server() -> ServerView:
 		return null
 	var v := ServerView.new()
 	v.link = server_link
-	v.back.connect(show_game_menu)
+	v.back.connect(show_game_menu.bind("multi"))
 	v.ladder.connect(func(which: String): show_ladder(which, true))
+	v.collection.connect(show_collection.bind(show_server))
 	_set_screen(v, "show_server")
 	return v
 
@@ -690,7 +712,7 @@ func show_tournaments(id: Variant = null) -> TournamentsView:
 	var t := TournamentsView.new()
 	t.link = server_link
 	t.page_id = id
-	t.back.connect(show_game_menu)
+	t.back.connect(show_game_menu.bind("multi"))
 	t.replay_ready.connect(func(data: Dictionary): open_replay(data, t.page_id))
 	_set_screen(t, "show_tournaments", [id])
 	return t
@@ -705,10 +727,11 @@ func open_replay(data: Dictionary, tournament: Variant = null) -> ReplayView:
 	return show_replay(r, func(): show_tournaments(tournament))
 
 
-## The active game's decks (the server's in a server game).
-func show_collection() -> void:
+## The active game's decks (the server's in a server game); back_to: where Back goes (a screen where a deck is chosen
+## to play: the quick way to create or import one and come back), else the game's menu.
+func show_collection(back_to := Callable()) -> void:
 	var c := DeckListView.new()
-	c.back.connect(show_game_menu)
+	c.back.connect(back_to if back_to.is_valid() else show_game_menu)
 	_set_screen(c, "show_collection")
 
 

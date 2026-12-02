@@ -56,7 +56,7 @@ func _ready() -> void:
 	add_child(_text)
 	var bk := Palette.button(tr("Back"), "Back")
 	bk.custom_minimum_size = Vector2(200, 48)
-	bk.position = Vector2(40, 652)
+	bk.position = Vector2(150, 652)  # (right of the friends and report buttons)
 	bk.pressed.connect(func(): back.emit())
 	add_child(bk)
 	var skip := Palette.button(tr("Skip"), "Skip")

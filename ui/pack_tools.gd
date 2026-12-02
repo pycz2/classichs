@@ -88,13 +88,14 @@ func _ready() -> void:
 	_list.add_theme_constant_override("separation", 6)
 	scroll.add_child(_list)
 	var y := LIST.end.y + 14
-	_button(tr("Save .cardpack"), "Save", Vector2(LIST.position.x, y), 230).pressed.connect(save)
-	_button(tr("Install"), "Install", Vector2(LIST.position.x + 246, y), 200).pressed.connect(install)
-	_button(tr("Play a test game"), "PlayTest", Vector2(LIST.position.x + 462, y), 290).pressed.connect(play_test)
+	var x0 := 140.0  # (right of the friends and report buttons' corner)
+	_button(tr("Save .cardpack"), "Save", Vector2(x0, y), 230).pressed.connect(save)
+	_button(tr("Install"), "Install", Vector2(x0 + 246, y), 200).pressed.connect(install)
+	_button(tr("Play a test game"), "PlayTest", Vector2(x0 + 462, y), 290).pressed.connect(play_test)
 	_message = Palette.label("", 16)
 	_message.name = "Message"
-	_message.position = Vector2(LIST.position.x + 770, y + 12)
-	_message.size = Vector2(LIST.end.x - LIST.position.x - 770, 22)
+	_message.position = Vector2(x0 + 770, y + 12)
+	_message.size = Vector2(LIST.end.x - x0 - 770, 22)
 	_message.clip_text = true
 	add_child(_message)
 	_show()

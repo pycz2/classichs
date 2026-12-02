@@ -1454,5 +1454,17 @@
 "This deck has Wild cards: take them out to make it Standard": "Questo mazzo ha carte Selvagge: toglile per renderlo Standard",
 "Make \"%s\" Wild?": "Rendere «%s» Selvaggio?",
 "A Wild deck takes every card, but it can't be played in Standard.": "Un mazzo Selvaggio accetta qualsiasi carta, ma non si può giocare in Standard.",
-"Make Wild": "Rendi Selvaggio"
+"Make Wild": "Rendi Selvaggio",
+"Only through a game server": "Solo tramite un server di gioco",
+"Single player": "Giocatore singolo",
+"Multiplayer": "Multigiocatore",
+"Scoreboard": "Classifica",
+"Collection: create or import a deck": "Collezione: crea o importa un mazzo",
+"Add a server": "Aggiungi un server",
+"Last online %s": "Ultimo accesso: %s",
+"just now": "proprio ora",
+"%d min ago": "%d min fa",
+"%d h ago": "%d h fa",
+"%d d ago": "%d g fa",
+"Offline: they will read it when they log in": "Offline: lo leggerà quando accede"
 }

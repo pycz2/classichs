@@ -1454,5 +1454,17 @@
 "This deck has Wild cards: take them out to make it Standard": "Este deck tem cards Livres: tire-os para torná-lo Padrão",
 "Make \"%s\" Wild?": "Tornar \"%s\" Livre?",
 "A Wild deck takes every card, but it can't be played in Standard.": "Um deck Livre aceita qualquer card, mas não pode ser jogado no Padrão.",
-"Make Wild": "Tornar Livre"
+"Make Wild": "Tornar Livre",
+"Only through a game server": "Só por um servidor de jogo",
+"Single player": "Um jogador",
+"Multiplayer": "Multijogador",
+"Scoreboard": "Classificação",
+"Collection: create or import a deck": "Coleção: criar ou importar um baralho",
+"Add a server": "Adicionar um servidor",
+"Last online %s": "Visto por último: %s",
+"just now": "agora mesmo",
+"%d min ago": "há %d min",
+"%d h ago": "há %d h",
+"%d d ago": "há %d d",
+"Offline: they will read it when they log in": "Offline: vai ler quando entrar"
 }

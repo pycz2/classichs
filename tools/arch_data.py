@@ -578,7 +578,7 @@ FLOWS.append(dict(
         ("main", "menu", ("the game's menu", "меню игры"),
          ("Its background picture, title or logo, particles and menu music; items by what the pack and the platform can do.",
           "Фон, название или логотип, частицы и музыка меню игры; пункты — по тому, что умеют пакет и платформа."),
-         [("ui/main.gd", "func show_game_menu() -> MainMenu:"), ("ui/menu.gd", "func _show_game() -> void:"), ("game/packs.gd", "static func picture(name: String) -> Texture2D:")]),
+         [("ui/main.gd", 'func show_game_menu(level := "") -> MainMenu:'), ("ui/menu.gd", "func _show_game() -> void:"), ("game/packs.gd", "static func picture(name: String) -> Texture2D:")]),
     ],
 ))
 

@@ -260,6 +260,7 @@ func test_a_version_through_a_server() -> void:
 	check(m.screen is MainMenu and m.screen.through_server, "the version's menu, through the server")
 	eq(Packs.active().version_id, two, "that version")
 	eq(DeckStore.link, l, "its decks are the server's")
+	m.show_game_menu("multi")
 	_press(m.screen, "Play")
 	var s := m.screen as ServerView
 	check(s != null and s.stage == "lobby", "its lobby")
@@ -267,6 +268,7 @@ func test_a_version_through_a_server() -> void:
 		check(s.find_child("Version", true, false) == null, "no version to choose there")
 		check(s.find_child("Format_standard", true, false) != null and s.find_child("Format_wild", true, false) != null, "Standard and Wild")
 		_press(s, "Back")
+	m.show_game_menu()
 	_press(m.screen, "LeaveTheGame")
 	check(m.screen is VersionsView, "leaving: the Versions")
 	_press(m.screen, "Back")

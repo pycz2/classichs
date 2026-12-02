@@ -82,8 +82,8 @@ func _build() -> void:
 	message = Palette.label("", 17, Palette.DANGER)
 	message.name = "Message"
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # (before the size: two lines fit under the tiles)
-	message.position = Vector2(GRID.position.x + 4, GRID.end.y + 4)
-	message.size = Vector2(GRID.size.x, 52)
+	message.position = Vector2(140, GRID.end.y + 4)  # (right of the friends and report buttons' corner)
+	message.size = Vector2(GRID.end.x - 140, 52)
 	message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(message)
 	_build_list()

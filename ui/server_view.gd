@@ -14,6 +14,8 @@ signal back
 signal logged_in
 ## The ladder, on this tab's mode ("ranked" or "arena").
 signal ladder(mode: String)
+## The Collection, to create or import a deck (main comes back here after it).
+signal collection
 
 const TABS := ["Play", "Arena"]
 const MODES := ["casual", "ranked"]
@@ -172,9 +174,10 @@ func _centered(text: String, font_size: int, at: Vector2, width: float, color :=
 
 
 func _back_button(close_link: bool) -> void:
-	var b := Palette.button(tr("Back"), "Back")
+	var b := Icons.button("back", "Back", 46)
+	b.name = "Back"
 	b.position = Vector2(156, 664)
-	b.custom_minimum_size = Vector2(190, 46)
+	b.pressed.connect(Sound.play.bind("click"))
 	b.pressed.connect(func():
 		if close_link:
 			link.close()
@@ -510,6 +513,15 @@ func _build_play() -> void:
 	var head := Palette.label(tr("Choose a deck"), 24, Palette.ATTACK)
 	head.position = Vector2(46, 86)
 	_body.add_child(head)
+	var coll := Palette.button(tr("Collection"), "Collection")  # (beside Back: create or import a deck, and back here)
+	coll.tooltip_text = tr("Collection: create or import a deck")
+	coll.position = Vector2(210, 664)
+	coll.custom_minimum_size = Vector2(154, 46)
+	coll.add_theme_font_size_override("font_size", 18)
+	coll.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	coll.pressed.connect(func(): collection.emit())
+	Icons.attach(coll, "collection", 28)
+	_body.add_child(coll)
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(40, 124)
 	scroll.size = Vector2(772, 516)

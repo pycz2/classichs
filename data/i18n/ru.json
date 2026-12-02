@@ -1454,5 +1454,17 @@
 "This deck has Wild cards: take them out to make it Standard": "В колоде есть карты вольного формата: уберите их, чтобы сделать её стандартной",
 "Make \"%s\" Wild?": "Сделать «%s» вольной?",
 "A Wild deck takes every card, but it can't be played in Standard.": "В вольную колоду можно класть любые карты, но в стандартном формате ею играть нельзя.",
-"Make Wild": "Сделать вольной"
+"Make Wild": "Сделать вольной",
+"Only through a game server": "Только через игровой сервер",
+"Single player": "Одиночная игра",
+"Multiplayer": "Сетевая игра",
+"Scoreboard": "Таблица лидеров",
+"Collection: create or import a deck": "Коллекция: создать или импортировать колоду",
+"Add a server": "Добавить сервер",
+"Last online %s": "В сети %s",
+"just now": "только что",
+"%d min ago": "%d мин назад",
+"%d h ago": "%d ч назад",
+"%d d ago": "%d дн назад",
+"Offline: they will read it when they log in": "Не в сети: прочитает, когда зайдёт"
 }
