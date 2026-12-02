@@ -100,9 +100,73 @@ func test_the_cards_and_decks_of_each_format() -> void:
 	eq([Rules.deck_error(d, "wild"), Rules.deck_error(d)], ["", ""], "and takes it in Wild")
 	eq(Rules.validate(d, "standard"), str(TranslationServer.translate("This deck has cards that are not in this format")), "translated")
 	var row := DeckTiles.DeckRow.new(wild)
-	check(row._tag().contains(tr("Wild")), "its tile says Wild")
+	eq(row.format_tip(), tr("Wild deck"), "its tile shows Wild")
 	row.free()
 	_teardown()
+
+
+## Contract 2: a deck has its format; a Standard deck takes only Standard cards, Make Wild is one-way, a Wild deck is
+## Standard again only with Standard cards alone; the dictionary carries it.
+func test_a_deck_keeps_its_format() -> void:
+	_setup()
+	var basic := Decks.basic("MAGE", "standard")
+	var d := _deck("Std", basic.slice(0, 29))
+	eq(d.format, "standard", "Standard cards: a Standard deck")
+	check(d.can_add("FP1_002") != "", "a Standard deck refuses a Naxxramas card")
+	eq(d.add("FP1_002"), d.can_add("FP1_002"), "not added")
+	eq(d.cards.size(), 29, "still 29")
+	d.make_wild()
+	eq([d.format, d.wild_only()], ["wild", true], "made Wild")
+	eq(d.add("FP1_002"), "", "now it takes it")
+	eq(Deck.from_dict(d.to_dict()).format, "wild", "kept in its dictionary")
+	eq(d.to_dict().format, "wild", "as format")
+	check(not d.make_standard() and d.format == "wild", "a Wild card in it: it stays Wild")
+	d.remove("FP1_002")
+	check(d.make_standard() and d.format == "standard", "Standard cards alone: Standard again")
+	var made := _deck("Made", basic.slice(0, 10))
+	made.make_wild()
+	eq(Deck.from_dict(made.to_dict()).format, "wild", "a Wild deck of Standard cards stays Wild")
+	eq(Deck.from_dict({"hero": d.hero, "cards": ["FP1_002"], "format": "standard"}).format, "wild", "a Standard deck with a Wild card is Wild")
+	eq(Deck.from_dict({"hero": d.hero, "cards": basic}).format, "standard", "an old deck: by its cards")
+	var arena := Deck.from_dict({"hero": d.hero, "cards": ["FP1_002"], "arena": true})
+	check(not arena.to_dict().has("format") and not arena.wild_only(), "an Arena deck has none")
+	eq(Decks.templates().map(func(t): return t.format).filter(func(f): return f not in ["standard", "wild"]), [], "templates are marked")
+	_teardown()
+
+
+## An old decks file (no formats) gets each deck's format once, from its cards, and keeps it.
+func test_old_decks_get_their_format_once() -> void:
+	_setup()
+	var basic := Decks.basic("MAGE", "standard")
+	DeckStore.write(DeckStore.file(), [{"name": "S", "hero": Decks.hero("MAGE"), "cards": basic},
+		{"name": "W", "hero": Decks.hero("MAGE"), "cards": ["FP1_002"]}])
+	eq(DeckStore.load_all().map(func(d): return d.format), ["standard", "wild"], "by their cards")
+	var kept: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DeckStore.file()))
+	eq(kept.decks.map(func(d): return d.get("format")), ["standard", "wild"], "written into the file")
+	_teardown()
+
+
+## Decks.format_of reads another pack's formats; a game with one format has Standard decks only.
+func test_format_of_any_pack() -> void:
+	_setup()
+	var p := Packs.active()
+	Packs.set_active(Packs.all().filter(func(x): return x.id() == "classic-2014")[0])
+	eq([Decks.format_of(["VAN_CS2_182"], p), Decks.format_of(["VAN_CS2_182", "FP1_002"], p), Decks.format_of(["VAN_CS2_029"], p)],
+		["standard", "wild", "wild"], "the test pack's Standard: no Naxxramas card, no Fireball")
+	eq(Decks.format_of(["FP1_002"], Packs.active()), "standard", "one format: Standard")
+	_teardown()
+
+
+## The vines of a Wild deck: drawn on a canvas item, or as a node over a rect.
+func test_the_wild_frame() -> void:
+	var node: Control = DeckFrames.wild(Rect2(10, 20, 300, 68))
+	check(node is Control and node.position == Vector2(10, 20) and node.size == Vector2(300, 68), "a node over the rect")
+	eq(node.mouse_filter, Control.MOUSE_FILTER_IGNORE, "it takes no clicks")
+	node.free()
+	var r := Rect2(0, 0, 100, 50)
+	eq([DeckFrames._along(r, 10), DeckFrames._along(r, 120), DeckFrames._along(r, 200), DeckFrames._along(r, 290)],
+		[[Vector2(10, 0), Vector2.UP], [Vector2(100, 20), Vector2.RIGHT], [Vector2(50, 50), Vector2.DOWN], [Vector2(0, 10), Vector2.LEFT]],
+		"the vine goes round the edge, leaves turned outwards")
 
 
 func test_training_in_standard_or_wild() -> void:
@@ -148,23 +212,93 @@ func test_training_in_standard_or_wild() -> void:
 	_teardown()
 
 
+## The training screen: the Standard/Wild switch on the screen (it ran off its right edge), a deck made Wild is
+## greyed out for Standard, and a Wild deck chosen before switching to Standard is not played there.
+func test_training_layout_and_the_format_switch() -> void:
+	_setup()
+	var basic := Decks.basic("MAGE", "standard")
+	var made := _deck("Made Wild", basic)
+	made.make_wild()
+	DeckStore.save_all([_deck("Std", basic), made])
+	Settings.data.training_format = "wild"
+	var t := TrainingSetup.new()
+	root().add_child(t)
+	var row := t.find_child("Formats", true, false) as Control
+	check(row.position.x + row.size.x <= 1280 - 16 and row.get_combined_minimum_size().x <= row.size.x, "the switch fits on the screen")
+	check(row.position.y + row.size.y <= t.chooser.position.y, "above the decks")
+	var started := []
+	t.start.connect(func(deck, _bot): started.append(deck.name))
+	var made_row: DeckTiles.DeckRow = t.chooser.rows.filter(func(r): return r.deck.name == "Made Wild")[0]
+	check(not made_row.disabled, "Wild: every deck")
+	t.chooser.pick(made_row.deck)
+	eq(t.step, 2, "chosen")
+	(t.find_child("Format_standard", true, false) as Button).button_pressed = true
+	check(made_row.disabled, "a deck made Wild is greyed out for Standard, though its cards are Standard")
+	t.play()
+	eq([started, t.step, t.deck], [[], 1, null], "not played in Standard: back to choosing a deck")
+	t.free()
+	_teardown()
+
+
+## A new deck is made in Standard or Wild (a template: in its own, marked); Make Wild asks first and opens the deck to
+## every card; a Wild deck is Standard again only without Wild cards.
+func test_new_decks_in_a_format_and_make_wild() -> void:
+	_setup()
+	var v := DeckListView.new()
+	root().add_child(v)
+	(v.find_child("NewDeck", true, false) as Button).pressed.emit()
+	(v.find_child("HeroMAGE", true, false) as Button).pressed.emit()
+	for t in v.find_child("Templates", true, false).get_children() if v.find_child("Templates", true, false) else []:
+		check(t.find_child("Format_standard", false, false) != null or t.find_child("Format_wild", false, false) != null, "a template is marked: " + t.name)
+	(v.find_child("FromScratchWild", true, false) as Button).pressed.emit()
+	eq(v.editing.format, "wild", "a Wild deck")
+	var vines := v.find_child("WildFrame", true, false) as Control
+	check(vines != null and vines.visible, "its header in vines")
+	v.close_deck()
+	(v.find_child("NewDeck", true, false) as Button).pressed.emit()
+	(v.find_child("HeroMAGE", true, false) as Button).pressed.emit()
+	(v.find_child("FromScratch", true, false) as Button).pressed.emit()
+	var d := v.editing
+	eq([d.format, v.browser.format_filter, vines.visible], ["standard", "standard", false], "a Standard deck: Standard cards, no vines")
+	v.browser.click_card("FP1_002")
+	eq(d.cards.size(), 0, "a Naxxramas card is refused")
+	(v.find_child("DeckFormat", true, false) as Button).pressed.emit()
+	(v.find_child("ConfirmWild", true, false) as Button).pressed.emit()
+	eq([d.format, v.browser.format_filter, vines.visible], ["wild", "wild", true], "made Wild")
+	eq(DeckStore.load_all()[1].format, "wild", "and saved")
+	v.browser.click_card("FP1_002")
+	eq(d.cards, ["FP1_002"] as Array[String], "now it takes it")
+	(v.find_child("DeckFormat", true, false) as Button).pressed.emit()
+	check(d.format == "wild" and v.message.text != "", "Standard again only without Wild cards")
+	v.remove_card("FP1_002")
+	(v.find_child("DeckFormat", true, false) as Button).pressed.emit()
+	eq(d.format, "standard", "Standard again")
+	v.free()
+	_teardown()
+
+
 func test_the_deck_builder_filters_by_format() -> void:
 	_setup()
 	var c := CollectionView.new()
 	root().add_child(c)
-	var fp := c.find_child("FormatFilter", true, false) as OptionButton
-	check(fp != null, "a Standard/Wild filter")
-	eq(c.format_filter, "wild", "browsing: every card")
+	var std := c.find_child("Format_standard", true, false) as Button
+	var wild := c.find_child("Format_wild", true, false) as Button
+	check(std != null and wild != null, "a Standard/Wild filter")
+	eq([c.format_filter, wild.button_pressed], ["wild", true], "browsing: every card")
 	c.set_tab("NEUTRAL")
 	check(c.filtered().has("FP1_002"), "Naxxramas cards in Wild")
+	std.button_pressed = true
+	check(not c.filtered().has("FP1_002") and c.filtered().has("VAN_CS2_189"), "Standard: no Naxxramas card")
+	wild.button_pressed = true
+	check(c.filtered().has("FP1_002"), "Wild again")
 	c.set_deck(_deck("Std", []))
-	eq([c.format_filter, fp.selected], ["standard", 0], "a Standard deck: Standard cards")
+	eq([c.format_filter, std.button_pressed, wild.disabled], ["standard", true, true], "a Standard deck: Standard cards only")
 	c.set_tab("NEUTRAL")
 	check(not c.filtered().has("FP1_002") and c.filtered().has("VAN_CS2_189"), "no Naxxramas card")
-	fp.item_selected.emit(1)
-	check(c.filtered().has("FP1_002"), "Wild again")
 	c.set_deck(_deck("Wild", ["FP1_002"]))
-	eq(c.format_filter, "wild", "a Wild deck: every card")
+	eq([c.format_filter, wild.disabled], ["wild", false], "a Wild deck: every card")
+	std.button_pressed = true
+	check(not c.filtered().has("FP1_002"), "it may look at Standard cards alone")
 	c.free()
 	_teardown()
 

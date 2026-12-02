@@ -19,6 +19,8 @@ pub struct Model {
     pub hero: String,
     /// JSON array of card ids.
     pub cards: String,
+    /// "standard" | "wild" (0.78); "" = a deck of before formats, worked out once from its cards (`decks`).
+    pub format: String,
     pub created: i64,
     pub updated: i64,
 }

@@ -10,6 +10,15 @@ var hero := "HERO_08"
 var cards: Array[String] = []
 ## An Arena deck: drafted, so any number of copies of a card.
 var arena := false
+## The deck's format in a game with Standard and Wild (contract 2): "standard" or "wild". A deck is made in one;
+## a Standard deck takes only Standard cards (a card out of Standard makes it Wild: an old deck, an imported code),
+## make_wild() is one-way, and a Wild deck becomes Standard again only when every card is Standard (make_standard).
+var format: String:
+	get:
+		return "wild" if _wild or (not arena and Decks.format_of(cards, Packs.active()) == "wild") else "standard"
+	set(v):
+		_wild = v == "wild"
+var _wild := false
 ## The servers it is kept on too: server url -> {id: the server's deck id, at: its time there
 ## when this copy last matched it} (DeckListView keeps them in sync).
 var servers := {}
@@ -25,9 +34,20 @@ static func recipe(id: String) -> bool:
 	return p != null and p.rules().get("deck_recipes", {}).has(id)
 
 
-## A Wild deck: a card of it is not in Standard (a game with both formats; an Arena deck never is).
+## A Wild deck in a game with both formats (an Arena deck never is).
 func wild_only() -> bool:
-	return not arena and CardDb.wild_only(cards)
+	return not arena and format == "wild" and CardDb.formats().has("wild")
+
+
+## A Standard deck becomes Wild.
+func make_wild() -> void:
+	_wild = true
+
+
+## A Wild deck becomes Standard, only when every card is a Standard one (false: it stays Wild).
+func make_standard() -> bool:
+	_wild = false
+	return format == "standard"
 
 
 ## The number of cards of the finished deck: 1 for a recipe card alone, else SIZE.
@@ -43,6 +63,8 @@ func count(id: String) -> int:
 func can_add(id: String) -> String:
 	if not CardDb.has(id):  # (the engine drops unknown ids from a deck it reads)
 		return TranslationServer.translate("This card can't be put in a deck")
+	if not arena and format == "standard" and Decks.format_of([id], Packs.active()) == "wild":
+		return TranslationServer.translate("This card is not in Standard: make the deck Wild to add it")
 	var why := Rules.deck_error({"hero": hero, "cards": Array(cards) + [id], "arena": arena})
 	return "" if why.begins_with("A deck needs exactly 30 cards") else Rules.tr_error(why)
 
@@ -83,18 +105,21 @@ func sorted_counts() -> Array:
 
 
 func to_dict() -> Dictionary:
-	var d := {"name": name, "hero": hero, "cards": cards.duplicate()}
+	var d := {"name": name, "hero": hero, "cards": cards.duplicate(), "format": format}
 	if arena:
 		d["arena"] = true
+		d.erase("format")
 	if not servers.is_empty():
 		d["servers"] = servers.duplicate(true)
 	return d
 
 
-## The deck as a server takes it to play (queue, invite): no notes of this device (servers).
+## The deck as a server takes it to play (queue, invite): no notes of this device (servers), no format (the game's
+## format decides; deck_save sends it).
 func to_message() -> Dictionary:
 	var d := to_dict()
 	d.erase("servers")
+	d.erase("format")
 	return d
 
 
@@ -110,6 +135,7 @@ static func from_dict(d: Variant) -> Deck:
 	deck.name = str(d.get("name", "")).left(NAME_MAX)
 	deck.hero = d.hero
 	deck.arena = d.get("arena", false) == true
+	deck._wild = d.get("format") == "wild"  # (none: an old deck, its cards say which)
 	var on = d.get("servers")
 	if on is Dictionary:
 		for url in on:

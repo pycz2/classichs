@@ -36,6 +36,9 @@ var _count: Label
 ## The deck's mana curve above its list (as in the Arena draft).
 var _curve := ManaCurve.new()
 var _panel := Panel.new()
+## A game with Standard and Wild: the open deck's format button, and the vines around its header (a Wild deck).
+var _format_b: Button
+var _vines: Control
 ## A game played through a server: the decks are this connection's (DeckStore.link; null = this device's).
 var link: ServerLink = DeckStore.link
 ## Decks whose first deck_save is on the way, by the ref it carries.
@@ -90,8 +93,9 @@ func _ready() -> void:
 	buttons.size = Vector2(inner.size.x, bh)
 	buttons.add_theme_constant_override("separation", 8)
 	_list_box.add_child(buttons)
-	for spec in [["New Deck", _choose_hero], ["Import Code", _show_import]] + ([["Copy local decks", show_copy_local]] if link else []):
-		var b := Palette.button(tr(spec[0]), spec[0].capitalize().replace(" ", ""))
+	for spec in [["New Deck", _choose_hero, "new_deck"], ["Import Code", _show_import, "import"]] + ([["Copy local decks", show_copy_local, ""]] if link else []):
+		var b := Palette.button(tr(spec[0]), spec[0].capitalize().replace(" ", "")) if spec[2] == "" else Icons.button(spec[2], tr(spec[0]), int(bh))
+		b.name = spec[0].capitalize().replace(" ", "")
 		b.custom_minimum_size = Vector2(0, bh)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 14 if link else 17)
@@ -111,6 +115,15 @@ func _ready() -> void:
 			editing.name = t
 			_save(editing))
 	_edit_box.add_child(_name_edit)
+	if CardDb.formats().size() > 1:  # the deck's format beside its name: a click makes it Wild, or Standard again
+		_name_edit.size.x -= 48
+		_vines = DeckFrames.wild(Rect2(inner.position - Vector2(8, 8), Vector2(inner.size.x + 16, 90)))
+		_edit_box.add_child(_vines)
+		_format_b = Icons.button("standard", tr("Standard deck"), 40)
+		_format_b.name = "DeckFormat"
+		_format_b.position = inner.position + Vector2(inner.size.x - 40, 0)
+		_format_b.pressed.connect(func(): _confirm_format(editing))
+		_edit_box.add_child(_format_b)
 	_bar.position = inner.position + Vector2(0, 48)
 	_bar.size = Vector2(inner.size.x, 26)
 	_edit_box.add_child(_bar)
@@ -202,9 +215,11 @@ func _save(changed: Deck = null) -> void:
 	refresh()
 
 
-func new_deck(hero: String) -> Deck:
+## A new empty deck of a hero, in a format ("standard", "wild").
+func new_deck(hero: String, format := "standard") -> Deck:
 	var d := Deck.new()
 	d.hero = hero
+	d.format = format
 	d.name = tr("Custom %s") % CardText.name(hero)
 	decks.append(d)
 	_save(d)
@@ -277,6 +292,45 @@ func _refresh_deck() -> void:
 	_curve.counts = ManaCurve.of(editing.cards)
 	_bar.ratio = n / float(editing.goal())
 	_count.add_theme_color_override("font_color", Palette.BUFFED if n == editing.goal() else Palette.TEXT)
+	if _format_b:
+		_format_b.icon = Icons.texture(editing.format, 24)
+		_format_b.tooltip_text = tr("Standard deck: make it Wild") if editing.format == "standard" else tr("Wild deck: make it Standard")
+		_vines.visible = editing.format == "wild"
+
+
+## The format button of the open deck: Make Wild (asked first: it can then not be played in Standard), or Standard
+## again when every card is a Standard one.
+func _confirm_format(d: Deck) -> void:
+	if d == null:
+		return
+	if d.format == "wild":
+		if d.make_standard():
+			_after_format(d)
+		else:
+			message.text = tr("This deck has Wild cards: take them out to make it Standard")
+		return
+	var box := _popup(tr("Make \"%s\" Wild?") % d.name)
+	var why := Palette.label(tr("A Wild deck takes every card, but it can't be played in Standard."), 18)
+	why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	why.custom_minimum_size.x = 420
+	box.add_child(why)
+	var yes := Palette.button(tr("Make Wild"), "ConfirmWild")
+	yes.icon = Icons.texture("wild", 24)
+	yes.pressed.connect(func():
+		_close()
+		d.make_wild()
+		_after_format(d))
+	box.add_child(yes)
+	var no := Palette.button(tr("Cancel"), "Cancel")
+	no.pressed.connect(_close)
+	box.add_child(no)
+
+
+func _after_format(d: Deck) -> void:
+	message.text = ""
+	_save(d)
+	if editing == d:
+		browser.set_deck(d)
 
 
 func copy_deck(i: int) -> void:
@@ -330,7 +384,7 @@ func server_id(d: Deck) -> int:
 
 ## Sends the deck to the server (an update by its id, or a new one with a ref).
 func _push(d: Deck) -> void:
-	var msg := {"t": "deck_save", "deck": {"name": d.name, "hero": d.hero, "cards": Array(d.cards)}}
+	var msg := {"t": "deck_save", "deck": {"name": d.name, "hero": d.hero, "cards": Array(d.cards), "format": d.format}}
 	if server_id(d) > 0:
 		msg["id"] = server_id(d)
 	elif _pending.values().has(d):
@@ -343,7 +397,7 @@ func _push(d: Deck) -> void:
 
 
 static func _same(d: Deck, sd: Dictionary) -> bool:
-	return JSON.stringify([d.name, d.hero, d.cards]) == JSON.stringify([sd.get("name"), sd.get("hero"), sd.get("cards")])
+	return JSON.stringify([d.name, d.hero, d.cards, d.format]) == JSON.stringify([sd.get("name"), sd.get("hero"), sd.get("cards"), sd.get("format", d.format)])
 
 
 func _on_server(msg: Dictionary) -> void:
@@ -508,16 +562,27 @@ func _choose_hero() -> void:
 ## After the class: from scratch, or a copy of one of the pack's templates of that class.
 func choose_start(cls: String) -> void:
 	var templates := Decks.templates(cls)
-	if templates.is_empty():
+	var formats := CardDb.formats().size() > 1
+	if templates.is_empty() and not formats:
 		new_deck(Decks.hero(cls))
 		return
 	var box := _popup(tr("A new deck: %s") % CardText.name(Decks.hero(cls)))
-	var scratch := Palette.button(tr("From scratch"), "FromScratch")
-	scratch.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	scratch.pressed.connect(func():
-		_close()
-		new_deck(Decks.hero(cls)))
+	if formats:
+		box.add_child(Palette.label(tr("From scratch"), 20, Palette.ATTACK))
+	var scratch := HBoxContainer.new()  # an empty deck: in Standard or Wild (a game with both)
+	scratch.add_theme_constant_override("separation", 12)
 	box.add_child(scratch)
+	for f in ["standard", "wild"] if formats else ["standard"]:
+		var b := Palette.button(tr("From scratch") if not formats else (tr("Standard deck") if f == "standard" else tr("Wild deck")),
+			"FromScratch" + ("Wild" if f == "wild" else ""))
+		if formats:
+			b.icon = Icons.texture(f, 28)
+		b.pressed.connect(func():
+			_close()
+			new_deck(Decks.hero(cls), f))
+		scratch.add_child(b)
+	if templates.is_empty():
+		return
 	box.add_child(Palette.label(tr("From a template"), 20, Palette.ATTACK))
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(760, mini(420, 110 * templates.size()))
@@ -569,6 +634,18 @@ func _template_row(t: Dictionary) -> Control:
 	curve.size = Vector2(196, 76)
 	curve.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(curve)
+	if CardDb.formats().size() > 1:  # its format: an icon, and the vines of a Wild one
+		var mark := TextureRect.new()
+		mark.name = "Format_" + str(t.format)
+		mark.texture = Icons.texture(t.format, 24)
+		mark.tooltip_text = tr("Standard deck") if t.format == "standard" else tr("Wild deck")
+		mark.position = Vector2(500, 8)
+		mark.size = Vector2(24, 24)
+		b.add_child(mark)
+		if t.format == "wild":
+			var vines: Control = DeckFrames.wild(Rect2(Vector2.ZERO, b.custom_minimum_size))
+			vines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			b.add_child(vines)
 	return b
 
 

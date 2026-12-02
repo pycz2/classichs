@@ -1439,5 +1439,20 @@
 "Dragon": "Dragão",
 "Grove": "Bosque",
 "Forge": "Forja",
-"Tide": "Maré"
+"Tide": "Maré",
+"This card is not in Standard: make the deck Wild to add it": "Este card não é do formato Padrão: torne o deck Livre para adicioná-lo",
+"Wild deck": "Deck Livre",
+"Standard deck": "Deck Padrão",
+"A Wild deck: it can't be played in Standard": "Um deck Livre: não pode ser jogado no Padrão",
+"Heroes": "Heróis",
+"Standard cards": "Cards do formato Padrão",
+"Standard and Wild cards": "Cards dos formatos Padrão e Livre",
+"Previous cards": "Cards anteriores",
+"Next cards": "Próximos cards",
+"Standard deck: make it Wild": "Deck Padrão: torná-lo Livre",
+"Wild deck: make it Standard": "Deck Livre: torná-lo Padrão",
+"This deck has Wild cards: take them out to make it Standard": "Este deck tem cards Livres: tire-os para torná-lo Padrão",
+"Make \"%s\" Wild?": "Tornar \"%s\" Livre?",
+"A Wild deck takes every card, but it can't be played in Standard.": "Um deck Livre aceita qualquer card, mas não pode ser jogado no Padrão.",
+"Make Wild": "Tornar Livre"
 }

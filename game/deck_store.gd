@@ -5,7 +5,8 @@ extends RefCounted
 ## decks.json, another pack's decks.<pack id>.json, a version's decks.<pack id>.<version>.json); in a game played
 ## through a server (link) the server's decks of that game. The old Classic pack's decks start Classic's version 5314
 ## (its time, May 2014) once: copied there, the old file kept. There are no ready-made decks in the list: a new deck may start from a
-## template (Decks.templates). A broken file is kept aside as *.bad.json instead of being lost.
+## template (Decks.templates). A broken file is kept aside as *.bad.json instead of being lost. Every deck has its
+## format (Deck.format: "standard" | "wild"); a deck saved before formats gets it once, from its cards.
 
 const DEFAULT_PATH := "user://decks.json"
 const VERSION := 2
@@ -57,6 +58,7 @@ static func load_local(pack_id := "") -> Array[Deck]:
 	var text := FileAccess.get_file_as_string(at)
 	var j := JSON.new()
 	var ok := j.parse(text) == OK and j.data is Dictionary and j.data.get("decks") is Array
+	var unset := false  # decks of before formats (0.78): their format is worked out once and kept
 	if ok:
 		for d in j.data.decks:
 			var deck := Deck.from_dict(d)
@@ -65,7 +67,10 @@ static func load_local(pack_id := "") -> Array[Deck]:
 			else:
 				if deck.cards.size() != d.cards.size():
 					ok = false  # some cards no longer exist
+				unset = unset or (not deck.arena and not d.has("format"))
 				out.append(deck)
+	if ok and unset:
+		write(at, out.map(func(d: Deck): return d.to_dict()))
 	if not ok:
 		var backup := _free_backup_path(at)
 		var bad := FileAccess.open(backup, FileAccess.WRITE)

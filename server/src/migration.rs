@@ -8,7 +8,7 @@ pub struct Migrator;
 #[async_trait::async_trait]
 impl MigratorTrait for Migrator {
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![Box::new(M1), Box::new(M2), Box::new(M3), Box::new(M4), Box::new(M5), Box::new(M6), Box::new(M7), Box::new(M8), Box::new(M9), Box::new(M10), Box::new(M11), Box::new(M12), Box::new(M13), Box::new(M14), Box::new(M15), Box::new(MChat), Box::new(MSub), Box::new(M20), Box::new(M21), Box::new(MLadder), Box::new(M23)]
+        vec![Box::new(M1), Box::new(M2), Box::new(M3), Box::new(M4), Box::new(M5), Box::new(M6), Box::new(M7), Box::new(M8), Box::new(M9), Box::new(M10), Box::new(M11), Box::new(M12), Box::new(M13), Box::new(M14), Box::new(M15), Box::new(MChat), Box::new(MSub), Box::new(M20), Box::new(M21), Box::new(MLadder), Box::new(M23), Box::new(M24)]
     }
 }
 
@@ -1246,6 +1246,24 @@ impl MigrationName for M23 {
 impl MigrationTrait for M23 {
     async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
         m.get_connection().execute_unprepared("ALTER TABLE packs ADD COLUMN extends TEXT").await?;
+        Ok(())
+    }
+}
+
+/// Standard and Wild decks (0.78): a kept deck has its format ("standard" | "wild"); "" = made before, worked out once
+/// from its cards the next time the player's decks are listed (`ws::fill_formats`).
+struct M24;
+
+impl MigrationName for M24 {
+    fn name(&self) -> &str {
+        "m20261202_000024_deck_formats"
+    }
+}
+
+#[async_trait::async_trait]
+impl MigrationTrait for M24 {
+    async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
+        m.get_connection().execute_unprepared("ALTER TABLE decks ADD COLUMN format TEXT NOT NULL DEFAULT ''").await?;
         Ok(())
     }
 }

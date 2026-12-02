@@ -43,6 +43,9 @@ pub struct DeckIn {
     #[serde(default)]
     #[allow(dead_code)]
     arena: Option<bool>,
+    /// "standard" | "wild" (0.78, `deck_save`; older clients send none)
+    #[serde(default)]
+    format: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -557,7 +560,46 @@ pub(crate) async fn game_settings_msg<C: ConnectionTrait>(db: &C, sub: i64, me: 
 
 pub(crate) fn deck_json(d: &deck::Model) -> Value {
     let cards: Value = serde_json::from_str(&d.cards).unwrap_or_else(|_| json!([]));
-    json!({"id": d.id, "pack": d.pack, "version": d.version, "name": d.name, "hero": d.hero, "cards": cards, "created": d.created, "updated": d.updated})
+    json!({"id": d.id, "pack": d.pack, "version": d.version, "name": d.name, "hero": d.hero, "cards": cards, "format": d.format,
+           "created": d.created, "updated": d.updated})
+}
+
+/// A kept deck's format (the client's Deck.format): "wild" when asked for (Make Wild), or when a card is not one of the
+/// game's Standard ones; else "standard" (a game with one format: always).
+pub(crate) fn deck_format(rs: &classichs_engine::ruleset::Ruleset, cards: &[String], asked: &str) -> String {
+    let standard = !rs.formats.contains_key("wild") || cards.iter().all(|c| rs.pool("standard").binary_search(c).is_ok());
+    if asked == "wild" || !standard { "wild" } else { "standard" }.to_string()
+}
+
+/// Decks of before formats (`format` ""): each one's format worked out from its cards once, in its game's rules (one
+/// the server no longer has: left for the client to work out).
+async fn fill_formats(app: &AppRef, sub: i64, decks: &mut [deck::Model]) -> Result<(), sea_orm::DbErr> {
+    use crate::entity::{pack, pack_version};
+    let mut rules: HashMap<(String, String), Option<Arc<GameRules>>> = HashMap::new();
+    for d in decks.iter_mut().filter(|d| d.format.is_empty()) {
+        let k = (d.pack.clone(), d.version.clone());
+        if !rules.contains_key(&k) {
+            let rows = pack::Entity::find().filter(packs::of_sub(sub)).filter(pack::Column::PackId.eq(&d.pack)).filter(pack::Column::Extends.is_null())
+                .order_by_desc(pack::Column::Id).all(&app.db).await?;
+            let hash = if d.version.is_empty() {
+                rows.first().map(|p| p.rules_hash.clone()).or_else(|| (d.pack == GameRules::classic().id).then(String::new))
+            } else {
+                let v = pack_version::Entity::find().filter(pack_version::Column::Pack.is_in(rows.iter().map(|p| p.id))).filter(pack_version::Column::Version.eq(&d.version))
+                    .order_by_desc(pack_version::Column::Pack).one(&app.db).await?;
+                v.map(|v| v.rules_hash)
+            };
+            let r = match hash {
+                Some(h) => packs::rules_for(app, &h).await.ok(),
+                None => None,
+            };
+            rules.insert(k.clone(), r);
+        }
+        let Some(r) = &rules[&k] else { continue };
+        let cards: Vec<String> = serde_json::from_str(&d.cards).unwrap_or_default();
+        d.format = deck_format(r.rs, &cards, "");
+        deck::ActiveModel { id: Unchanged(d.id), format: Set(d.format.clone()), ..Default::default() }.update(&app.db).await?;
+    }
+    Ok(())
 }
 
 fn deck_id(i: f64) -> Result<i64, E> {
@@ -777,7 +819,9 @@ impl Session {
                     let rules = self.game_of(Some(&p), Some(me)).await?.0;  // (of a pack with versions: that version's)
                     q = q.filter(deck::Column::Pack.eq(rules.id.clone())).filter(deck::Column::Version.eq(rules.version_id.clone()));
                 }
-                let list: Vec<Value> = q.order_by_asc(deck::Column::Id).all(db).await?.iter().map(deck_json).collect();
+                let mut rows = q.order_by_asc(deck::Column::Id).all(db).await?;
+                fill_formats(&app, sub, &mut rows).await?;
+                let list: Vec<Value> = rows.iter().map(deck_json).collect();
                 self.ok(json!({"t": "decks", "list": list}))
             }
             In::DeckSave { id, deck: d, pack, tag } => {
@@ -798,7 +842,8 @@ impl Session {
                         if old.pack != rules.id || old.version != rules.version_id {
                             return Err(e("pack", "This deck is of another game"));
                         }
-                        deck::ActiveModel { id: Unchanged(i), name: Set(name), hero: Set(d.hero), cards: Set(cards), updated: Set(now), ..Default::default() }
+                        let format = deck_format(rules.rs, &d.cards, d.format.as_deref().unwrap_or(&old.format));  // (an older client: as it was)
+                        deck::ActiveModel { id: Unchanged(i), name: Set(name), hero: Set(d.hero), cards: Set(cards), format: Set(format), updated: Set(now), ..Default::default() }
                             .update(db)
                             .await?
                     }
@@ -813,6 +858,7 @@ impl Session {
                             version: Set(rules.version_id.clone()),
                             name: Set(name),
                             hero: Set(d.hero),
+                            format: Set(deck_format(rules.rs, &d.cards, d.format.as_deref().unwrap_or(""))),
                             cards: Set(cards),
                             created: Set(now),
                             updated: Set(now),

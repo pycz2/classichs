@@ -1439,5 +1439,20 @@
 "Dragon": "Smok",
 "Grove": "Gaj",
 "Forge": "Kuźnia",
-"Tide": "Przypływ"
+"Tide": "Przypływ",
+"This card is not in Standard: make the deck Wild to add it": "Tej karty nie ma w formacie Standardowym: zmień talię na Dziką, aby ją dodać",
+"Wild deck": "Talia Dzika",
+"Standard deck": "Talia Standardowa",
+"A Wild deck: it can't be played in Standard": "Talia Dzika: nie można nią grać w formacie Standardowym",
+"Heroes": "Bohaterowie",
+"Standard cards": "Karty formatu Standardowego",
+"Standard and Wild cards": "Karty formatów Standardowego i Dzikiego",
+"Previous cards": "Poprzednie karty",
+"Next cards": "Następne karty",
+"Standard deck: make it Wild": "Talia Standardowa: zmień na Dziką",
+"Wild deck: make it Standard": "Talia Dzika: zmień na Standardową",
+"This deck has Wild cards: take them out to make it Standard": "Ta talia ma karty Dzikie: usuń je, aby zmienić ją na Standardową",
+"Make \"%s\" Wild?": "Zmienić „%s” na Dziką?",
+"A Wild deck takes every card, but it can't be played in Standard.": "Talia Dzika przyjmuje każdą kartę, ale nie można nią grać w formacie Standardowym.",
+"Make Wild": "Zmień na Dziką"
 }

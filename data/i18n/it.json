@@ -1439,5 +1439,20 @@
 "Dragon": "Drago",
 "Grove": "Boschetto",
 "Forge": "Fucina",
-"Tide": "Marea"
+"Tide": "Marea",
+"This card is not in Standard: make the deck Wild to add it": "Questa carta non fa parte del formato Standard: rendi il mazzo Selvaggio per aggiungerla",
+"Wild deck": "Mazzo Selvaggio",
+"Standard deck": "Mazzo Standard",
+"A Wild deck: it can't be played in Standard": "Un mazzo Selvaggio: non si può giocare in Standard",
+"Heroes": "Eroi",
+"Standard cards": "Carte del formato Standard",
+"Standard and Wild cards": "Carte dei formati Standard e Selvaggio",
+"Previous cards": "Carte precedenti",
+"Next cards": "Carte successive",
+"Standard deck: make it Wild": "Mazzo Standard: rendilo Selvaggio",
+"Wild deck: make it Standard": "Mazzo Selvaggio: rendilo Standard",
+"This deck has Wild cards: take them out to make it Standard": "Questo mazzo ha carte Selvagge: toglile per renderlo Standard",
+"Make \"%s\" Wild?": "Rendere «%s» Selvaggio?",
+"A Wild deck takes every card, but it can't be played in Standard.": "Un mazzo Selvaggio accetta qualsiasi carta, ma non si può giocare in Standard.",
+"Make Wild": "Rendi Selvaggio"
 }

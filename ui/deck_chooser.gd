@@ -70,7 +70,7 @@ func set_format(f: String) -> void:
 func _why(d: Deck) -> String:
 	var why := d.validate()
 	if why == "" and format == "standard" and d.wild_only():
-		return tr("A Wild deck: it has cards that are not in Standard")
+		return tr("A Wild deck: it can't be played in Standard")
 	return why
 
 
