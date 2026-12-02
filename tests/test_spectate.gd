@@ -116,6 +116,29 @@ func test_full_view_shows_both_hands_face_up() -> void:
 	check(v.g.players[1].hand.all(func(e): return e.card_id != ""), "the other hand is known")
 	var faces := v.g.players[1].hand.map(func(e): return (v._views[e.id] as CardView).face_up)
 	check(not faces.is_empty() and faces.all(func(f): return f), "and face up %s" % [faces])
+	# where the hands are in a match: the top one over its hero (not in a corner), the bottom one at the bottom
+	var top: Array = v.g.players[1].hand.map(func(e): return (v._views[e.id] as CardView).get_meta("home"))
+	var mid: Vector2 = top.reduce(func(a, b): return a + b, Vector2.ZERO) / top.size()
+	var hero: Vector2 = v._center_of(v.g.hero(1).id)
+	check(absf(mid.x - hero.x) < 80.0 and mid.y < hero.y, "the top hand over its hero: %s, the hero %s" % [mid, hero])
+	var low: Array = v.g.players[0].hand.map(func(e): return (v._views[e.id] as CardView).get_meta("home"))
+	check(low.all(func(p): return p.y > 560.0), "the bottom hand at the bottom: %s" % [low])
+	# hovering a face-up card enlarges it
+	var card: CardView = v._views[v.g.players[1].hand[0].id]
+	v._on_hover(card, true)
+	check(v._tooltip != null and v._tooltip.card_id == card.card_id, "the card shows big")
+	v._on_hover(card, false)
+	m.free()
+
+
+## A hand the observer may not see shows the backs where it is; hovering one shows nothing.
+func test_a_hidden_hand_shows_its_backs() -> void:
+	var m := _main()
+	var v := _watch(m)
+	var card: CardView = v._views[v.g.players[1].hand[0].id]
+	check(not card.face_up, "a back")
+	v._on_hover(card, true)
+	check(v._tooltip == null, "nothing to enlarge")
 	m.free()
 
 

@@ -215,6 +215,30 @@ fn recycle_and_malorne_shuffle_into_decks() {
     assert!(t.deck(0).contains(&"GVG_035".to_string()));
 }
 
+/// The card of a shuffle into a deck stays in the events of a viewer who saw it (a minion on the board, Malorne
+/// itself): the deck tracker and the flight show it. A random card shuffled in stays hidden.
+#[test]
+fn a_shuffled_card_the_players_saw_stays_named() {
+    use classichs_engine::api::events_for;
+    let shuffled = |t: &T, viewer: i64| -> Vec<Value> {
+        let evs = events_for(&t.g, &t.g.history.last().unwrap().events(), viewer);
+        evs.as_array().unwrap().iter().filter(|e| e["type"] == "add_to_deck" || e["type"] == "to_deck").map(|e| e["card"].clone()).collect()
+    };
+    let mut t = scene!({"hand": ["GVG_031"]}, {"board": [YETI]});
+    let y = t.nth(1, 0);
+    t.play("GVG_031", y); // Recycle
+    assert_eq!(shuffled(&t, 0), vec![json!(YETI)], "the one who recycled it saw it");
+    assert_eq!(shuffled(&t, 1), vec![json!(YETI)], "its owner too");
+    let mut t = scene!({"board": ["GVG_035"], "hand": ["VAN_EX1_622"]}, {});
+    let m = t.nth(0, 0);
+    t.play("VAN_EX1_622", m);
+    assert_eq!(shuffled(&t, 1), vec![json!("GVG_035")], "Malorne shuffles itself in");
+    let n = t.g.event_log.len();
+    t.g.add_to_deck(1, YETI); // a collectible card from nowhere (a random one)
+    let evs: Vec<_> = t.g.event_log[n..].iter().map(|o| o.to_map()).collect();
+    assert_eq!(events_for(&t.g, &evs, 0)[0]["card"], json!(""), "a random card stays hidden");
+}
+
 #[test]
 fn feign_death_triggers_deathrattles() {
     let mut t = scene!({"hero": "HERO_05", "hand": ["GVG_026"], "board": ["FP1_007", "GVG_076"]}, {"board": [WISP]});

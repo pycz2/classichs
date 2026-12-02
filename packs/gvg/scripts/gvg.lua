@@ -908,7 +908,7 @@ cards.GVG_016 = {
             return
           end
           g.remove(top, "GRAVEYARD")
-          g.log({ type = "burn", player = p, entity = top, card = g.card(top) })
+          g.log({ type = "removed_from_deck", player = p, entity = top, card = g.card(top) })
         end
       end
     end,

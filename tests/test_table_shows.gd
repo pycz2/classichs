@@ -121,6 +121,50 @@ func test_a_card_shuffled_into_a_deck_flies_from_its_source_into_that_deck() -> 
 	v.free()
 
 
+## Cards destroyed in a deck (Gnomeferatu, Keening Banshee): one step; each comes out of its deck and burns.
+func test_cards_destroyed_in_a_deck_come_out_and_burn() -> void:
+	var v := _view({"hero": "HERO_08", "deck": [YETI, YETI, YETI]})
+	var evs := []
+	for i in 3:
+		evs.append({"type": "removed_from_deck", "player": 1, "entity": 600 + i, "card": YETI})
+	var steps := MatchView.steps(evs)
+	eq(_kinds(steps), ["burn"], "one step")
+	eq(steps[0].evs.size(), 3, "the three cards")
+	v._begin_batch(_fake(v, evs))
+	Anim.instant = false
+	v._burn_from_deck(steps[0])
+	var burning := v._fx.get_children().filter(func(n): return n is CardView)
+	eq(burning.size(), 3, "each card shows")
+	eq(burning.map(func(c): return c.card_id), [YETI, YETI, YETI], "face up")
+	check(burning.all(func(c): return c.position.distance_to(v._pile_center(1) - c.size / 2.0) < 1.0), "out of the opponent's deck")
+	Anim.instant = true
+	for c in burning:
+		c.free()
+	v._end_batch()
+	v.free()
+
+
+## A minion shuffled from the board into a deck (Recycle: taken off, a new card in the deck): it flies from its
+## place, face up (both saw it), and leaves the board as it goes.
+func test_a_minion_shuffled_from_the_board_flies_from_its_place() -> void:
+	var v := _view({"hero": "HERO_08"}, {"hero": "HERO_01", "board": [YETI, H.WISP]})
+	var yeti: int = v.g.players[1].board[0].id
+	var snap: Dictionary = v.controller.game.snapshot.duplicate(true)
+	var ents: Dictionary = snap.entities
+	ents[str(yeti) if ents.has(str(yeti)) else yeti].zone = "SETASIDE"
+	snap.players[1].board = [v.g.players[1].board[1].id]
+	var evs := [{"type": "add_to_deck", "player": 1, "entity": 900, "card": YETI, "by": "", "by_id": 77, "seen": [0, 1]}]
+	var at := v._center_of(yeti)
+	v._begin_batch({"events": evs, "snap": snap, "hist": v.controller.game.history.size()})
+	var st: Dictionary = MatchView.steps(evs)[0]
+	var plan := v._shuffle_plan(st)
+	eq([plan[0].from, plan[0].card], [at, YETI], "from where the Yeti stood, face up")
+	v._shuffle(st)
+	check(not v._views.has(yeti), "off the board")
+	v._end_batch()
+	v.free()
+
+
 func test_a_deck_swap_comes_from_the_other_deck() -> void:
 	var v := _view({"hero": "HERO_08", "deck": [YETI, YETI]})
 	var evs := [{"type": "to_deck", "player": 1, "entity": 7, "card": "", "by": "", "by_id": -1}]
@@ -198,6 +242,50 @@ func test_end_turn_turns_over_with_the_turn() -> void:
 	check(v._end_turn.has_meta("flip"), "it turns over")
 	eq(v._end_turn.text, tr("Enemy Turn"), "the new side shows half-way through the turn")
 	Anim.instant = true
+	v.free()
+
+
+## The opponent ends the turn: End Turn turns over once, with the turn's step; the batch's last layout (the
+## turn's draw still playing out) does not turn it back and forth.
+func test_end_turn_turns_over_once_when_the_opponent_ends_the_turn() -> void:
+	var v := _view({"hero": "HERO_08"})
+	v._busy = true
+	v._turn_played_out = false
+	v._set_end_side(false)
+	v._play_step({"k": "turn", "evs": [{"type": "turn_start", "player": 0, "turn": 3}], "at": 0})
+	eq(v._end_turn.get_meta("side"), "own", "the turn's step turns it")
+	v._final_refresh = true
+	v.refresh()
+	v._final_refresh = false
+	eq(v._end_turn.get_meta("side"), "own", "the batch's last layout leaves it")
+	v._busy = false
+	v.free()
+
+
+## An effect reached cards in a hand: each of them grows a little and shrinks back (no light sweeps over the hand).
+func test_a_changed_hand_card_grows_and_shrinks_back() -> void:
+	var v := _view({"hero": "HERO_08", "hand": [YETI, H.WISP]})
+	Anim.instant = false
+	var yeti: int = v.g.players[0].hand[0].id
+	v._light_place("hand 0", Palette.BUFFED, [yeti])
+	check(v._views[yeti]._pops.has("card"), "it grows")
+	check(not v._views[v.g.players[0].hand[1].id]._pops.has("card"), "the other card stays")
+	eq(v._fx.get_children().filter(func(n): return n is TableFx and n.kind == "sweep").size(), 0, "no light sweeps over the hand")
+	v._lit_hands = {}  # (a new batch)
+	v._hand_costs = {v.g.players[0].hand[1].id: 5}
+	v._light_changed_hands()
+	check(v._views[v.g.players[0].hand[1].id]._pops.has("card"), "a card whose cost changed grows too")
+	Anim.instant = true
+	v.free()
+
+
+## A new hero (Valeera the Hollow, a Death Knight) comes after the Secrets' and Quests' views: they stay on top of it.
+func test_secrets_stay_over_a_new_hero() -> void:
+	var v := _view({"hero": "HERO_08", "secrets": [EXPLOSIVE]})
+	var hero: EntityView = v._views[v.g.hero(0).id]
+	var secret: EntityView = v._views[v.g.players[0].secrets[0].id]
+	hero.get_parent().move_child(hero, -1)  # (made later: last among the views)
+	check(secret.z_index > hero.z_index, "the Secret over the hero")
 	v.free()
 
 

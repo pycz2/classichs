@@ -1488,5 +1488,6 @@
 "You have no finished Standard decks of this game: build them in the Collection.": "No tienes mazos Estándar terminados de este juego: créalos en la Colección.",
 "Your decks are drafted": "Tus mazos están armados",
 "done": "hecho",
-"in %s": "en %s"
+"in %s": "en %s",
+"Opponent's deck": "Mazo del rival"
 }

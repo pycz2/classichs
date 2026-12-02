@@ -1488,5 +1488,6 @@
 "You have no finished Standard decks of this game: build them in the Collection.": "У вас нет готовых стандартных колод этой игры: соберите их в Коллекции.",
 "Your decks are drafted": "Ваши колоды собраны",
 "done": "прошло",
-"in %s": "через %s"
+"in %s": "через %s",
+"Opponent's deck": "Колода соперника"
 }

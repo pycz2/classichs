@@ -32,6 +32,11 @@ static var _ghost_mat: ShaderMaterial
 var ghost: ColorRect
 ## The pack (a version of the active game) whose card it draws; null: the active pack's.
 var pack: Pack
+## In a hand, it becomes another card each turn (shifts()): it shimmers and trembles a little.
+var shifting := false
+## A Spellstone in a hand: (progress, goal) to its upgrade, gems over its name; (0, 0) none.
+var upgrade := Vector2i.ZERO
+var _t := 0.0
 
 
 static func make(id: String, scale_factor := 1.0) -> CardView:
@@ -68,7 +73,35 @@ func show_entity(e: GameView.Ent, g: GameView) -> void:
 		pop("atk")
 	if was_hp >= 0 and was_hp != health:
 		pop("hp")
+	shifting = e.zone == "HAND" and shifts(e)
+	var up := upgrade_of(e) if e.zone == "HAND" else Vector2i.ZERO
+	if was >= 0 and up.x > upgrade.x:
+		pop("card")
+	upgrade = up
 	queue_redraw()
+
+
+## A card that becomes another each turn in the hand (Shifter Zerus, Molten Blade, Shifting Scroll, the worgen that
+## swap their Attack and Health): its text says so, or what it became keeps the hook (an enchantment's hand hooks).
+static func shifts(e: GameView.Ent) -> bool:
+	var text = e.card().get("text", {})
+	if text is Dictionary and str(text.get("enUS", "")).contains("Each turn this is in your hand"):
+		return true
+	return e.enchantments.any(func(x): return x is Dictionary and x.has("hooks") \
+		and Array(Rules.hooks(str(x.hooks)).get("hand", [])).has("turn_start"))
+
+
+## A Spellstone's way to its upgrade: (progress, goal), goal from its text "(Gain 3 Armor to upgrade.)", progress its
+## SPELLSTONE tag; (0, 0) for any other card or a goal of one step (nothing to count).
+static func upgrade_of(e: GameView.Ent) -> Vector2i:
+	var text = e.card().get("text", {})
+	var en := str(text.get("enUS", "")) if text is Dictionary else ""
+	var at := en.rfind("(")
+	if at < 0 or not en.substr(at).contains("to upgrade") and not en.substr(at).contains("to upgrade"):
+		return Vector2i.ZERO
+	var m := RegEx.create_from_string("\\d+").search(en.substr(at))
+	var goal := int(m.get_string()) if m else 1
+	return Vector2i(int(e.tags.get("SPELLSTONE", 0)), goal) if goal > 1 else Vector2i.ZERO
 
 
 func _set_ghost(on: bool) -> void:
@@ -147,9 +180,53 @@ func _draw() -> void:
 	var other := pack != null and pack != Packs.active()
 	if other:
 		CardDb.begin(pack)
+	var k := 1.0 + (bump("card") - 1.0) * 0.18  # changed in a hand (pop("card")): it grows a little and back, from its bottom
+	var shake := Vector2(sin(_t * 37.0), cos(_t * 29.0)) * 0.7 if shifting and face_up else Vector2.ZERO
+	var moved := k != 1.0 or shake != Vector2.ZERO
+	if moved:
+		var foot := Vector2(size.x / 2.0, size.y)
+		draw_set_transform(foot * (1.0 - k) + shake, 0.0, Vector2(k, k))
 	_draw_card()
+	if shifting and face_up:
+		_draw_shimmer()
+	if upgrade.y > 1 and face_up:
+		_draw_upgrade()
+	if moved:
+		draw_set_transform(Vector2.ZERO)
 	if other:
 		CardDb.end()
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if shifting and face_up:
+		_t += delta
+		queue_redraw()
+
+
+## A card that changes each turn: a band of pale, many-coloured light passes over it, again and again.
+func _draw_shimmer() -> void:
+	var w := size.x
+	var k := w / SIZE.x
+	var x := fmod(_t * 0.7, 1.3) * (w + 50.0 * k) - 40.0 * k
+	for i in 3:
+		var band := Rect2(Vector2(x + i * 10.0 * k, 4.0 * k), Vector2(10.0 * k, size.y - 8.0 * k)).intersection(Rect2(Vector2(4, 4) * k, size - Vector2(8, 8) * k))
+		if band.size.x > 0.0:
+			draw_rect(band, Color.from_hsv(fmod(_t * 0.25 + i * 0.15, 1.0), 0.45, 1.0, 0.3 - 0.1 * absf(i - 1)))
+
+
+## A Spellstone's way to its upgrade: a gem per step over the name, the ones done lit.
+func _draw_upgrade() -> void:
+	var k := size.x / SIZE.x
+	var r := 4.5 * k
+	var gap := 13.0 * k
+	var y := (CardLayout.NAME_BOX.position.y - 7.0) * k  # (over the picture's foot: in sight in the hand too)
+	for i in upgrade.y:
+		var c := Vector2(size.x / 2.0 + (i - (upgrade.y - 1) / 2.0) * gap, y)
+		draw_circle(c, r + 1.5 * k, Color(0.1, 0.07, 0.04))
+		draw_circle(c, r, Color("ffd43b") if i < upgrade.x else Color(0.32, 0.26, 0.2))
+		if i < upgrade.x:
+			draw_circle(c - Vector2(1.3, 1.3) * k, r * 0.35, Color(1, 1, 1, 0.8))
 
 
 func _draw_card() -> void:

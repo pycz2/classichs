@@ -198,19 +198,7 @@ func _draw() -> void:
 		Frames.ring(self, Art.outline("oval", OVAL.grow(8 + 2 * sin(_t * 2))), Color(0.5, 0.9, 1.0, 0.45), 2)
 	if not s.silenced and KeywordTips.keywords_of(s.card_id).has("ENRAGED") and s.damage > 0:
 		Frames.ring(self, Art.outline("oval", OVAL.grow(4)), Color("ff4d4d"), 3)
-	var marks := []
-	if not s.silenced and h.has("deathrattle"):
-		marks.append("deathrattle")
-	if s.has("LIFESTEAL"):  # (Knights of the Frozen Throne; Frost Lich Jaina's aura too)
-		marks.append("lifesteal")
-	if not s.silenced and KeywordTips.keywords_of(s.card_id).has("POISONOUS"):
-		marks.append("poison")
-	elif not s.silenced and h.has("on"):
-		marks.append("trigger")
-	if s.silenced:
-		marks.append("silenced")
-	if hidden_effects(s):
-		marks.append("enchant")
+	var marks := marks()
 	for i in marks.size():
 		_draw_icon(marks[i], Vector2(48 + (i - (marks.size() - 1) / 2.0) * 18, 98))
 	if _sleeping():
@@ -230,6 +218,29 @@ func _draw() -> void:
 	elif s.max_health() > base_hp:
 		hp_color = Frames.BUFFED
 	Frames.health(self, Vector2(80, 98), s.health(), 15 * bump("hp"), hp_color)
+
+
+## The small status marks under the portrait, left to right.
+func marks() -> Array:
+	var h := Rules.hooks(s.art())
+	var out := []
+	if not s.silenced and h.has("deathrattle"):
+		out.append("deathrattle")
+	if s.has("LIFESTEAL"):  # (Knights of the Frozen Throne; Frost Lich Jaina's aura too)
+		out.append("lifesteal")
+	var c := s.card()
+	var text = c.get("text", {})
+	var poisonous: bool = s.has("POISONOUS") or c.get("mechanics", []).has("POISONOUS") \
+		or (text is Dictionary and str(text.get("enUS", "")).contains("Destroy any minion damaged by this minion"))  # (Classic's words)
+	if not s.silenced and poisonous:
+		out.append("poison")
+	elif not s.silenced and h.has("on"):
+		out.append("trigger")
+	if s.silenced:
+		out.append("silenced")
+	if hidden_effects(s):
+		out.append("enchant")
+	return out
 
 
 ## A Dormant minion (Sherazin's seed, Nether Portal): dim, behind a slowly breathing green rim, its word under it.

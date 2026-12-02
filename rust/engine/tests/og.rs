@@ -265,11 +265,12 @@ fn nzoth_brings_back_deathrattle_minions_in_death_order() {
     t.play("VAN_CS2_008", yeti); // a Yeti hurt, not dead
     t.end_turn().end_turn();
     t.g.players[0].mana = 10;
-    // the Golem's Damaged Golem has a Deathrattle of its card: none; the Golem and the Hoarder come back in that order
+    // the Golem's Damaged Golem has a Deathrattle of its card: none; the Golem and the Hoarder come back in that order,
+    // right of N'Zoth, then left
     t.play("OG_133", NONE);
     let b = t.cards(0);
     let i = b.iter().position(|c| c == "OG_133").unwrap();
-    assert_eq!(&b[i + 1..], &[HARVEST_GOLEM.to_string(), LOOT_HOARDER.to_string()], "{b:?}");
+    assert_eq!(&b[i - 1..], &[LOOT_HOARDER.to_string(), "OG_133".into(), HARVEST_GOLEM.to_string()], "{b:?}");
 }
 
 #[test]
@@ -509,11 +510,11 @@ fn more_cards() {
     let mut t = scene!({"hand": ["OG_211"]}, {});
     t.play("OG_211", NONE);
     assert_eq!(t.cards(0), vec!["VAN_NEW1_034", "VAN_NEW1_033", "VAN_NEW1_032"]);
-    // Herald Volazj: 1/1 copies
+    // Herald Volazj: 1/1 copies, right of it, then left
     let mut t = scene!({"board": [YETI, WISP], "hand": ["OG_316"]}, {});
     t.play("OG_316", NONE);
-    assert_eq!(t.cards(0), vec![YETI, WISP, "OG_316", YETI, WISP]);
-    assert_eq!(t.stats(t.nth(0, 3)), (1, 1));
+    assert_eq!(t.cards(0), vec![YETI, WISP, WISP, "OG_316", YETI]);
+    assert_eq!(t.stats(t.nth(0, 4)), (1, 1));
     // Blood of the Ancient One: two merge
     let mut t = scene!({"board": ["OG_173", "OG_173"]}, {});
     t.end_turn();

@@ -450,12 +450,14 @@ impl Game {
         if batch {
             self.steal_batch = Some(vec![]);
         }
+        let sides = std::mem::take(&mut self.summon_sides); // summon_right's sides count per hook run
         let r = (|| {
             let mut a = vec![lr.g_main.clone()];
             a.extend(args(self)?);
             let out = call(self, &lr.fns[f as usize].0, &a)?;
             after(self, out, &a)
         })();
+        self.summon_sides = sides;
         if top {
             if let Some(vm) = self.lua.cur.take() {
                 self.lua.checkin(vm);

@@ -1488,5 +1488,6 @@
 "You have no finished Standard decks of this game: build them in the Collection.": "Vous n'avez aucun deck Standard complet de ce jeu : construisez-les dans la Collection.",
 "Your decks are drafted": "Vos decks sont construits",
 "done": "passé",
-"in %s": "dans %s"
+"in %s": "dans %s",
+"Opponent's deck": "Deck de l’adversaire"
 }

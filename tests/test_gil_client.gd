@@ -210,3 +210,42 @@ func test_the_picture_plans_of_a_big_pack_take_a_moment() -> void:
 	check(ms < 3000, "the plans of %d cards took %d ms" % [CardDb.all_ids().size(), ms])
 	eq(Art._designs.size(), CardDb.all_ids().size(), "every card planned")
 	_classic()
+
+
+## A pack names Poisonous POISONOUS (its engine POISON): the minion shows the Poisonous mark and keyword box, and
+## so does one that gained it (Toxmonger gives it; it is not Poisonous itself).
+func test_a_poisonous_minion_shows_its_mark() -> void:
+	var cobra := _view({"hero": "HERO_08", "board": ["VAN_EX1_170"]})
+	check(cobra._views[cobra.g.players[0].board[0].id].marks().has("poison"), "Classic's Emperor Cobra")
+	cobra.free()
+	if not _gil():
+		return
+	eq(KeywordTips.keywords_of("GIL_562").has("POISONOUS"), true, "Vilebrood Skitterer is Poisonous")
+	var v := _view({"hero": "HERO_08", "board": ["GIL_562", YETI, "GIL_607"]})
+	var board: Array = v.g.players[0].board
+	check(v._views[board[0].id].marks().has("poison"), "its mark: %s" % [v._views[board[0].id].marks()])
+	check(not v._views[board[2].id].marks().has("poison"), "Toxmonger gives it, it is not Poisonous itself")
+	v._views[board[1].id].s.tags["POISONOUS"] = true
+	check(v._views[board[1].id].marks().has("poison"), "a minion that gained it")
+	v.free()
+	_classic()
+
+
+## A card that changes each turn in the hand shimmers (its own text says so, or what it became keeps the hook:
+## Shifter Zerus as a Yeti); a Spellstone shows how far it is to its upgrade (the goal from its text).
+func test_shifting_cards_shimmer_and_spellstones_show_their_progress() -> void:
+	if not _gil():
+		return
+	var v := _view({"hero": "HERO_08", "hand": ["GIL_201", YETI, "LOOT_051", YETI]})
+	var hand: Array = v.g.players[0].hand
+	var view := func(i: int) -> CardView: return v._views[hand[i].id]
+	eq([view.call(0).shifting, view.call(1).shifting], [true, false], "Pumpkin Peasant shimmers, a Yeti does not")
+	hand[3].enchantments.append({"hooks": "ench:zerus"})
+	view.call(3).show_entity(hand[3], v.g)
+	eq(view.call(3).shifting, true, "Shifter Zerus as a Yeti still does")
+	eq(view.call(2).upgrade, Vector2i(0, 3), "Lesser Jasper Spellstone: 3 Armor to go")
+	hand[2].tags["SPELLSTONE"] = 2
+	view.call(2).show_entity(hand[2], v.g)
+	eq(view.call(2).upgrade, Vector2i(2, 3), "2 of 3: 1 more")
+	v.free()
+	_classic()

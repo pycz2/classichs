@@ -375,15 +375,17 @@ fn visible(g: &Game, id: Id, viewer: i64) -> bool {
     }
 }
 
-/// Events as viewer may see them: the card of an entity still hidden from them is "".
+/// Events as viewer may see them: the card of an entity still hidden from them is "" (unless they saw it shuffled
+/// into the deck where it is: the event's `seen`).
 pub fn events_for(g: &Game, events: &[Ev], viewer: i64) -> Value {
     Value::Array(
         events
             .iter()
             .map(|ev| {
                 let mut ev = ev.clone();
+                let seen = ev.get("seen").and_then(Value::as_array).is_some_and(|s| s.contains(&json!(viewer)));
                 if let Some(e) = ev.get("entity").and_then(Value::as_i64) {
-                    if ev.contains_key("card") && !visible(g, e, viewer) {
+                    if ev.contains_key("card") && !visible(g, e, viewer) && !seen {
                         ev.insert("card".into(), json!(""));
                     }
                 }

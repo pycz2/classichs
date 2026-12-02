@@ -65,10 +65,10 @@
   {
    "kind": "tricky",
    "title": "N'Zoth brings back the Deathrattle minions that died",
-   "expect": "Harvest Golem and Loot Hoarder die attacking the Ogre; N'Zoth summons both again to its right.",
+   "expect": "Harvest Golem and Loot Hoarder die attacking the Ogre; N'Zoth summons them again, one on each side of it.",
    "scene": {"current": 0, "players": [{"hero": "HERO_09", "mana": 10, "max_mana": 10, "hand": ["OG_133"], "board": ["VAN_EX1_556", "VAN_EX1_096"], "deck": ["VAN_CS2_120", "VAN_CS2_120"]}, {"hero": "HERO_08", "board": ["VAN_CS2_200"], "deck": ["VAN_CS2_120", "VAN_CS2_120"]}]},
    "steps": [{"do": "attack", "attacker": {"side": 0, "zone": "board", "index": 0}, "defender": {"side": 1, "zone": "board", "index": 0}}, {"do": "attack", "attacker": {"side": 0, "zone": "board", "index": 1}, "defender": {"side": 1, "zone": "board", "index": 0}}, {"do": "play", "card": {"side": 0, "zone": "hand", "index": 0}, "pos": 1}],
-   "check": [{"count": {"side": 0, "zone": "board"}, "is": 4}, {"at": {"side": 0, "zone": "board", "index": 2}, "card": "VAN_EX1_556"}, {"at": {"side": 0, "zone": "board", "index": 3}, "card": "VAN_EX1_096"}]
+   "check": [{"count": {"side": 0, "zone": "board"}, "is": 4}, {"at": {"side": 0, "zone": "board", "index": 1}, "card": "VAN_EX1_096"}, {"at": {"side": 0, "zone": "board", "index": 2}, "card": "OG_133"}, {"at": {"side": 0, "zone": "board", "index": 3}, "card": "VAN_EX1_556"}]
   },
   {
    "kind": "tricky",
@@ -260,10 +260,10 @@
   {
    "kind": "tricky",
    "title": "Herald Volazj copies the board as 1/1s",
-   "expect": "A 1/1 copy of the buffed Yeti and of the Wisp appears right of Volazj.",
+   "expect": "A 1/1 copy of the buffed Yeti appears right of Volazj, a 1/1 copy of the Wisp left of it.",
    "scene": {"current": 0, "players": [{"hero": "HERO_09", "mana": 10, "max_mana": 10, "hand": ["OG_316"], "board": [{"card": "VAN_CS2_182", "enchantments": [{"atk": 2}]}, "VAN_CS2_231"], "deck": ["VAN_CS2_120", "VAN_CS2_120"]}, {"hero": "HERO_08", "deck": ["VAN_CS2_120", "VAN_CS2_120"]}]},
    "steps": [{"do": "play", "card": {"side": 0, "zone": "hand", "index": 0}, "pos": 2}],
-   "check": [{"count": {"side": 0, "zone": "board"}, "is": 5}, {"at": {"side": 0, "zone": "board", "index": 3}, "card": "VAN_CS2_182", "atk": 1, "health": 1}, {"at": {"side": 0, "zone": "board", "index": 4}, "card": "VAN_CS2_231", "atk": 1, "health": 1}]
+   "check": [{"count": {"side": 0, "zone": "board"}, "is": 5}, {"at": {"side": 0, "zone": "board", "index": 2}, "card": "VAN_CS2_231", "atk": 1, "health": 1}, {"at": {"side": 0, "zone": "board", "index": 3}, "card": "OG_316"}, {"at": {"side": 0, "zone": "board", "index": 4}, "card": "VAN_CS2_182", "atk": 1, "health": 1}]
   }
  ],
  "OG_104": [

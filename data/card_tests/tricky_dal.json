@@ -46,7 +46,7 @@
    "expect": "The Hag's Battlecry summons four 1/1 Amalgams instead of two.",
    "scene": {"current": 0, "players": [{"hero": "HERO_08", "mana": 10, "max_mana": 10, "hand": ["DAL_087"], "board": ["DAL_575"], "deck": ["VAN_CS2_120", "VAN_CS2_120", "VAN_CS2_120", "VAN_CS2_120"]}, {"hero": "HERO_08", "deck": ["VAN_CS2_120", "VAN_CS2_120", "VAN_CS2_120", "VAN_CS2_120"]}]},
    "steps": [{"do": "play", "card": {"side": 0, "zone": "hand", "index": 0}}],
-   "check": [{"count": {"side": 0, "zone": "board"}, "is": 6}, {"at": {"side": 0, "zone": "board", "index": 2}, "card": "DAL_087t"}]
+   "check": [{"count": {"side": 0, "zone": "board"}, "is": 6}, {"at": {"side": 0, "zone": "board", "index": 1}, "card": "DAL_087t"}, {"at": {"side": 0, "zone": "board", "index": 2}, "card": "DAL_087"}, {"at": {"side": 0, "zone": "board", "index": 3}, "card": "DAL_087t"}]
   }
  ],
  "DAL_573": [

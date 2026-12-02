@@ -1241,7 +1241,8 @@ func _refresh() -> void:
 	if ready != end_turn_ready:
 		end_turn_ready = ready
 		_style_end_turn()
-	_set_end_side(my_action() or g.game_over)
+	if not _busy:  # (while a batch plays its turn step turns it: once, not back and forth with each layout)
+		_set_end_side(my_action() or g.game_over)
 	var concede := find_child("Concede", true, false) as Button
 	if concede:
 		concede.text = tr("Leave") if watching else (tr("Menu") if g.game_over else tr("Concede"))
@@ -1290,13 +1291,13 @@ func _layout_side(p: int, own: bool, want: Dictionary) -> void:
 	if weapon:
 		want[weapon.id] = {"kind": "weapon", "pos": hero_pos + Vector2(-100, 30)}
 	var secrets: Array = _ents(_stage.secrets[p]) if staged else pl.secrets
-	for i in secrets.size():  # on a half circle along the portrait's round top, both sides
+	for i in secrets.size():  # on a half circle along the portrait's round top, both sides; over the hero (z 1: a new hero comes later)
 		var a := deg_to_rad(-90.0 + (i - (secrets.size() - 1) / 2.0) * 26.0)
 		var at := hero_pos + Vector2(65, 66) + Vector2(cos(a) * 78.0, sin(a) * 62.0)  # (round the portrait's round top, a bit flattened: clear of the minions)
 		if KeywordTips.keywords_of(secrets[i].card_id).has("QUEST"):  # a Quest: in sight of both, with its progress
-			want[secrets[i].id] = {"kind": "quest", "pos": at - Vector2(24, 24)}
+			want[secrets[i].id] = {"kind": "quest", "pos": at - Vector2(24, 24), "z": 1}
 		else:
-			want[secrets[i].id] = {"kind": "secret", "pos": at - Vector2(18, 18), "hide": not own and not full_view}
+			want[secrets[i].id] = {"kind": "secret", "pos": at - Vector2(18, 18), "hide": not own and not full_view, "z": 1}
 	var board: Array = _ents(_stage.board[p]) if staged else pl.board.duplicate()
 	var placed := _placed.duplicate() if own else {}  # minions put down: they stand in their places
 	if own and _placing() >= 0:  # (one waiting for its Battlecry target too)
@@ -1332,7 +1333,7 @@ func _layout_side(p: int, own: bool, want: Dictionary) -> void:
 
 
 func _hand_small() -> bool:
-	return touch and not _hand_open and not _dragging
+	return touch and not _hand_open and not _dragging and not watching  # (a spectator sees the hands where they are)
 
 
 func _own_hand(id: int) -> bool:
@@ -1414,6 +1415,7 @@ func _reconcile(want: Dictionary) -> void:
 		var spec: Dictionary = want[id]
 		var e := g.ent(id)
 		var v: EntityView = _views.get(id)
+		var rise := false
 		if v == null:
 			v = _make_view(e, spec)
 			_views[id] = v
@@ -1425,14 +1427,15 @@ func _reconcile(want: Dictionary) -> void:
 			elif from.has(id) or _moved.has(id):  # a card that became a minion, a bounced or transformed one
 				start = from.get(id, _moved.get(id)) - v.size / 2.0
 				s0 = 0.9
-			elif spec.kind == "hand":  # drawn from the deck
-				start = (_piles[0] if spec.own else _piles[1]).top() - v.pivot_offset * (1.0 - 0.6)
+			elif spec.kind == "hand":  # drawn from the deck: it comes up out of the slot (its foot there, growing upwards)
+				start = (_piles[0] if spec.own else _piles[1]).mouth() - v.pivot_offset
 				s0 = 0.6
+				rise = true
 			else:
 				s0 = 0.3
 				start = spec.pos + v.size * 0.35
 			v.position = start
-			v.scale = Vector2(s0, s0)
+			v.scale = Vector2(s0, 0.02 if rise else s0)
 			if not _stage.is_empty():
 				_rewind(v)
 		elif v is MinionView or v is HeroView or v is PowerView:
@@ -1452,6 +1455,13 @@ func _reconcile(want: Dictionary) -> void:
 			pos = spec.pos + Vector2(CardView.SIZE.x * sc / 2.0, CardView.SIZE.y * sc) - v.pivot_offset
 		if _dragging and id == _press.get("id", -1) and spec.kind == "hand":
 			continue  # the dragged card follows the mouse
+		if rise and not Anim.instant and is_inside_tree():
+			v.set_meta("home", pos + v.size * sc / 2.0)  # (where it goes: _home_of)
+			var up := v.create_tween()
+			up.tween_property(v, "scale:y", v.scale.x, Anim.d(0.2)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			up.tween_callback(_glide.bind(v, pos, sc, spec.get("rot", 0.0)))
+			v.set_meta("tw", up)
+			continue
 		_glide(v, pos, sc, spec.get("rot", 0.0))
 
 
@@ -1746,7 +1756,8 @@ func _on_hover(v: EntityView, on: bool) -> void:
 	if not on or _dragging or _sel.get("stage", "") == "target":
 		return  # no card pop-ups while aiming
 	var quest: bool = v.get_meta("kind") == "quest"  # a Quest: both players see it
-	if e == null or (e.zone == "HAND" and e.controller != viewer()) or (e.zone == "SECRET" and e.controller != viewer() and not quest):
+	var open: bool = v is CardView and v.face_up and e != null and e.card_id != ""  # (a spectator's or a replay's open hand)
+	if e == null or (e.zone == "HAND" and e.controller != viewer() and not open) or (e.zone == "SECRET" and e.controller != viewer() and not quest):
 		return
 	_tooltip = CardView.make(e.card_id, 1.8)
 	_tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2005,6 +2016,9 @@ static func steps(events: Array, aimed := -1) -> Array:
 				k = "spell_done"
 			"fatigue", "burn":
 				k = ev.type
+			"removed_from_deck":  # cards destroyed in a deck (Gnomeferatu, Keening Banshee, Fel Reaver): they burn together
+				k = "burn"
+				j = _run(events, i, func(e): return e.type == "removed_from_deck")
 			"mulligan_chosen":
 				k = "mulligan"
 				while j < events.size() and not (events[j].type == "mulligan" and events[j].player == ev.player):
@@ -2259,7 +2273,10 @@ func _play_step(st: Dictionary) -> void:
 		"fatigue":
 			await _fatigue(ev)
 		"burn":
-			await _burn(ev)
+			if ev.type == "removed_from_deck":
+				await _burn_from_deck(st)
+			else:
+				await _burn(ev)
 		"mulligan":
 			var p: int = st.evs.back().player
 			if p == _mull_wait and _overlay and _overlay.name == "Mulligan":
@@ -2377,13 +2394,12 @@ func _step_apply(st: Dictionary) -> Dictionary:
 						before[id] = v.s.copy()
 					_change(v.s, ev, 1)
 					v.queue_redraw()
-				elif v is CardView and ev.type == "buff":  # a card in a hand: its numbers now (green or red), a light on it
+				elif v is CardView and ev.type == "buff":  # a card in a hand: its numbers now (green or red), a light on it, it grows a little
 					if v.face_up and g.ent(id):
 						v.show_entity(g.ent(id), g)
 					var up: bool = int(ev.get("atk", 0)) + int(ev.get("hp", 0)) >= 0
 					v.flash(Color(1.0, 0.95, 0.55) if up else Frames.DAMAGED)  # (gold: hand cards glow green when playable)
-					if not Anim.instant and is_inside_tree():
-						TableFx.spawn(_fx, "buff" if up else "debuff", v.position + v.size * v.scale / 2.0, Palette.BUFFED if up else Frames.DAMAGED)
+					v.pop("card")
 	if moved:
 		_stage_refresh()
 	for id in before:  # a number that changed grows for a moment
@@ -2489,6 +2505,7 @@ func _hit(st: Dictionary) -> void:
 	var shots := 0
 	var missiles := {}
 	var places := {}  # "hand p" / "deck p" -> the colour: an effect on cards in a hand or a deck shows there, once
+	var reached := {}  # "hand p" -> the cards of that hand the step changed
 	for ev in st.evs:
 		var t := _target_id(ev)
 		var src: int = ev.get("by_id", ev.get("source", -1))
@@ -2496,6 +2513,7 @@ func _hit(st: Dictionary) -> void:
 			else (_center_of(src) if _views.has(src) and src != t else null)
 		var place := _place_of(ev)
 		if place != "":
+			reached.get_or_add(place, []).append(t)
 			if not places.has(place):
 				places[place] = _fx_color(ev)
 				if from != null and TableFx.named(ev.get("by", ""), "cast") != "none":
@@ -2516,7 +2534,7 @@ func _hit(st: Dictionary) -> void:
 			TableFx.spawn(_fx, {"transform": "smoke", "destroy": "destroy", "take_control": "control"}[ev.type], _center_of(t))
 	_step_fx(st, _step_apply(st))
 	for place in places:
-		_light_place(place, places[place])
+		_light_place(place, places[place], reached.get(place, []))
 	await _wait(0.25 if st.evs.size() == 1 and st.evs[0].type == "damage" and _one_by_one(st.evs[0]) else 0.3)
 
 
@@ -2573,7 +2591,7 @@ func _step_fx(st: Dictionary, before: Dictionary) -> void:
 		if src < 0 or went_off.has(src) or not _views.get(src) is MinionView or _stage_events.any(func(e): return e.type == "play" and e.entity == src):
 			continue
 		var m := g.ent(src)
-		if m and not m.silenced and (Rules.hooks(m.card_id).has("on") or KeywordTips.keywords_of(m.card_id).has("POISONOUS")):
+		if m and not m.silenced and (Rules.hooks(m.card_id).has("on") or (_views[src] as MinionView).marks().has("poison")):
 			went_off[src] = true
 			(_views[src] as MinionView).pop("mark")
 	if went_off.keys().any(func(s): return not own_trigger.get(s, false)):
@@ -2830,6 +2848,36 @@ func _burn(ev: Dictionary) -> void:
 	await _wait(1.15)
 
 
+## Cards destroyed in a deck: each comes up out of its deck, one after another, shows and burns away.
+func _burn_from_deck(st: Dictionary) -> void:
+	var n := mini(st.evs.size(), 8)  # (half of each deck, Doom!: a few show it)
+	for k in n:
+		var ev: Dictionary = st.evs[k]
+		var p := int(ev.player)
+		var pile := _pile_of(p)
+		pile.count = maxi(0, pile.count - 1)
+		var cv := CardView.make(str(ev.get("card", "")))
+		cv.face_up = cv.card_id != ""
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.z_index = 62
+		cv.pivot_offset = cv.size / 2.0
+		cv.position = _pile_center(p) - cv.size / 2.0
+		cv.scale = Vector2(0.5, 0.5)
+		_fx.add_child(cv)
+		if Anim.instant or not is_inside_tree():
+			cv.queue_free()
+			continue
+		var tw := cv.create_tween()
+		tw.tween_interval(Anim.d(0.15 * k))
+		tw.tween_property(cv, "position", Vector2(900 - 110 * k, 210 if p == viewer() else 120), Anim.d(0.35)) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(cv, "scale", Vector2(0.85, 0.85), Anim.d(0.35))
+		tw.tween_interval(Anim.d(0.25))
+		tw.tween_callback(func(): _burn_away(cv))
+	if n > 0:
+		await _wait(0.75 + 0.15 * (n - 1) + 1.1)
+
+
 ## The card burns away from its edges, with a glowing rim (not waited for).
 func _burn_away(cv: CardView, seconds := 1.1) -> void:
 	var burn := ShaderMaterial.new()
@@ -3075,11 +3123,22 @@ func _shuffle_origin(ev: Dictionary) -> Vector2:
 	return _center_of(g.players[src.controller if src else p].hero.id)
 
 
-## The flights of a shuffle step: [{from, to, card, player}], card "" for a card the viewer may not see.
+## The flights of a shuffle step: [{from, to, card, player, leave}], card "" for a card the viewer may not see;
+## leave: a minion of that card taken off the board for it (Recycle: a new card goes in), -1 none.
 func _shuffle_plan(st: Dictionary) -> Array:
 	var out := []
+	var taken := {}
 	for ev in st.evs:
-		out.append({"from": _shuffle_origin(ev), "to": _pile_center(int(ev.player)), "card": HistoryText._deck_card(ev), "player": int(ev.player)})
+		var card := HistoryText._deck_card(ev)
+		var f := {"from": _shuffle_origin(ev), "to": _pile_center(int(ev.player)), "card": card, "player": int(ev.player), "leave": -1}
+		for id in _stage.board[0] + _stage.board[1] if not _stage.is_empty() and ev.type == "add_to_deck" and card != "" else []:
+			var e := g.ent(id)
+			if not taken.has(id) and _views.get(id) is MinionView and _views[id].s.card_id == card and (e == null or e.zone != "PLAY"):
+				taken[id] = true
+				f.from = _center_of(id)
+				f.leave = id
+				break
+		out.append(f)
 	return out
 
 
@@ -3087,6 +3146,13 @@ func _shuffle_plan(st: Dictionary) -> Array:
 ## another; a card hidden from the viewer flies as a card back.
 func _shuffle(st: Dictionary) -> void:
 	var plan := _shuffle_plan(st)
+	var off := plan.filter(func(f): return f.leave >= 0)
+	for f in off:  # a minion taken off the board: its flight takes its place
+		for p in 2:
+			_stage.board[p].erase(f.leave)
+		_quiet[f.leave] = true
+	if not off.is_empty():
+		_stage_refresh()
 	_step_apply(st)  # a card that left a hand: its flight takes its place
 	_step_sounds(st)
 	var n := mini(plan.size(), 12)  # (a deck swapped whole: a dozen show it)
@@ -3176,14 +3242,16 @@ func _hand_rect(p: int) -> Rect2:
 	return r
 
 
-## An effect reached cards in a hand (a light sweeps over it) or a deck (it swells, a ring opens on it).
-func _light_place(place: String, col: Color) -> void:
+## An effect reached cards in a hand (each of them, ids, grows a little and shrinks back, lit) or a deck (it
+## swells, a ring opens on it).
+func _light_place(place: String, col: Color, ids := []) -> void:
 	var p := int(place.get_slice(" ", 1))
 	if place.begins_with("hand"):
 		_lit_hands[p] = true
-		var r := _hand_rect(p)
-		var fx := TableFx.spawn(_fx, "sweep", Vector2(r.get_center().x, maxf(r.get_center().y, 40.0)), col)
-		fx.span = Vector2(r.size.x + 40.0, minf(r.size.y, 150.0))
+		for id in ids:
+			if _views.get(id) is CardView:
+				_views[id].pop("card")
+				_views[id].flash(col)
 	else:
 		_pulse_node(_pile_of(p), 1.15)
 		TableFx.spawn(_fx, "gain", _pile_center(p), col)
@@ -3191,22 +3259,14 @@ func _light_place(place: String, col: Color) -> void:
 
 
 ## Costs that changed in a hand without an event of their own (Emperor Thaurissan, an aura): those cards
-## light up, green when cheaper, red when dearer; the whole hand when several changed.
+## light up and grow a little, green when cheaper, red when dearer.
 func _light_changed_hands() -> void:
 	for p in 2:
 		if _lit_hands.has(p):
 			continue
-		var cheaper := 0
-		var dearer := 0
 		for e in g.players[p].hand:
-			if not _hand_costs.has(e.id) or _hand_costs[e.id] == g.cost(e) or not _views.has(e.id):
-				continue
-			var down: bool = g.cost(e) < _hand_costs[e.id]
-			cheaper += int(down)
-			dearer += int(not down)
-			_views[e.id].flash(Palette.BUFFED if down else Frames.DAMAGED)
-		if cheaper + dearer > 1:
-			_light_place("hand %d" % p, Palette.BUFFED if cheaper >= dearer else Frames.DAMAGED)
+			if _hand_costs.has(e.id) and _hand_costs[e.id] != g.cost(e):
+				_light_place("hand %d" % p, Palette.BUFFED if g.cost(e) < _hand_costs[e.id] else Frames.DAMAGED, [e.id])
 	_hand_costs = {}
 
 

@@ -532,3 +532,23 @@ fn khadgar_doubles_an_opponents_card_summoning_on_his_side_not_the_hero_power() 
     t.act("hero power", |a| a["type"] == "hero_power");
     assert_eq!(t.g.players[0].board.len(), 2);
 }
+
+// --- a minion that summons several: right, left, right, ... next to it (Onyxia's rule) --------------------------------
+
+#[test]
+fn a_minion_summoning_two_puts_one_on_each_side() {
+    // Hench-Clan Hag: two Amalgams, one right of her, one left
+    let mut t = dal_scene!({"hand": ["DAL_087"], "board": [WISP]}, {});
+    t.play("DAL_087", NONE);
+    let cards = t.g.players[0].board.iter().map(|&m| t.g.e(m).card_id.to_string()).collect::<Vec<_>>();
+    assert_eq!(cards, [WISP, "DAL_087t", "DAL_087", "DAL_087t"]);
+}
+
+#[test]
+fn a_minion_summoning_until_full_fills_outward_from_itself() {
+    // Chef Nomi (empty deck): six Elementals, but room for five: right, left, right, left, right
+    let mut t = dal_scene!({"hand": ["DAL_554"], "board": [WISP], "deck": []}, {});
+    t.play("DAL_554", NONE);
+    let cards = t.g.players[0].board.iter().map(|&m| t.g.e(m).card_id.to_string()).collect::<Vec<_>>();
+    assert_eq!(cards, [WISP, "DAL_554t", "DAL_554t", "DAL_554", "DAL_554t", "DAL_554t", "DAL_554t"]);
+}

@@ -111,6 +111,9 @@ pub struct Game {
     pub(crate) steal_batch: Option<Vec<(Id, usize, i64)>>,
     /// DOUBLE_SUMMON: the minions the running hook summoned and how many copies each is owed, made when it ends.
     pub(crate) summon_copies: Vec<(Id, i64)>,
+    /// `summon_right`: how many minions each summoner placed in the running hook (the next goes right on an even count,
+    /// left on an odd one); each hook run starts empty.
+    pub(crate) summon_sides: Vec<(Id, u32)>,
 }
 
 impl Game {
@@ -118,7 +121,7 @@ impl Game {
         Game { rs, format: String::new(), rng: Rng::new(seed as u64), players: vec![], entities: vec![], turn: 0, current: 0,
             phase: "MULLIGAN", pending: None, pending_next: vec![], game_over: false, winner: -1, event_log: vec![], history: vec![],
             queue: VecDeque::new(), next_id: 1, next_order: 1, source_card: "", source_id: NONE,
-            start_decks: [vec![], vec![]], lua: LuaSlot::default(), script_error: OnceLock::new(), writes: 0, steal_batch: None, summon_copies: vec![] }
+            start_decks: [vec![], vec![]], lua: LuaSlot::default(), script_error: OnceLock::new(), writes: 0, steal_batch: None, summon_copies: vec![], summon_sides: vec![] }
     }
 
     /// A game with no cards: the host that loads a pack's scripts.
@@ -248,14 +251,21 @@ impl Game {
         self.board_awake(self.ctrl(me)).copied().filter(|&m| m != me).collect()
     }
 
-    /// Summons for me's controller right of me (left-to-right board order).
+    /// Summons for me's controller next to me: right of me, and when the same hook has me summon again, left, right,
+    /// left... (Onyxia's Whelps fill outward from her); at the right end when me is not on the board.
     pub fn summon_right(&mut self, me: Id, card_id: &str) -> Id {
         let c = self.ctrl(me);
-        let pos = match self.players[c].board.iter().position(|&m| m == me) {
-            Some(i) => i as i64 + 1,
-            None => -1,
-        };
-        self.summon(c, card_id, pos)
+        let Some(i) = self.players[c].board.iter().position(|&m| m == me) else { return self.summon(c, card_id, -1) };
+        let k = self.summon_sides.iter().position(|x| x.0 == me);
+        let left = k.is_some_and(|k| self.summon_sides[k].1 % 2 == 1);
+        let e = self.summon(c, card_id, i as i64 + !left as i64);
+        if e != NONE {
+            match k {
+                Some(k) => self.summon_sides[k].1 += 1,
+                None => self.summon_sides.push((me, 1)),
+            }
+        }
+        e
     }
 
     pub fn board_pos(&self, m: Id) -> Option<usize> {
@@ -1125,8 +1135,38 @@ impl Game {
         let i = self.rng.randi_range(0, n) as usize;
         self.players[p].deck.insert(i, e);
         // an event hooks may hear ("whenever you shuffle a card into a deck": Augmented Elekk; no older pack listens)
-        self.emit(obj!{"type": "add_to_deck", "player": p, "entity": e, "card": self.e(e).card_id});
+        let mut ev = obj!{"type": "add_to_deck", "player": p, "entity": e, "card": self.e(e).card_id};
+        if self.shuffle_seen(card_id) {
+            ev.insert("seen", V::Json(serde_json::json!([0, 1])));
+        }
+        self.emit(ev);
         e
+    }
+
+    /// Whether both players know a card shuffled into a deck by `add_to_deck` (the events keep its name for them:
+    /// `seen`): a token the effect names (not collectible: a Bomb, a Map), a copy of the card whose effect it is
+    /// (Malorne) or of a card both see, on the board or just taken off it (Recycle, Gang Up). A random collectible
+    /// card stays hidden.
+    // ponytail: a random pick that happens to match a minion in sight shows; a `from` argument per script if that matters.
+    fn shuffle_seen(&self, card_id: &str) -> bool {
+        let rs = self.rs;
+        rs.cards.get(card_id).is_some_and(|c| !c.collectible)
+            || (self.source_id != NONE && self.e(self.source_id).card_id == card_id)
+            || self.entities.iter().any(|x| x.card_id == card_id && (x.zone == "PLAY" || (x.zone == "SETASIDE" && !x.created)))
+    }
+
+    /// Who sees entity e where it is now ([0, 1], [its player] or none): a card it shuffles into a deck stays named
+    /// for them (`seen`).
+    fn seen_by(&self, e: Id) -> Vec<i64> {
+        let x = self.e(e);
+        let c = x.controller as i64;
+        match x.zone {
+            "DECK" => vec![],
+            "HAND" => vec![c],
+            "SETASIDE" if x.created => vec![c],
+            z if z == self.n().trap && !x.card.task => vec![c],
+            _ => vec![0, 1],
+        }
     }
 
     /// Shuffles a card that is not in play (a weapon that died, a card in a hand or a deck) into p's deck at a random
@@ -1142,6 +1182,7 @@ impl Game {
         if self.e(e).zone == "PLAY" {
             return NONE;
         }
+        let seen = self.seen_by(e);
         let c = self.ctrl(e);
         let pl = &mut self.players[c];
         pl.hand.retain(|&x| x != e);
@@ -1172,7 +1213,11 @@ impl Game {
             None => self.rng.randi_range(0, len) as usize,
         };
         self.players[p].deck.insert(i, e);
-        self.emit(obj!{"type": "to_deck", "player": p, "entity": e, "card": self.e(e).card_id});
+        let mut ev = obj!{"type": "to_deck", "player": p, "entity": e, "card": self.e(e).card_id};
+        if !seen.is_empty() {
+            ev.insert("seen", V::Json(serde_json::json!(seen)));
+        }
+        self.emit(ev);
         e
     }
 
@@ -1646,7 +1691,7 @@ impl Game {
             game_over: self.game_over, winner: self.winner, event_log: vec![], history: vec![], queue: VecDeque::new(),
             next_id: self.next_id, next_order: self.next_order, source_card: "", source_id: NONE,
             start_decks: [vec![], vec![]], lua: self.lua.share(), script_error: self.script_error.clone(), writes: 0,
-            steal_batch: None, summon_copies: vec![] }
+            steal_batch: None, summon_copies: vec![], summon_sides: vec![] }
     }
 
     /// clone_state with its own copy of the scripts' interpreter (a game of its own: `new {copy}`).
