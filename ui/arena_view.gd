@@ -303,9 +303,15 @@ func _rarity_text() -> String:
 
 
 func pick(i: int) -> void:
+	var cv := _body.get_node_or_null("Offer%d" % i) as CardView
+	var from := Rect2(cv.global_position, cv.size * cv.scale) if cv else Rect2()
+	var id: String = session.draft.offer[i] if i < session.draft.offer.size() else ""
 	session.draft.pick(i)
 	session.send_status()
 	_rebuild()
+	var list := _body.find_child("ArenaDeck", true, false) as Container
+	if cv and list:
+		fly_to_list(self, id, from, list)
 
 
 ## The deck list on the right, the card count and the mana curve at the bottom left.
@@ -323,6 +329,7 @@ func _build_deck_side() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_body.add_child(scroll)
 	var list := VBoxContainer.new()
+	list.name = "ArenaDeck"
 	list.add_theme_constant_override("separation", 2)
 	scroll.add_child(list)
 	for it in session.draft.deck().sorted_counts():
@@ -444,18 +451,61 @@ func _confirm_concede() -> void:
 
 func _on_hover(v: EntityView, on: bool) -> void:
 	_hide_tips()
-	if not on or not v is CardView:
-		return
-	_tips = KeywordTips.make((v as CardView).card_id)
-	if _tips.get_child_count() == 0:
-		_tips.free()
-		_tips = null
-		return
-	add_child(_tips)
-	_tips.beside(Rect2(v.global_position, v.size * v.scale))
+	if on and v is CardView:
+		_tips = tips_beside(self, v as CardView)
 
 
 func _hide_tips() -> void:
 	if _tips and is_instance_valid(_tips):
 		_tips.queue_free()
 	_tips = null
+
+
+## The match's tips beside an offered card (its keywords, its set, the cards it brings), in host; null: it has none.
+static func tips_beside(host: Control, v: CardView) -> KeywordTips:
+	var tips := KeywordTips.make(v.card_id)
+	if tips.get_child_count() == 0:
+		tips.free()
+		return null
+	tips.z_index = 60
+	host.add_child(tips)
+	tips.beside(Rect2(v.global_position, v.size * v.scale))
+	return tips
+
+
+## A picked card flies from where it was offered (`from`, global) into its row of the deck list, which shows once
+## the card lands there (the online Arena's draft and the server's).
+static func fly_to_list(host: Control, card_id: String, from: Rect2, list: Container) -> void:
+	var row: Control = null
+	for t in list.get_children():
+		if t is DeckTiles.DeckTile and t.card_id == card_id:
+			row = t
+	if row == null or Anim.instant or not host.is_inside_tree():
+		return
+	row.modulate.a = 0.0
+	var ghost := CardView.make(card_id, from.size.x / CardView.SIZE.x)
+	ghost.name = "PickedCard"
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.z_index = 50
+	host.add_child(ghost)
+	ghost.global_position = from.position
+	await host.get_tree().process_frame  # (the list's layout: where the row is)
+	var scroll := list.get_parent() as ScrollContainer
+	if scroll and is_instance_valid(row):
+		scroll.ensure_control_visible(row)
+		await host.get_tree().process_frame
+	if not is_instance_valid(row) or not is_instance_valid(ghost):
+		if is_instance_valid(ghost):
+			ghost.queue_free()
+		return
+	var to := row.get_global_rect()
+	var k := to.size.y / ghost.size.y  # as tall as the row
+	var tw := ghost.create_tween().set_parallel()
+	tw.tween_property(ghost, "global_position", to.get_center() - ghost.size * k / 2.0, Anim.d(0.45)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(ghost, "scale", Vector2(k, k), Anim.d(0.45)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.tween_property(ghost, "modulate:a", 0.0, Anim.d(0.12)).set_delay(Anim.d(0.36))
+	tw.chain().tween_callback(func():
+		ghost.queue_free()
+		if is_instance_valid(row):
+			row.modulate = Color(1.6, 1.4, 0.9, 0.0)  # it lands: a short glow
+			row.create_tween().tween_property(row, "modulate", Color.WHITE, Anim.d(0.35)))
