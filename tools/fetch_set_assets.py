@@ -27,7 +27,8 @@ stands alone, it never takes pictures or sounds from another installed pack. An 
 <set>-custom-art.before-<date>.cardpack. Needs ImageMagick (`magick`) and ffmpeg.
 --set eras --build makes no copy of Classic: <out>/classic-blizzard-media.cardpack is a media extension of it
 (docs/packs/format.md §14: `tools/pack.py media` on the built packs/eras.cardpack) with only these pictures, sounds,
-voice and music of every level its versions use; install it next to Classic.
+voice and music of every level its versions use; install it next to Classic. Its music set `original` is the first
+level's (Classic's); each later level's music is its era's (`--era-music`: the versions of that era play it).
 """
 import argparse
 import concurrent.futures as cf
@@ -120,7 +121,11 @@ def build(name, out):
         if (out / level / "voice").is_dir():
             local += ["--voice", str(out / level / "voice")]
     music = [out / level / "music" for level in chain(name) if (out / level / "music").is_dir()]
-    if music:  # the nearest level's: each folder is a set's whole playlist
+    if music and name in MEDIA:  # the first level's, each later one its era's (an era is a level: format.md §13)
+        local += ["--music-set", f"original={music[0]}"]
+        for m in music[1:]:
+            local += ["--era-music", f"{m.parent.name}={m}"]
+    elif music:  # the nearest level's: each folder is a set's whole playlist
         local += ["--music-set", f"original={music[-1]}"]
     before = dst.stat().st_size if dst.exists() else 0
     with tempfile.TemporaryDirectory() as t:

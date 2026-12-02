@@ -1353,6 +1353,35 @@ class Media(unittest.TestCase):
                 self.assertEqual(pack.main(["check", str(out), "--base", str(base)]), 0)
                 self.assertEqual(pack.main(["info", str(out)]), 0)
 
+    def test_a_local_extension_with_each_eras_music(self):
+        """--era-music era=folder: an era's own tracks for the versions of that era (its looks), in place of the music
+        set's; a track the same as the set's is stored once."""
+        files, _ = Versions().mega()
+        man = json.loads(files["manifest.json"])
+        man["versions"][0]["era"], man["versions"][1]["era"] = "old", "new"
+        files["manifest.json"] = json.dumps(man).encode()
+        with tempfile.TemporaryDirectory() as t:
+            old, new = Path(t) / "old", Path(t) / "new"
+            for d, battle in ((old, b"old battle"), (new, b"new battle")):
+                d.mkdir()
+                (d / "battle_1.opus").write_bytes(battle)
+                (d / "menu.opus").write_bytes(b"menu")
+            base, out = Path(t) / "base.cardpack", Path(t) / "mine.cardpack"
+            pack.write_pack(files, base)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(pack.main(["media", str(base), "-o", str(out), "--id", "my.media", "--name", "Mine",
+                                            "--music-set", f"original={old}", "--era-music", f"new={new}"]), 0)
+                self.assertEqual(pack.main(["check", str(out), "--base", str(base)]), 0)
+            ext = pack.read_pack(out)
+            self.assertEqual(json.loads(ext["manifest.json"])["looks"], {"new": {
+                "music/original/battle_1.opus": "music/original/new_battle_1.opus",
+                "music/original/menu.opus": "music/original/new_menu.opus"}})
+            a, b = pack.with_media(files, [ext], "a"), pack.with_media(files, [ext], "b")
+            self.assertEqual((a["music/original/battle_1.opus"], b["music/original/battle_1.opus"]), (b"old battle", b"new battle"))
+            self.assertEqual(b["music/original/menu.opus"], b"menu")
+            with self.assertRaises(pack.PackError):  # (an era's tracks stand in for a music set's)
+                pack.build_media(files, "my.media", "Mine", era_music=[f"new={new}"])
+
 
 def own_rules(p):
     """A version's own rules files to compare with its base pack's: not rules.json (formats.json's formats and Arena),

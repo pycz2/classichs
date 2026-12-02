@@ -682,7 +682,12 @@ Deleting an extension takes its sets away; a base alone plays with its own look.
 - `versions` (optional): `{"from": "<version id>", "to": "<version id>"}` of its base (format §13; either end may be
   left out): the versions it is made for. A version outside it does not see it.
 - `looks` (optional): `{"<era>": {"ui/board.jpg": "ui/eras/naxx/board.jpg", …}}`: the look of the base's versions of
-  that era (their manifest `era`): a path in the version's view -> the extension's file.
+  that era (their manifest `era`): a path in the version's view -> the extension's file: `ui/` pictures and
+  `theme.json`, and music tracks (`"music/original/battle_1.opus": "music/original/naxx_battle_1.opus"`: the era's
+  own music in place of a music set's).
+- **A match** of a version draws its board at random from the boards of the version's era and every earlier era (a new
+  one each match), and goes round the battle tracks of those eras in a shuffled circle, never the same track twice in
+  a row (the client's `Packs.board`, `Sound.playlist`); the menu, mulligan, Arena and result tracks are its own era's.
 - **What a game sees** (the client's `Pack`, `tools/pack.py` `with_media`): of a version, the first extension's file
   its `looks` of the version's era names; else the base's own file (a version's view, §13); else the file of the first
   extension that has it (built-in extensions first, then by when they came). So Classic's versions look like their
@@ -704,7 +709,8 @@ base. A local one from the builder's own folders (never distributed: its sets ar
 
 ```sh
 tools/pack.py media packs/eras.cardpack -o ~/mine.cardpack --id my.classic.media --name "My pictures" \
-    [--art-set custom=~/pics] [--sound-set original=~/sounds] [--music-set original=~/music] [--voice ~/voice]
+    [--art-set custom=~/pics] [--sound-set original=~/sounds] [--music-set original=~/music] [--voice ~/voice] \
+    [--era-music naxx=~/naxx-music …]   # an era's own tracks: <set>/<era>_<track>, named in looks.<era>
 tools/pack.py check ~/mine.cardpack --base packs/eras.cardpack    # an extension against its base
 ```
 

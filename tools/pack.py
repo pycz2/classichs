@@ -1735,7 +1735,7 @@ def split_media(files, manifest, src, spec):
     return spec["name"], ext
 
 
-def build_media(base, ext_id, name, art_sets=(), sound_sets=(), voice=None, music_sets=()):
+def build_media(base, ext_id, name, art_sets=(), sound_sets=(), voice=None, music_sets=(), era_music=()):
     """A local media extension of a built pack (base: its files) made of the builder's own sets and recordings
     (tools/pack.py media: the owner's own pictures, sounds, voice and music, never distributed). Returns (files, report)."""
     bm = _manifest(base)
@@ -1744,9 +1744,32 @@ def build_media(base, ext_id, name, art_sets=(), sound_sets=(), voice=None, musi
            "license": "Local: the builder's own pictures, sounds and music (tools/pack.py media), never to be uploaded or sent."}
     files = {}
     add_local_sets(files, man, art_sets, sound_sets, voice, music_sets)
+    add_era_music(files, man, era_music)
     link_duplicates(files, man)
     files["manifest.json"] = pretty(man)
     return files, check_files(files, base)
+
+
+def add_era_music(files, manifest, era_music=()):
+    """--era-music era=folder: an era's own tracks (format.md §14 `looks`) for the base's versions of that era, in place
+    of the first music set's: stored in it as <era>_<track>, the era's look names them for the set's tracks."""
+    if not era_music:
+        return
+    if not manifest.get("music_sets"):
+        raise PackError("--era-music: an era's tracks stand in for a music set's (give a --music-set)")
+    set_id = manifest["music_sets"][0]["id"]
+    for spec in era_music:
+        era, _, folder = spec.partition("=")
+        folder = Path(folder).expanduser().resolve()
+        if not re.match(r"^[a-z0-9_]{1,32}$", era) or not folder.is_dir():
+            raise PackError(f"--era-music {spec}: want era=folder")
+        look = manifest.setdefault("looks", {}).setdefault(era, {})
+        for f in sorted(folder.iterdir()):
+            if f.is_file() and f.suffix.lower() in AUDIO and PATH_RE.match(f.name):
+                files[f"music/{set_id}/{era}_{f.name}"] = f.read_bytes()
+                look[f"music/{set_id}/{f.name}"] = f"music/{set_id}/{era}_{f.name}"
+        if not look:
+            raise PackError(f"--era-music {spec}: no tracks")
 
 
 # --- info --------------------------------------------------------------------------------------
@@ -1823,6 +1846,8 @@ def main(argv=None):
     for opt in ("--art-set", "--sound-set", "--music-set"):
         pm.add_argument(opt, action="append", default=[], metavar="ID=FOLDER")
     pm.add_argument("--voice", metavar="FOLDER", action="append", default=[])
+    pm.add_argument("--era-music", action="append", default=[], metavar="ERA=FOLDER",
+                    help="an era's own tracks for the base's versions of that era, in place of the --music-set's")
     sub.add_parser("bundled", help="yes/no: the game's builds carry this pack source (recipe bundle_in_client)").add_argument("src")
     a = ap.parse_args(argv)
     if a.cmd == "bundled":
@@ -1842,7 +1867,7 @@ def main(argv=None):
                 print(info(ext, Path(a.out).with_name(f"{name}.cardpack").stat().st_size))
             return 0
         if a.cmd == "media":
-            files, r = build_media(read_pack(a.base), a.id, a.name, a.art_set, a.sound_set, a.voice, a.music_set)
+            files, r = build_media(read_pack(a.base), a.id, a.name, a.art_set, a.sound_set, a.voice, a.music_set, a.era_music)
             _print_report(r, "media")
             if r.errors:
                 return 1
