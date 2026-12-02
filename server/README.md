@@ -528,7 +528,8 @@ Full details: the design doc.
   - Dropped out: the pack's `away` (30 s) to come back, else the game is lost (`disconnect`). Logging in
     again during a game gives `match {…, rejoin: true}` and a fresh `state` (no events).
   - The end: `game_over {game, result: "win"|"loss"|"draw", reason, message?, rank?,
-    arena?}`, reasons `over` (the game ended, a concede included), `illegal` (with
+    rank_before?, arena?}` (ranked: `rank` = `{rank, stars, legend, streak}` after the game,
+    `rank_before` = `{rank, stars}` before it, for the client's animation), reasons `over` (the game ended, a concede included), `illegal` (with
     `message` "Something does not add up: …"), `disconnect`, `aborted` (a rules
     engine failure). Older games in the database may show `left`, `desync`, `cheat`,
     `protocol`.

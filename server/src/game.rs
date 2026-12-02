@@ -542,6 +542,7 @@ async fn apply_results(c: &impl ConnectionTrait, sub: i64, rules: &GameRules, mo
         }
         Mode::Ranked => {
             let mut st = [db::standing(c, sub, ids[0], &rules.ladder_key(), l).await?, db::standing(c, sub, ids[1], &rules.ladder_key(), l).await?];
+            let before = st.each_ref().map(|s| json!({"rank": s.rank, "stars": s.stars})); // (the client animates the change)
             (st[w].ranked_mmr, st[1 - w].ranked_mmr) = ranked::elo(st[w].ranked_mmr, st[1 - w].ranked_mmr, true);
             for (p, s) in st.iter_mut().enumerate() {
                 let mut r = s.rank();
@@ -549,7 +550,8 @@ async fn apply_results(c: &impl ConnectionTrait, sub: i64, rules: &GameRules, mo
                 (s.rank, s.stars, s.streak, s.best) = (r.rank, r.stars, r.streak, s.best.max(r.best_key(l)));
                 db::save_standing(c, s).await?;
             }
-            Ok([json!({"rank": rank_json(c, &st[0]).await?}), json!({"rank": rank_json(c, &st[1]).await?})])
+            let [b0, b1] = before;
+            Ok([json!({"rank": rank_json(c, &st[0]).await?, "rank_before": b0}), json!({"rank": rank_json(c, &st[1]).await?, "rank_before": b1})])
         }
         Mode::Arena => {
             let mut out = [json!({}), json!({})];
