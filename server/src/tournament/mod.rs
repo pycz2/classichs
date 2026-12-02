@@ -1405,6 +1405,10 @@ async fn change(app: &AppRef, me: i64, kind: &str, v: &Value, id: i64, now: i64)
             if mine {
                 return Err(no("You are in this tournament"));
             }
+            // the client's sub-game (0.78; no `pack`: an old client, no check)
+            if v["pack"].as_str().is_some_and(|p| p != t.t.pack) {
+                return Err(no("This tournament is of another game version"));
+            }
             if !joinable {
                 return Err(no("Joining ended a minute before the start"));
             }

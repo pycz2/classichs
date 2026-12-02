@@ -538,6 +538,12 @@ async fn limits_and_checks() {
     let mut bad = decks(3);
     bad[1]["cards"].as_array_mut().unwrap().pop();
     assert!(!b.refused(json!({"t": "t_join", "id": id, "decks": bad})).await.is_empty());
+    // another sub-game's tournament (0.78): refused when the client names its own; no `pack`: an old client
+    assert!(b.refused(json!({"t": "t_join", "id": id, "pack": "another", "decks": decks(3)})).await.contains("another game version"));
+    b.send(json!({"t": "t_join", "id": id, "pack": classic(), "decks": decks(3)})).await;
+    assert_eq!(b.tournament().await["id"], id);
+    b.send(json!({"t": "t_leave", "id": id})).await;
+    b.tournament().await;
     join(&mut b, id, 3).await;
     assert!(a.refused(json!({"t": "t_edit", "id": id, "bans": 0})).await.contains("Bans"));
     join(&mut a, id, 3).await;
