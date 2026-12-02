@@ -162,8 +162,9 @@ export function AccountPage ({ id }) {
           <dt>Joined</dt><dd>${data.signup_key
             ? html`with the key <a class="mono" href="#/invites" title=${data.signup_key.key}>${data.signup_key.key.slice(0, 8)}…</a>${data.signup_key.note ? html` <span class="muted">(${data.signup_key.note})</span>` : ''}<br /><span class="muted small">made by </span><${UserLink} id=${data.signup_key.created_by} user=${data.signup_key.created_by_name} />`
             : html`<span class="muted">without a key</span>`}</dd>
-          <dt>Arena</dt><dd>${data.arena ? html`${data.arena.wins}–${data.arena.losses} <span class="muted small">${data.arena.picks} picked${data.arena.pack ? ' · ' + data.arena.pack.slice(0, 10) + '…' : ''}</span>
-            ${data.may_manage && can('players.edit') && html` <${ArenaButtons} a=${a} run=${data.arena} games=${data.per_game} reload=${reload} setModal=${setSheet} />`}` : html`<span class="muted">no run</span>`}</dd>
+          <dt>Arena</dt><dd>${(data.arenas || (data.arena ? [data.arena] : [])).map((run) => html`<div key=${run.pack}>${run.wins}–${run.losses} <span class="muted small">${run.picks} picked${run.pack ? ' · ' + run.pack.slice(0, 10) + '…' : ''}</span>
+            ${data.may_manage && can('players.edit') && html` <${ArenaButtons} a=${a} run=${run} games=${data.per_game} reload=${reload} setModal=${setSheet} />`}</div>`)}
+            ${!(data.arenas || [data.arena]).some(Boolean) && html`<span class="muted">no run</span>`}</dd>
         </dl>
       </${Card}>
       <${Card} title=${`Friends (${data.friends.length})`} pad=${false}>

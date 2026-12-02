@@ -18,6 +18,8 @@ pub struct Model {
     pub format: String,
     /// The game format of its version: standard | wild ("": the version's default, `GameRules::with_format`).
     pub game_format: String,
+    /// The mode (0.78): standard | wild | arena (drafted decks); "" in a tournament made before.
+    pub mode: String,
     /// JSON: {rounds, drop_after, losses} (what the format uses; rounds filled in at seeding).
     pub options: String,
     /// conquest | lhs
@@ -53,8 +55,11 @@ pub mod entrant {
         pub tournament: i64,
         #[sea_orm(primary_key, auto_increment = false)]
         pub account: i64,
-        /// JSON [{name, hero, cards}]: copies, so the player's own decks may change.
+        /// JSON [{name, hero, cards}]: copies, so the player's own decks may change (an Arena tournament: the
+        /// drafted ones, as each draft ends).
         pub decks: String,
+        /// An Arena tournament: the drafts, JSON [{seed, hero, picks}] (one per deck; `tournament::draft`); "" else.
+        pub draft: String,
         /// From 0 at seeding; −1 before.
         pub seed: i64,
         /// Scheveningen: 0 or 1; −1 else.

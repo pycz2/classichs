@@ -236,11 +236,20 @@ async fn settings_and_invite_keys() {
 
     // Settings: the defaults, a change applies at once (the auto-bots' wait), out of range is refused.
     let s = call(&app, get("/admin/api/settings", &session)).await.json();
-    assert_eq!(s, json!({"autobot_wait_ms": 30000, "signup_invite_only": false, "chat_keep_days": 14}));
+    let games = classichs_server::tournament::default_bot_games();
+    let some = |s: &Value| json!({"autobot_wait_ms": s["autobot_wait_ms"], "signup_invite_only": s["signup_invite_only"], "chat_keep_days": s["chat_keep_days"]});
+    assert_eq!(some(&s), json!({"autobot_wait_ms": 30000, "signup_invite_only": false, "chat_keep_days": 14}));
+    assert_eq!((s["tour_bot_games"].as_u64(), s["tour_bot_games_default"].as_u64()), (Some(games as u64), Some(games as u64)), "{s}");
     let r = call(&app, post("/admin/api/settings", &session, Some(&csrf), json!({"autobot_wait_ms": 601_000}))).await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
     let r = call(&app, post("/admin/api/settings", &session, Some(&csrf), json!({"autobot_wait_ms": 0, "signup_invite_only": true}))).await;
-    assert_eq!(r.json(), json!({"autobot_wait_ms": 0, "signup_invite_only": true, "chat_keep_days": 14}), "{}", r.body);
+    assert_eq!(some(&r.json()), json!({"autobot_wait_ms": 0, "signup_invite_only": true, "chat_keep_days": 14}), "{}", r.body);
+    // Tournament bot games at once (the super admin's): 1–256, at once
+    let r = call(&app, post("/admin/api/settings", &session, Some(&csrf), json!({"tour_bot_games": 0}))).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = call(&app, post("/admin/api/settings", &session, Some(&csrf), json!({"tour_bot_games": 3}))).await;
+    assert_eq!(r.json()["tour_bot_games"], 3, "{}", r.body);
+    assert_eq!((state.tour.slots.load(Ordering::Relaxed), state.tour.think.places()), (3, 3));
     assert_eq!(WAIT_MS.load(Ordering::Relaxed), 0);
     let r = call(&app, post("/admin/api/settings", &session, Some(&csrf), json!({"autobot_wait_ms": 600_000}))).await;
     assert_eq!(r.json()["signup_invite_only"], true, "a setting not given stays");
@@ -341,14 +350,14 @@ async fn tournaments_page() {
     let t = tour::Model {
             subserver: 0,
         id: 0, name: "Spring cup".into(), creator: victim, pack: classichs_server::packs::GameRules::classic().rules_hash.clone(),
-        format: "elimination".into(), game_format: String::new(), options: r#"{"losses":1}"#.into(), series: "conquest".into(), best_of: 1, bans: 0,
+        format: "elimination".into(), game_format: String::new(), mode: String::new(), options: r#"{"losses":1}"#.into(), series: "conquest".into(), best_of: 1, bans: 0,
         start_at: classichs_server::events::now_ms() + 3_600_000, max_players: 8, min_players: 2, deck_reveal: false, spectators: false,
         status: "open".into(), reason: String::new(), created: 0, ended: 0,
     };
     let mut am = t.into_active_model().reset_all();
     am.id = NotSet;
     let t = am.insert(&state.db).await.unwrap();
-    let e = entrant::Model { tournament: t.id, account: victim, decks: r#"[{"name":"x","hero":"HERO_08","cards":[]}]"#.into(), seed: -1, team: -1, place: 0, joined: 1 };
+    let e = entrant::Model { tournament: t.id, account: victim, decks: r#"[{"name":"x","hero":"HERO_08","cards":[]}]"#.into(), draft: String::new(), seed: -1, team: -1, place: 0, joined: 1 };
     e.into_active_model().reset_all().insert(&state.db).await.unwrap();
     let r = call(&app, get("/admin/api/tournaments?status=open", &session)).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.body);

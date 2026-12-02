@@ -207,7 +207,7 @@ async fn arena_set_and_end() {
     let root = Admin::new(&app, "root").await;
     let path = format!("accounts/{victim}/arena");
     assert_eq!(root.post(&app, &path, json!({"action": "end"})).await.status, StatusCode::NOT_FOUND, "no run");
-    arena::ActiveModel { subserver: Set(0), account: Set(victim), seed: Set(1), hero: Set(0), picks: Set("[]".into()), draft: Set("{}".into()), wins: Set(2), losses: Set(1), pack: Set(String::new()) }
+    arena::ActiveModel { subserver: Set(0), account: Set(victim), seed: Set(1), hero: Set(0), picks: Set("[]".into()), draft: Set("{}".into()), wins: Set(2), losses: Set(1), pack: Set(GameRules::classic().rules_hash.clone()) }
         .insert(&state.db)
         .await
         .unwrap();
@@ -223,7 +223,7 @@ async fn arena_set_and_end() {
     assert_eq!(admin_events(&app, &root, "arena").await[0]["data"]["after"]["wins"], 7);
     assert_eq!(root.post(&app, &path, json!({"action": "end"})).await.status, StatusCode::OK);
     assert_eq!(pushed(&mut rx, "arena").await["state"], Value::Null);
-    assert!(arena::Entity::find_by_id((0, victim)).one(&state.db).await.unwrap().is_none());
+    assert!(arena::Entity::find_by_id((0, victim, GameRules::classic().rules_hash.clone())).one(&state.db).await.unwrap().is_none());
 }
 
 #[tokio::test]
@@ -333,7 +333,7 @@ async fn codes_on_game_and_tournament_pages() {
 
     let t = tour::Model {
             subserver: 0,
-        id: 0, name: "Cup".into(), creator: victim, pack: rh.clone(), format: "elimination".into(), game_format: String::new(), options: r#"{"losses":1}"#.into(),
+        id: 0, name: "Cup".into(), creator: victim, pack: rh.clone(), format: "elimination".into(), game_format: String::new(), mode: String::new(), options: r#"{"losses":1}"#.into(),
         series: "conquest".into(), best_of: 1, bans: 0, start_at: classichs_server::events::now_ms() + 3_600_000, max_players: 8,
         min_players: 2, deck_reveal: false, spectators: false, status: "open".into(), reason: String::new(), created: 0, ended: 0,
     };
@@ -341,7 +341,7 @@ async fn codes_on_game_and_tournament_pages() {
     am.id = NotSet;
     let t = am.insert(&state.db).await.unwrap();
     let decks = json!([{"name": "m", "hero": "HERO_08", "cards": mage_cards()}]).to_string();
-    entrant::Model { tournament: t.id, account: victim, decks, seed: -1, team: -1, place: 0, joined: 1 }.into_active_model().reset_all().insert(&state.db).await.unwrap();
+    entrant::Model { tournament: t.id, account: victim, decks, draft: String::new(), seed: -1, team: -1, place: 0, joined: 1 }.into_active_model().reset_all().insert(&state.db).await.unwrap();
     let page = call(&app, get(&format!("/admin/api/tournaments/{}", t.id), &root.cookie)).await.json();
     assert_eq!(page["entrants"][0]["decks"][0]["code"], code);
 }

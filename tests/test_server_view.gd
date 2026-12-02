@@ -157,6 +157,43 @@ func test_session_gets_messages_after_reparent() -> void:
 	l.free()
 
 
+## The draft (0.78): an offered card shows the match's tips on hover; the picked one flies into its row of the deck
+## list, which shows when it lands; another game version's run (an Arena run per version) is not this screen's.
+func test_arena_draft_tips_and_the_pick_flying_into_the_deck() -> void:
+	var v := _view(true)
+	_press(v, "TabArena")
+	var draft := RUN.duplicate(true)
+	draft.hero = "HERO_08"
+	draft.offer = ["VAN_CS2_231", "VAN_CS2_189", "VAN_CS2_172"]
+	v.link.dispatch({"t": "arena", "state": draft})
+	var offer := v.find_child("Offer1", true, false) as CardView
+	offer.hovered.emit(offer, true)
+	check(v._tips != null and v._tips.get_child_count() > 0, "Elven Archer's Battlecry explained beside it")
+	offer.hovered.emit(offer, false)
+	check(v._tips == null, "gone with the pointer")
+	var other := draft.duplicate(true)
+	other.hero = "HERO_01"
+	other.pack = "another version"
+	v.link.dispatch({"t": "arena", "state": other})
+	eq(v.arena.get("hero"), "HERO_08", "another version's run is not shown here")
+	Anim.instant = false
+	offer.clicked.emit(offer)
+	draft.cards = ["VAN_CS2_189"]
+	draft.offer = ["VAN_CS2_231", "VAN_CS2_172", "VAN_CS2_182"]
+	v.link.dispatch({"t": "arena", "state": draft})
+	var ghost := v.find_child("PickedCard", false, false)
+	var row := v.find_child("Entry_VAN_CS2_189", true, false) as Control
+	check(ghost != null and row != null, "the picked card flies to its row")
+	eq(row.modulate.a, 0.0, "the row shows when the card lands")
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 4000 and (is_instance_valid(ghost) or row.modulate != Color.WHITE):
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	Anim.instant = true
+	check(not is_instance_valid(ghost), "landed")
+	eq(row.modulate, Color.WHITE, "the row is there")
+	_free(v)
+
+
 ## The server's run has no "status": a run with heroes is active (heroes, then the draft, then the games).
 func test_arena_tab_shows_the_run() -> void:
 	var v := _view(true)

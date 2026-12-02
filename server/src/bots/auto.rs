@@ -88,7 +88,7 @@ pub async fn tick(app: &AppRef) {
         let level = if mode == Mode::Ranked && legend {
             Level::SuperHard // a Legend's long wait ends with the real test
         } else if mode == Mode::Arena {
-            let wins = crate::entity::arena::Entity::find_by_id((sub, player)).one(&app.db).await.ok().flatten().map_or(0, |r| r.wins);
+            let wins = crate::entity::arena::Entity::find_by_id((sub, player, pack.clone())).one(&app.db).await.ok().flatten().map_or(0, |r| r.wins);
             level_for_wins(wins)
         } else {
             level_for_mmr(mmr)

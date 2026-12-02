@@ -37,6 +37,8 @@ var _status: Label
 var _body := Control.new()
 var _retire_armed := false
 var _form_invite := false  # the login form shows the invite key field
+var _picked := []  # the Arena card just picked, [id, its rect]: it flies into the deck list once the server answers
+var _tips: KeywordTips  # an offered card's tips (hover, long press)
 
 
 func _ready() -> void:
@@ -137,6 +139,9 @@ static func remembered_deck(l: ServerLink = null) -> Deck:
 func _go(s: String) -> void:
 	stage = s
 	_retire_armed = false
+	if _tips and is_instance_valid(_tips):
+		_tips.queue_free()
+	_tips = null
 	if s == "lobby" and tab != _said_on:
 		_status.text = ""  # (a ranked game's result stays on Play, not on the Arena's screens)
 	for c in _body.get_children():  # freed later: a pressed button may still be in its signal
@@ -726,7 +731,7 @@ func _build_other_arena() -> void:
 	quit.custom_minimum_size = Vector2(200, 46)
 	quit.pressed.connect(func():
 		if _retire_armed:
-			link.send({"t": "arena_retire"})
+			link.send({"t": "arena_retire", "pack": h})
 			return
 		_retire_armed = true
 		quit.text = tr("Retire? Press again"))
@@ -765,7 +770,7 @@ func _build_heroes() -> void:
 		h.position = Vector2(x0 + i * 340, 128)
 		h.size = Vector2(300, 440)
 		var k := i
-		h.pressed.connect(func(): link.send({"t": "arena_hero", "i": k}))
+		h.pressed.connect(func(): link.send(link.with_pack({"t": "arena_hero", "i": k})))
 		_body.add_child(h)
 
 
@@ -781,7 +786,15 @@ func _build_draft() -> void:
 		cv.name = "Offer%d" % i
 		cv.position = Vector2(x0 + i * (w + 44), 116)
 		var n := i
-		cv.clicked.connect(func(_v): link.send({"t": "arena_pick", "i": n}))
+		var take := func():
+			_picked = [str(offer[n]), Rect2(cv.global_position, cv.size * cv.scale)]
+			link.send(link.with_pack({"t": "arena_pick", "i": n}))
+		cv.clicked.connect(func(_v): take.call())
+		TouchInput.act_on_tap(cv, take)  # a long press only shows its tips
+		cv.hovered.connect(func(v, on):
+			if _tips and is_instance_valid(_tips):
+				_tips.queue_free()
+			_tips = ArenaView.tips_beside(self, v) if on and v is CardView else null)
 		_body.add_child(cv)
 	if not offer.is_empty():
 		var tier := ArenaDraft.tier(offer[0])
@@ -831,7 +844,7 @@ func _build_run() -> void:
 		go.text = tr("Play")
 		go.pressed.connect(func():
 			link.game_deck = arena_deck()
-			link.send({"t": "arena_queue"})
+			link.send(link.with_pack({"t": "arena_queue"}))
 			queued = "arena"
 			waited = 0.0
 			say("")
@@ -843,7 +856,7 @@ func _build_run() -> void:
 	quit.disabled = queued != ""
 	quit.pressed.connect(func():
 		if _retire_armed:
-			link.send({"t": "arena_retire"})
+			link.send(link.with_pack({"t": "arena_retire"}))
 			return
 		_retire_armed = true
 		quit.text = tr("Retire? Press again"))
@@ -872,6 +885,9 @@ func _deck_list(d: Deck) -> void:
 		var t := DeckTiles.DeckTile.new(it[0], it[1])
 		t.custom_minimum_size.x = 268
 		list.add_child(t)
+	if not _picked.is_empty():  # the card just picked flies into its row
+		ArenaView.fly_to_list(self, _picked[0], _picked[1], list)
+		_picked = []
 
 
 ## The Arena deck of the run (for its games).
@@ -965,9 +981,12 @@ func _on_message(msg: Dictionary) -> void:
 		"queue_status":
 			waited = float(msg.get("waited", waited))
 		"arena":
-			_set_arena(msg.get("state"))
-			if stage == "lobby" and tab == "Arena":
-				_go("lobby")
+			var st = msg.get("state")
+			var here := Packs.active().rules_hash() if Packs.active() else ""
+			# (a run is a game version's own: another version's, e.g. an admin's change, is not this screen's)
+			if st is Dictionary and here != "" and str(st.get("pack", here)) != here and str(arena.get("pack", here)) == here:
+				return
+			_set_arena(st)  # (rebuilds the Arena's screen)
 		"match":
 			queued = ""  # main starts the game
 			say(tr("Opponent found!"))

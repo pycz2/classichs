@@ -67,7 +67,9 @@ async fn the_migration_moves_everything_to_main_and_admins_to_super_admin() {
     let app = App::new(c, false, Some(Timers::default()), store());
     assert!(classichs_server::settings::invite_only(&app, 0).await.unwrap(), "main keeps its settings");
     assert!(!classichs_server::settings::invite_only(&app, 7).await.unwrap(), "another sub-server has its own");
-    assert!(classichs_server::entity::arena::Entity::find_by_id((0, 2)).one(&app.db).await.unwrap().is_some());
+    let classic = classichs_server::packs::GameRules::classic().rules_hash.clone();
+    let run = classichs_server::entity::arena::Entity::find_by_id((0, 2, classic)).one(&app.db).await.unwrap();
+    assert_eq!(run.map(|r| (r.wins, r.losses)), Some((3, 1)), "0.78: a run of the built-in Classic rules is Classic's version's run");
     // the admin of before is a Super admin (every sub-server, the super level); a player has no role
     assert!(perm::has(&app, 1, "subservers.view", 0).await);
     assert!(perm::has(&app, 1, "players.ban", 42).await);

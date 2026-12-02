@@ -271,7 +271,7 @@ async fn arena_game(ctx: &Ctx, c: &mut Conn, pack: &Option<String>, level: Level
     let other_game = pack.as_ref().is_some_and(|p| st["pack"].as_str().is_some_and(|q| q != p));
     if st.is_null() || other_game || fresh {
         if !st.is_null() {
-            c.send(json!({"t": "arena_retire"})).await?;
+            c.send(with_pack(json!({"t": "arena_retire"}), pack)).await?;
             c.want("arena", Duration::from_secs(20)).await?;
         }
         c.send(with_pack(json!({"t": "arena_start"}), pack)).await?;
@@ -288,11 +288,11 @@ async fn arena_game(ctx: &Ctx, c: &mut Conn, pack: &Option<String>, level: Level
             let heroes = strs(&st["heroes"]);
             let k = arena::pick_hero(&heroes, &mut rand::thread_rng());
             ctx.log(format!("Arena hero: {}", lib.name(&heroes.get(k).cloned().unwrap_or_default())));
-            c.send(json!({"t": "arena_hero", "i": k})).await?;
+            c.send(with_pack(json!({"t": "arena_hero", "i": k}), pack)).await?;
         } else {
             let class = class_of(lib.rs, st["hero"].as_str().unwrap_or(""));
             let k = arena::pick_card(lib, &class, &strs(&st["cards"]), &strs(&st["offer"]), level, &mut rand::thread_rng());
-            c.send(json!({"t": "arena_pick", "i": k})).await?;
+            c.send(with_pack(json!({"t": "arena_pick", "i": k}), pack)).await?;
         }
         if ctx.pace {
             pace_pause(200, 600).await;
@@ -308,7 +308,7 @@ async fn arena_game(ctx: &Ctx, c: &mut Conn, pack: &Option<String>, level: Level
         b.mode = "arena".into();
         b.deck = format!("Arena: {hero}");
     });
-    c.send(json!({"t": "arena_queue"})).await?;
+    c.send(with_pack(json!({"t": "arena_queue"}), pack)).await?;
     c.want("queued", Duration::from_secs(20)).await?;
     ctx.state("queued: arena");
     let Some(m) = wait_match(ctx, c, wait).await? else {

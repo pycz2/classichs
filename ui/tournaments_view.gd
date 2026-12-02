@@ -9,6 +9,10 @@ extends Control
 ## the bracket (TournamentBracket) whose matches open their details: Watch (`t_spectate`) and the
 ## Replays of their games (`replay`). The match steps themselves (accept, ban, pick) are the
 ## TournamentPanel's, over any screen.
+## 0.78: the tournaments of the sub-game only (the active game version: `t_list {pack}`, its own list chat), a mode
+## for each (Standard: Standard decks only; Wild: any; Arena: the decks are drafted, `t_draft`), icons for the tabs,
+## the actions, the modes and the rules (TournamentIcons), the chat on the Overview at the right, the players at the
+## left under the other blocks, and a countdown to each stage.
 
 signal back
 ## A finished game's replay arrived (`replay` data): main opens it (part B's ReplayView).
@@ -22,6 +26,7 @@ const STATUS := {"open": ["Joining open", Color("5fd35a")], "locked": ["Locked i
 	"cancelled": ["Cancelled", Color("ff7a6a")]}
 const FORMATS := {"elimination": "Elimination", "round_robin": "Round robin", "swiss": "Swiss", "scheveningen": "Scheveningen"}
 const SERIES := {"conquest": "Conquest", "lhs": "Last Hero Standing"}
+const MODES := {"standard": "Standard", "wild": "Wild", "arena": "Arena"}
 const MIN_LEAD_MS := 11 * 60 * 1000  # the earliest start: now + 11 min
 const MAX_LEAD_MS := 14 * 24 * 3600 * 1000  # the latest: now + 14 days
 const LOCK_MS := 10 * 60 * 1000
@@ -41,7 +46,8 @@ const PLAYERS_CAP := {"round_robin": 32, "scheveningen": 64}
 const WORDS := ["No tournaments yet — create one", "No finished tournaments yet", "No closed or cancelled tournaments",
 	"In 15 minutes", "In 1 hour", "At 20:00", "Tomorrow at 20:00", "Locked in", "Seeded", "Start",
 	"Rules, decks and the start are frozen", "The bracket is drawn; joining and leaving close", "The first matches begin",
-	"Banned", "Won", "Lost", "not enough players"]
+	"Banned", "Won", "Lost", "not enough players", "Standard", "Wild", "Arena",
+	"Decklists open: everyone sees every deck", "Drafting ends: unfinished drafts are finished at random"]
 
 ## Full data of tournaments seen (id -> the `tournament` data), the CACHE_KEPT pushed last: the match panel
 ## finds the player's decks there.
@@ -76,10 +82,13 @@ var _scroll_keep := {}  # a rebuilt scroll's place: name -> Vector2
 const BOT_LEVELS := ["easy", "medium", "hard", "superhard"]
 var bot_level := "easy"
 var bot_count := 1
-## The chat: the common channel beside the lists, the tournament's own in its page's Chat tab (kept
+## The chat: the sub-game's list channel beside the lists, the tournament's own on its Overview at the right (kept
 ## through the rebuilds: not in _body).
 var chat := ChatPanel.new()
-var _unread := 0  # the page chat's messages that came while another tab was shown
+## The draft of an Arena tournament's deck (`t_draft`'s): {deck, of, heroes, hero, cards, offer, done}; {} none.
+var draft := {}
+var _drafting := false  # the draft's window is wanted (its next state opens it)
+var _picked := []  # the card just picked, [id, its rect]: it flies into the deck list
 
 
 func _ready() -> void:
@@ -99,7 +108,6 @@ func _ready() -> void:
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_body)
 	chat.visible = false
-	chat.arrived.connect(_on_chat_arrived)
 	add_child(chat)
 	_status = Palette.label("", 18, Palette.SELECTED)
 	_status.name = "Status"
@@ -224,6 +232,16 @@ static func series_name(t: Dictionary) -> String:
 	return _tr("%s · best of %d") % [_tr(SERIES.get(str(opt(t, "series", "conquest")), "Conquest")), int(opt(t, "best_of", 1))]
 
 
+## The mode in words ("" for a tournament made before modes).
+static func mode_name(t: Dictionary) -> String:
+	var m := TournamentIcons.mode_kind(t)
+	return _tr(MODES[m]) if m != "" else ""
+
+
+static func is_arena(t: Dictionary) -> bool:
+	return str(t.get("mode", "")) == "arena"
+
+
 ## The tournament's game in the interface's language (the player's pack of its rules), else the server's name.
 static func pack_title(t: Dictionary) -> String:
 	var p := Packs.find_rules(str(t.get("pack", "")))
@@ -237,51 +255,80 @@ static func class_name_of(hero: String) -> String:
 	return n if n != "" else (CardText.name(hero) if hero != "" else "?")
 
 
-## The rules in words: [title, the line that explains it].
+## The rules in words: [title, the line that explains it, its icon (TournamentIcons)].
 static func rules_lines(t: Dictionary) -> Array:
 	var out: Array = []
+	match TournamentIcons.mode_kind(t):
+		"standard":
+			out.append([_tr("Standard"), _tr("Standard decks only"), "standard"])
+		"wild":
+			out.append([_tr("Wild"), _tr("Any deck of this game: Wild and Standard"), "wild"])
+		"arena":
+			out.append([_tr("Arena"), _tr("No decks to bring: each player drafts them before the first round"), "arena"])
+	var fk := TournamentIcons.format_kind(t)
 	match str(t.get("format", "")):
 		"elimination":
 			if int(opt(t, "losses", 1)) == 2:
-				out.append([_tr("Double elimination"), _tr("Two losses and you are out: a losers bracket, then the grand final")])
+				out.append([_tr("Double elimination"), _tr("Two losses and you are out: a losers bracket, then the grand final"), fk])
 			else:
-				out.append([_tr("Single elimination"), _tr("Lose a match and you are out")])
+				out.append([_tr("Single elimination"), _tr("Lose a match and you are out"), fk])
 		"round_robin":
-			out.append([_tr("Round robin"), _tr("Everyone plays everyone twice") if int(opt(t, "rounds", 1)) == 2 else _tr("Everyone plays everyone once")])
+			out.append([_tr("Round robin"), _tr("Everyone plays everyone twice") if int(opt(t, "rounds", 1)) == 2 else _tr("Everyone plays everyone once"), fk])
 		"swiss":
 			var r := int(opt(t, "rounds", 0))
 			var d := int(opt(t, "drop_after", 0))
 			var line := _tr("Players with equal points meet, never twice")
 			if d > 0:
 				line += " · " + _tr("out after %d losses") % d
-			out.append([_tr("Swiss, %d rounds") % r if r > 0 else _tr("Swiss"), line])
+			out.append([_tr("Swiss, %d rounds") % r if r > 0 else _tr("Swiss"), line, fk])
 		"scheveningen":
-			out.append([_tr("Scheveningen"), _tr("Two teams: everyone plays everyone of the other team")])
-	if str(opt(t, "series", "conquest")) == "lhs":
-		out.append([series_name(t), _tr("A losing deck is out; the winner plays on with the same deck")])
+			out.append([_tr("Scheveningen"), _tr("Two teams: everyone plays everyone of the other team"), fk])
+	var series := str(opt(t, "series", "conquest"))
+	if series == "lhs":
+		out.append([series_name(t), _tr("A losing deck is out; the winner plays on with the same deck"), "lhs"])
 	else:
-		out.append([series_name(t), _tr("Win once with each deck: a deck that won can't play again in the match")])
+		out.append([series_name(t), _tr("Win once with each deck: a deck that won can't play again in the match"), "conquest"])
 	var bans := int(opt(t, "bans", 0))
-	out.append([_tr("%d decks of different classes") % decks_needed(t) if decks_needed(t) != 1 else _tr("One deck"),
-		_tr("Each player bans one of the opponent's decks") if bans > 0 else _tr("No bans")])
+	var n := decks_needed(t)
+	if is_arena(t):
+		out.append([_tr("%d drafted decks") % n if n != 1 else _tr("One drafted deck"), _tr("No bans"), "bo%d" % int(opt(t, "best_of", 1))])
+	else:
+		out.append([_tr("%d decks of different classes") % n if n != 1 else _tr("One deck"),
+			_tr("Each player bans one of the opponent's decks") if bans > 0 else _tr("No bans"), "bans" if bans > 0 else "no_bans"])
 	out.append([_tr("%d–%d players") % [int(opt(t, "min_players", 2)), int(opt(t, "max_players", 8))],
-		_tr("Fewer than %d ten minutes before the start: the tournament is closed") % int(opt(t, "min_players", 2))])
-	out.append([_tr("Open decklists"), _tr("Everyone sees every deck from 10 minutes before the start")] if opt(t, "deck_reveal", false) == true
-		else [_tr("Hidden decklists"), _tr("Only you see your decks")])
-	out.append([_tr("Spectators allowed"), _tr("The creator and eliminated players may watch running matches")] if opt(t, "spectators", false) == true
-		else [_tr("No spectators"), _tr("Running matches are not shown")])
+		_tr("Fewer than %d ten minutes before the start: the tournament is closed") % int(opt(t, "min_players", 2)), "players"])
+	out.append([_tr("Open decklists"), _tr("Everyone sees every deck from 10 minutes before the start"), "decklists_open"] if opt(t, "deck_reveal", false) == true
+		else [_tr("Hidden decklists"), _tr("Only you see your decks"), "decklists_hidden"])
+	out.append([_tr("Spectators allowed"), _tr("The creator and eliminated players may watch running matches"), "spectators"] if opt(t, "spectators", false) == true
+		else [_tr("No spectators"), _tr("Running matches are not shown"), "no_spectators"])
 	return out
 
 
-## The player's decks of the tournament's game (valid ones; the server checks them again).
+## A deck's format: its own (`format`, contract 2), else from its cards ("wild" when a card is not Standard).
+static func deck_format(d: Deck) -> String:
+	var f = d.get("format")
+	if f is String and f != "":
+		return f
+	return "wild" if CardDb.wild_only(Array(d.cards)) else "standard"
+
+
+## The player's decks of the tournament's game that its mode takes (valid ones; the server checks them again):
+## Standard: Standard decks only; Wild: any; Arena: none (drafted).
 func decks_for(t: Dictionary) -> Array:
 	var p := Packs.find_rules(str(t.get("pack", "")))
-	if p == null:
+	if p == null or is_arena(t):
 		return []
 	var all: Array = link.decks_of(p) if link.has_decks else DeckStore.load_local(DeckStore.key(p))
 	if Packs.is_active(p):
-		all = all.filter(func(d: Deck): return d.validate() == "")
+		var fmt := "standard" if str(t.get("mode", "")) == "standard" else ""
+		all = all.filter(func(d: Deck): return d.validate() == "" and (fmt == "" or deck_format(d) == "standard" and Rules.deck_error(d.to_dict(), fmt) == ""))
 	return all
+
+
+## The sub-game's rules_hash on this server: its tournaments and its list chat are its own.
+func game_hash() -> String:
+	var p := Packs.active()
+	return str(link.server_pack_for(p).get("rules_hash", p.rules_hash())) if p else ""
 
 
 func me() -> String:
@@ -311,6 +358,17 @@ func _keep_scroll(s: ScrollContainer) -> void:
 func _btn(text: String, id: String, fn: Callable, w := 200.0, h := 52.0, parent: Control = null) -> Button:
 	var b := Palette.button(text, id)
 	b.custom_minimum_size = Vector2(w, h)
+	if fn.is_valid():
+		b.pressed.connect(fn)
+	if parent:
+		parent.add_child(b)
+	return b
+
+
+## An icon button (TournamentIcons) with its tooltip.
+func _icon(kind: String, tip: String, id: String, fn: Callable, side := 52.0, parent: Control = null) -> Button:
+	var b := TournamentIcons.button(kind, tip, side)
+	b.name = id
 	if fn.is_valid():
 		b.pressed.connect(fn)
 	if parent:
@@ -369,12 +427,12 @@ func _top_bar(title: String) -> void:
 	bar.add_theme_stylebox_override("panel", st)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.add_child(bar)
-	var b := _btn(tr("Back"), "Back", _go_back, 130, 52, _body)
+	var b := _icon("back", tr("Back"), "Back", _go_back, 52, _body)
 	b.position = Vector2(14, 10)
 	var t := _lbl(title, 30, Palette.ATTACK, _body)
 	t.name = "Title"
-	t.position = Vector2(162, 12)
-	t.size = Vector2(430 if tab != "page" else 560, 48)
+	t.position = Vector2(84, 12)
+	t.size = Vector2(380 if tab != "page" else 760, 48)
 	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	t.clip_text = true
 	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -415,34 +473,18 @@ func _go_back() -> void:
 		back.emit()
 
 
-## The chat of what is shown: the tournament's own on its page (and its edit forms), else the common
-## one, shown beside the lists and in the page's Chat tab.
+## The chat of what is shown: the tournament's own on its page (and its edit forms), on the Overview at the right;
+## else the sub-game's list channel ("tournaments/<rules_hash>"), beside the lists.
 func _sync_chat() -> void:
-	var want := "t:" + TournamentBracket.key(page_id) if page_id != null else "tournaments"
+	var want := "t:" + TournamentBracket.key(page_id) if page_id != null else "tournaments/" + game_hash()
 	if chat.channel != want:
 		chat.open(link, want)
-		_unread = 0
 	if page_id != null:
 		chat.set_ended(int(page.get("ended", 0)))
 	var on_list := tab in TABS
-	chat.visible = on_list or (tab == "page" and page_tab == "chat")
-	chat.position = Vector2(884, 88) if on_list else Vector2(24, 170)
-	chat.size = Vector2(372, 576) if on_list else Vector2(1232, 494)
-	if chat.visible:
-		_unread = 0
-
-
-func _on_chat_arrived() -> void:
-	if chat.visible:
-		return
-	_unread += 1
-	var b := _body.find_child("Tab_chat", false, false) as Button
-	if b:
-		b.text = _chat_tab_text()
-
-
-func _chat_tab_text() -> String:
-	return tr("Chat") + (" (%d)" % _unread if _unread > 0 else "")
+	chat.visible = on_list or (tab == "page" and page_tab == "overview" and not page.is_empty())
+	chat.position = Vector2(884, 88) if on_list else Vector2(680, 170)
+	chat.size = Vector2(372, 576) if on_list else Vector2(576, 494)
 
 
 func _leave_page() -> void:
@@ -450,6 +492,8 @@ func _leave_page() -> void:
 		link.send({"t": "t_unwatch", "id": wire_id(page_id)})
 	page_id = null
 	page = {}
+	draft = {}
+	_drafting = false
 
 
 # --- the lists -------------------------------------------------------------------------------
@@ -462,7 +506,7 @@ func show_tab(id: String) -> void:
 		start_form("create")
 		return
 	_from_tab = id
-	link.send({"t": "t_list", "tab": id})
+	link.send({"t": "t_list", "tab": id, "pack": game_hash()})
 	_build_list()
 
 
@@ -543,7 +587,7 @@ func _rebuild_page() -> void:
 		return
 	_page_due = false
 	_page_at = Time.get_ticks_msec()
-	var keep := _overlay != null and _overlay.name in ["DeckPicker", "DeckDialog", "DecksOf"]
+	var keep := _overlay != null and _overlay.name in ["DeckPicker", "DeckDialog", "DecksOf", "DraftDialog"]
 	var bots := _overlay != null and _overlay.name == "AddBotsDialog"
 	if not keep:
 		_build_page()
@@ -570,10 +614,15 @@ func _build_page_now() -> void:
 		wait.size = Vector2(1280, 40)
 		wait.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		return
-	_tab_buttons([["overview", tr("Overview"), 160.0], ["bracket", tr("Bracket"), 160.0], ["chat", _chat_tab_text(), 160.0]], page_tab, 770, func(id):
-		page_tab = id
-		_unread = 0 if id == "chat" else _unread
-		_build_page())
+	var x := 1146.0
+	for it in [["overview", tr("Overview")], ["bracket", tr("Bracket")]]:
+		var id: String = it[0]
+		var b := _icon(id, it[1], "Tab_" + id, func():
+			page_tab = id
+			_build_page(), 52, _body)
+		b.position = Vector2(x, 10)
+		mark(b, id == page_tab)
+		x += 62
 	var head := PageHead.new()
 	head.name = "PageHead"
 	head.t = t
@@ -596,10 +645,12 @@ func _build_page_now() -> void:
 	when.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if page_tab == "bracket":
 		_build_bracket_tab()
-	elif page_tab != "chat":  # (the chat is not in _body: _sync_chat shows it)
+	else:  # (the chat at the right is not in _body: _sync_chat shows it)
 		_build_overview()
 
 
+## The Overview: at the left the results, the player's part, the creator's tools, the rules, the stages with their
+## countdowns and the players under them; at the right the tournament's chat (_sync_chat).
 func _build_overview() -> void:
 	var t := page
 	var s := _scroll(Vector2(24, 170), Vector2(640, 494), "InfoScroll")
@@ -619,18 +670,22 @@ func _build_overview() -> void:
 	_creator_card(v)
 	var rules := _section(v, tr("Rules"))
 	for r in rules_lines(t):
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 12)
+		line.add_child(TournamentIcons.Icon.new(r[2], 34))
 		var row := VBoxContainer.new()
 		row.add_theme_constant_override("separation", 0)
 		_lbl(r[0], 20, Palette.TEXT, row)
-		_wrap(_lbl(r[1], 16, Palette.MUTED, row), 590)
-		rules.add_child(row)
-	var steps := _section(v, tr("When things lock"))
+		_wrap(_lbl(r[1], 16, Palette.MUTED, row), 544)
+		line.add_child(row)
+		rules.add_child(line)
+	var steps := _section(v, tr("When things happen"))
 	var tl := Timeline.new()
 	tl.name = "Timeline"
-	tl.start = int(opt(t, "start_at", 0))
-	tl.custom_minimum_size = Vector2(590, 176)
+	tl.t = t
+	tl.custom_minimum_size = Vector2(590, Timeline.height(t))
 	steps.add_child(tl)
-	_players(Vector2(680, 170), Vector2(576, 494))
+	_players(v)
 
 
 ## A titled card inside the overview's column.
@@ -655,12 +710,30 @@ func _entry_card(parent: Control) -> void:
 	var over: bool = str(t.get("status", "")) in ["finished", "cancelled", "closed"]
 	var v := _section(parent, (tr("Your decks") if over else tr("You are in")) if not mine.is_empty() else tr("Join this tournament"))
 	v.get_parent().name = "EntryCard"
+	var n := decks_needed(t)
 	if mine.is_empty():
-		var bring := tr("Bring %d decks of different classes from your decks of this game.") % decks_needed(t) if decks_needed(t) != 1 else tr("Bring one deck from your decks of this game.")
-		_wrap(_lbl(bring, 17, Palette.TEXT, v), 590)
-		var j := _btn(tr("Take part"), "Join", pick_decks.bind(false), 590, 60, v)
-		j.add_theme_font_size_override("font_size", 24)
+		var row0 := HBoxContainer.new()
+		row0.add_theme_constant_override("separation", 14)
+		v.add_child(row0)
+		_icon("join", tr("Take part"), "Join", join, 64, row0)
+		var bring: String
+		if is_arena(t):
+			bring = tr("No decks to bring: you draft %d decks by the Arena's rules before the first round.") % n if n != 1 else tr("No decks to bring: you draft one deck by the Arena's rules before the first round.")
+		elif str(t.get("mode", "")) == "standard":
+			bring = tr("Bring %d Standard decks of different classes from your decks of this game.") % n if n != 1 else tr("Bring one Standard deck from your decks of this game.")
+		else:
+			bring = tr("Bring %d decks of different classes from your decks of this game.") % n if n != 1 else tr("Bring one deck from your decks of this game.")
+		var bl := _wrap(_lbl(bring, 17, Palette.TEXT, row0), 510)
+		bl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		return
+	if is_arena(t) and can.get("draft", false):
+		var done := TournamentBracket.n(mine.get("drafted"))
+		var dr := HBoxContainer.new()
+		dr.add_theme_constant_override("separation", 14)
+		v.add_child(dr)
+		_icon("draft", tr("Draft your decks"), "Draft", open_draft, 64, dr)
+		var dl := _wrap(_lbl(tr("Draft your decks: %d of %d done. Drafting ends a minute before the start.") % [done, n], 17, Palette.SELECTED, dr), 510)
+		dl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 8)
 	row.add_theme_constant_override("v_separation", 8)
@@ -681,8 +754,109 @@ func _entry_card(parent: Control) -> void:
 		_btn(tr("Change decks"), "ChangeDecks", pick_decks.bind(true), 290, 52, acts)
 	if can.get("leave", false):
 		_btn(tr("Withdraw"), "Leave", func(): link.send({"t": "t_leave", "id": wire_id(page_id)}), 290, 52, acts)
-	if not can.get("decks", false) and not over:
+	if is_arena(page):
+		if not can.get("draft", false) and not over:
+			_wrap(_lbl(tr("Your decks are drafted"), 16, Palette.MUTED, v), 590)
+	elif not can.get("decks", false) and not over:
 		_wrap(_lbl(tr("Decks are locked: they can't be changed any more."), 16, Palette.MUTED, v), 590)
+
+
+## Take part: an Arena tournament at once (no decks; the draft opens), else with decks chosen (pick_decks).
+func join() -> void:
+	if not is_arena(page):
+		pick_decks(false)
+		return
+	link.send({"t": "t_join", "id": wire_id(page_id)})
+	open_draft()
+	say(tr("Sent…"))
+
+
+## The draft of the player's decks (an Arena tournament): asks for its state; the window opens with it.
+func open_draft() -> void:
+	_drafting = true
+	link.send({"t": "t_draft", "id": wire_id(page_id)})
+
+
+## The draft of the player's next deck, over the page (an Arena tournament): a hero of three, then 30 cards of three,
+## the match's tips beside an offered card (hover, long press), the picked one flying into the deck list at the right.
+func show_draft() -> void:
+	var d := draft
+	var v := _dialog(tr("Draft: deck %d of %d") % [int(d.get("deck", 0)) + 1, int(d.get("of", 1))], Vector2(1240, 690), "DraftDialog")
+	var area := Control.new()
+	area.name = "DraftArea"
+	area.custom_minimum_size = Vector2(1210, 560)
+	v.add_child(area)
+	var heroes: Array = d.get("heroes", []) if d.get("heroes") is Array else []
+	var cards: Array = d.get("cards", []) if d.get("cards") is Array else []
+	var offer: Array = d.get("offer", []) if d.get("offer") is Array else []
+	var hero := str(d.get("hero", ""))
+	if hero == "":
+		_wrap(_lbl(tr("Choose your hero"), 24, Palette.ATTACK, area), 880)
+		for i in heroes.size():
+			var t := TrainingSetup.HeroTile.new(Decks.card_class(str(heroes[i])))
+			t.name = "DraftHero%d" % i
+			t.toggle_mode = false
+			t.position = Vector2(i * 300.0, 60)
+			t.custom_minimum_size = Vector2(286, 150)
+			var k := i
+			t.pressed.connect(func(): link.send({"t": "t_draft", "id": wire_id(page_id), "hero": k}))
+			area.add_child(t)
+	else:
+		_wrap(_lbl(tr("Choose a card: pick %d of 30") % (cards.size() + 1), 24, Palette.ATTACK, area), 880)
+		var k := ArenaView.OFFER_SCALE
+		var w := CardView.SIZE.x * k
+		var x0 := (900 - (offer.size() * w + (offer.size() - 1) * 44)) / 2.0
+		for i in offer.size():
+			var cv := CardView.make(str(offer[i]), k)
+			cv.name = "DraftOffer%d" % i
+			cv.position = Vector2(x0 + i * (w + 44), 54)
+			var n := i
+			var take := func():
+				_picked = [str(offer[n]), Rect2(cv.global_position, cv.size * cv.scale)]
+				link.send({"t": "t_draft", "id": wire_id(page_id), "pick": n})
+			cv.clicked.connect(func(_v): take.call())
+			TouchInput.act_on_tap(cv, take)  # a long press only shows its tips
+			cv.hovered.connect(func(c, on):
+				_hide_draft_tips()
+				if on and c is CardView:
+					_draft_tips = ArenaView.tips_beside(self, c))
+			area.add_child(cv)
+		var deck := Deck.new()
+		deck.hero = hero
+		for id in cards:
+			deck.cards.append(str(id))
+		var head := _lbl("%s · %d / 30" % [CardText.name(hero), cards.size()], 20, Palette.ATTACK, area)
+		head.position = Vector2(920, 0)
+		var scroll := ScrollContainer.new()
+		scroll.position = Vector2(920, 36)
+		scroll.size = Vector2(290, 520)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		area.add_child(scroll)
+		var list := VBoxContainer.new()
+		list.name = "DraftDeck"
+		list.add_theme_constant_override("separation", 2)
+		scroll.add_child(list)
+		for it in deck.sorted_counts():
+			var t := DeckTiles.DeckTile.new(it[0], it[1])
+			t.custom_minimum_size.x = 276
+			list.add_child(t)
+		if not _picked.is_empty():
+			ArenaView.fly_to_list(self, _picked[0], _picked[1], list)
+	_picked = []
+	var c := _btn(tr("Close"), "Close", func():
+		close_overlay()
+		_build_page(), 200, 52, v)
+	c.size_flags_horizontal = Control.SIZE_SHRINK_END
+	c.tooltip_text = tr("The draft waits for you until a minute before the start")
+
+
+var _draft_tips: KeywordTips
+
+
+func _hide_draft_tips() -> void:
+	if _draft_tips and is_instance_valid(_draft_tips):
+		_draft_tips.queue_free()
+	_draft_tips = null
 
 
 ## The creator's tools: Edit, Reschedule (later only), Cancel (pressed twice), with when they lock.
@@ -692,23 +866,24 @@ func _creator_card(parent: Control) -> void:
 		return
 	var v := _section(parent, tr("Your tournament"))
 	v.get_parent().name = "CreatorCard"
-	if can.get("add_bots", false):
-		var ab := _btn(tr("Add bots"), "AddBots", show_add_bots, 590, 56, v)
-		ab.add_theme_font_size_override("font_size", 22)
 	var acts := HBoxContainer.new()
-	acts.add_theme_constant_override("separation", 10)
+	acts.add_theme_constant_override("separation", 12)
 	v.add_child(acts)
+	if can.get("add_bots", false):
+		_icon("add_bots", tr("Add bots"), "AddBots", show_add_bots, 60, acts)
 	if can.get("edit", false):
-		_btn(tr("Edit"), "Edit", start_form.bind("edit"), 190, 52, acts)
+		_icon("edit", tr("Edit"), "Edit", start_form.bind("edit"), 60, acts)
 	if can.get("reschedule", false):
-		_btn(tr("Reschedule"), "Reschedule", start_form.bind("reschedule"), 190, 52, acts)
+		_icon("reschedule", tr("Reschedule"), "Reschedule", start_form.bind("reschedule"), 60, acts)
 	if can.get("cancel", false):
-		var c := _btn(tr("Cancel it"), "CancelT", Callable(), 190, 52, acts)
+		var c := _icon("cancel", tr("Cancel the tournament"), "CancelT", Callable(), 60, acts)
+		var sure := _lbl("", 17, Palette.DANGER, acts)
+		sure.name = "CancelSure"
+		sure.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		c.pressed.connect(func():
 			if not _cancel_armed:
 				_cancel_armed = true
-				c.text = tr("Sure? Press again")
-				c.add_theme_color_override("font_color", Palette.DANGER)
+				sure.text = tr("Sure? Press again")
 				return
 			link.send({"t": "t_cancel", "id": wire_id(page_id)}))
 	if can.get("edit", false) or can.get("reschedule", false):
@@ -722,29 +897,29 @@ func _my_entrant() -> Dictionary:
 	return {}
 
 
-## The players: place (medals for the top three), name, seed or team, points, and their deck
-## classes when the decks are open.
-func _players(at: Vector2, sz: Vector2) -> void:
+## The players, a block of the Overview's column under the others: place (medals for the top three), name, seed or
+## team, points, and their deck classes when the decks are open (an Arena tournament: the decks drafted so far).
+func _players(parent: Control) -> void:
 	var t := page
 	var list := TournamentBracket.standings(t)
-	var head := _lbl(tr("Players %d / %d") % [list.size(), int(opt(t, "max_players", 0))], 22, Palette.ATTACK, _body)
-	head.name = "PlayersHead"
-	head.position = at
-	var s := _scroll(at + Vector2(0, 40), sz - Vector2(0, 40), "Players")
+	var sec := _section(parent, tr("Players %d / %d") % [list.size(), int(opt(t, "max_players", 0))])
+	sec.get_parent().name = "Players"
+	(sec.get_child(0) as Label).name = "PlayersHead"
 	var v := VBoxContainer.new()
 	v.name = "PlayerList"
-	v.custom_minimum_size.x = sz.x - 14
 	v.add_theme_constant_override("separation", 6)
-	s.add_child(v)
+	sec.add_child(v)
+	var w := 590.0
 	if list.is_empty():
-		_wrap(_lbl(tr("Nobody has joined yet."), 18, Palette.MUTED, v), sz.x - 20)
+		_wrap(_lbl(tr("Nobody has joined yet."), 18, Palette.MUTED, v), w)
 	for e in list:
 		var row := PlayerRow.new()
 		row.e = e
 		row.me = me()
+		row.drafts = decks_needed(t) if is_arena(t) else 0
 		row.scored = str(t.get("status", "")) in ["running", "finished", "cancelled"] and not TournamentBracket.matches_of(t).is_empty()
 		row.name = "Player_" + str(e.get("name", "")).validate_node_name()
-		row.custom_minimum_size = Vector2(sz.x - 14, 64)
+		row.custom_minimum_size = Vector2(w, 64)
 		var decks = e.get("decks")
 		if decks is Array and not decks.is_empty() and str(e.get("name", "")) != me():
 			row.pressed.connect(show_decks_of.bind(e))
@@ -756,10 +931,10 @@ func _players(at: Vector2, sz: Vector2) -> void:
 		var can: Dictionary = t.get("can", {}) if t.get("can") is Dictionary else {}
 		if can.get("remove_bots", false) and e.get("bot", false) == true:
 			var who := str(e.get("name", ""))
-			var rm := _btn(tr("Remove"), "RemoveBot_" + who.validate_node_name(), func():
+			var rm := _icon("remove", tr("Remove the bot"), "RemoveBot_" + who.validate_node_name(), func():
 				link.send({"t": "t_remove_bot", "id": wire_id(page_id), "name": who})
-				say(tr("Sent…")), 130, 48, row)
-			rm.position = Vector2(sz.x - 14 - 140, 8)
+				say(tr("Sent…")), 48, row)
+			rm.position = Vector2(w - 56, 8)
 
 
 func _build_bracket_tab() -> void:
@@ -783,6 +958,9 @@ func _build_bracket_tab() -> void:
 # --- dialogs ------------------------------------------------------------------------------
 
 func close_overlay() -> void:
+	_hide_draft_tips()
+	if _overlay and _overlay.name == "DraftDialog":
+		_drafting = false
 	if _overlay:
 		remove_child(_overlay)  # (gone at once: a new dialog's buttons are the only ones)
 		_overlay.queue_free()
@@ -993,7 +1171,8 @@ func _build_picker(change: bool, n: int, all: Array) -> void:
 	if Packs.find_rules(str(page.get("pack", ""))) == null:
 		_wrap(_lbl(tr("You don't have this game: get it in the server's home first."), 20, Palette.DANGER, v), 1060)
 	elif all.is_empty():
-		_wrap(_lbl(tr("You have no finished decks of this game: build them in the Collection."), 20, Palette.DANGER, v), 1060)
+		var none := tr("You have no finished Standard decks of this game: build them in the Collection.") if str(page.get("mode", "")) == "standard" else tr("You have no finished decks of this game: build them in the Collection.")
+		_wrap(_lbl(none, 20, Palette.DANGER, v), 1060)
 	var s := ScrollContainer.new()
 	s.custom_minimum_size = Vector2(1070, list_h)
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1057,7 +1236,7 @@ func send_decks(change: bool) -> void:
 static func default_form() -> Dictionary:
 	var start := now_ms() + 3600 * 1000
 	start = (start / (15 * 60000) + 1) * (15 * 60000)
-	return {"name": "", "format": "elimination", "losses": 1, "rr_rounds": 1, "swiss_rounds": 0, "drop_after": 0,
+	return {"name": "", "mode": "", "format": "elimination", "losses": 1, "rr_rounds": 1, "swiss_rounds": 0, "drop_after": 0,
 		"series": "conquest", "best_of": 3, "bans": 0, "max_players": 8, "min_players": 2, "start_at": start,
 		"deck_reveal": false, "spectators": true}
 
@@ -1066,6 +1245,7 @@ static func default_form() -> Dictionary:
 static func form_of(t: Dictionary) -> Dictionary:
 	var f := default_form()
 	f.name = str(t.get("name", ""))
+	f.mode = str(t.get("mode", ""))
 	f.format = str(t.get("format", "elimination"))
 	f.losses = int(opt(t, "losses", 1))
 	f.rr_rounds = int(opt(t, "rounds", 1)) if f.format == "round_robin" else 1
@@ -1084,6 +1264,8 @@ static func check_form(f: Dictionary, mode := "create", old_start := 0) -> Strin
 		var n := str(f.get("name", "")).strip_edges().length()
 		if n < 3 or n > 40:
 			return _tr("The name needs 3 to 40 letters")
+		if mode == "create" and not str(f.get("mode", "")) in MODES:
+			return _tr("Choose the mode: Standard, Wild or Arena")
 		if int(f.max_players) < 2 or int(f.max_players) > 128:
 			return _tr("Players: 2 to 128")
 		if int(f.min_players) < 2 or int(f.min_players) > int(f.max_players):
@@ -1130,6 +1312,7 @@ static func form_message(f: Dictionary, mode: String, pack_hash := "", id: Varia
 		return m
 	m["t"] = "t_create"
 	m["pack"] = pack_hash
+	m["mode"] = str(f.get("mode", ""))
 	m["series"] = str(f.series)
 	m["best_of"] = int(f.best_of)
 	m["start_at"] = int(f.start_at)
@@ -1189,7 +1372,14 @@ func _build_form() -> void:
 		var right := _section(cols, tr("The matches"))
 		right.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_field(left, tr("Name"), tr("3 to 40 letters; everyone sees it"), _name_edit())
-		_field(left, tr("Format"), _format_line(), _segment("format", [["elimination", tr("Elimination")], ["swiss", tr("Swiss")], ["round_robin", tr("Round robin")], ["scheveningen", tr("Teams")]]))
+		var arena := str(form.get("mode", "")) == "arena"
+		if arena:  # (drafted decks: each must win once, nothing to ban)
+			form.series = "conquest"
+			form.bans = 0
+		_field(left, tr("Mode"), _mode_line() if form_mode == "create" else tr("Fixed after creation"),
+			_segment("mode", [["standard", tr("Standard"), "standard"], ["wild", tr("Wild"), "wild"], ["arena", tr("Arena"), "arena"]], fixed))
+		_field(left, tr("Format"), _format_line(), _segment("format", [["elimination", tr("Elimination"), "elimination"], ["swiss", tr("Swiss"), "swiss"],
+			["round_robin", tr("Round robin"), "round_robin"], ["scheveningen", tr("Teams"), "scheveningen"]]))
 		match str(form.format):
 			"elimination":
 				_field(left, tr("Lives"), tr("Double: a second chance in the losers bracket"), _segment("losses", [[1, tr("Single")], [2, tr("Double")]]))
@@ -1203,15 +1393,23 @@ func _build_form() -> void:
 		form.min_players = mini(int(form.min_players), int(form.max_players))
 		_field(left, tr("Players at most"), tr("2 to %d") % cap, _stepper("max_players", 2, cap))
 		_field(left, tr("Players at least"), tr("Fewer by 10 minutes before the start: it is closed"), _stepper("min_players", 2, int(form.max_players)))
-		var series := _segment("series", [["conquest", tr("Conquest")], ["lhs", tr("Last Hero Standing")]], fixed)
-		_field(right, tr("Series"), tr("Conquest: win once with each deck. Last Hero Standing: a losing deck is out") if not fixed else tr("Fixed after creation"), series)
+		var series := _segment("series", [["conquest", tr("Conquest"), "conquest"], ["lhs", tr("Last Hero Standing"), "lhs"]], fixed or arena)
+		var series_note := tr("Fixed after creation") if fixed else (tr("An Arena tournament is Conquest: each drafted deck must win once") if arena
+			else tr("Conquest: win once with each deck. Last Hero Standing: a losing deck is out"))
+		_field(right, tr("Series"), series_note, series)
 		_field(right, tr("Length"), tr("Wins needed: %d") % ((int(form.best_of) + 1) / 2) if not fixed else tr("Fixed after creation"),
-			_segment("best_of", [[1, tr("Bo1")], [3, tr("Bo3")], [5, tr("Bo5")], [7, tr("Bo7")]], fixed))
-		_field(right, tr("Bans"), tr("Each player bans one of the opponent's decks before the games"), _segment("bans", [[0, tr("No bans")], [1, tr("One ban")]]))
-		var need := _lbl(tr("Each player brings %d decks of different classes") % decks_needed(form) if decks_needed(form) != 1 else tr("Each player brings one deck"), 19, Palette.SELECTED, right)
+			_segment("best_of", [[1, tr("Bo1"), "bo1"], [3, tr("Bo3"), "bo3"], [5, tr("Bo5"), "bo5"], [7, tr("Bo7"), "bo7"]], fixed))
+		_field(right, tr("Bans"), tr("Each player bans one of the opponent's decks before the games") if not arena else tr("No bans in an Arena tournament"),
+			_segment("bans", [[0, tr("No bans"), "no_bans"], [1, tr("One ban"), "bans"]], arena))
+		var k := decks_needed(form)
+		var need_text := (tr("Each player drafts %d decks before the first round") % k if k != 1 else tr("Each player drafts one deck before the first round")) if arena \
+			else (tr("Each player brings %d decks of different classes") % k if k != 1 else tr("Each player brings one deck"))
+		var need := _lbl(need_text, 19, Palette.SELECTED, right)
 		need.name = "DecksNeeded"
-		_field(right, tr("Decklists"), tr("Open: everyone sees every deck from 10 minutes before the start"), _segment("deck_reveal", [[false, tr("Hidden")], [true, tr("Open")]]))
-		_field(right, tr("Spectators"), tr("The creator and eliminated players may watch running matches"), _segment("spectators", [[true, tr("Allowed")], [false, tr("No")]]))
+		_field(right, tr("Decklists"), tr("Open: everyone sees every deck from 10 minutes before the start"),
+			_segment("deck_reveal", [[false, tr("Hidden"), "decklists_hidden"], [true, tr("Open"), "decklists_open"]]))
+		_field(right, tr("Spectators"), tr("The creator and eliminated players may watch running matches"),
+			_segment("spectators", [[true, tr("Allowed"), "spectators"], [false, tr("No"), "no_spectators"]]))
 	var foot := Panel.new()  # the summary and the button on a footer, as the top bar
 	foot.name = "FormFoot"
 	foot.position = Vector2(0, 588)
@@ -1242,10 +1440,19 @@ func _summary() -> String:
 	var parts: Array = []
 	if form_mode != "reschedule":
 		parts.append(tr("%d players") % int(form.max_players))
-		parts.append(tr("%d decks each") % decks_needed(form) if decks_needed(form) != 1 else tr("One deck each"))
+		if is_arena(form):
+			parts.append(tr("%d drafted decks each") % decks_needed(form) if decks_needed(form) != 1 else tr("One drafted deck each"))
+		else:
+			parts.append(tr("%d decks each") % decks_needed(form) if decks_needed(form) != 1 else tr("One deck each"))
 	if form_mode != "edit":
 		parts.append(tr("starts %s") % local_text(int(form.start_at)))
 	return " · ".join(parts)
+
+
+func _mode_line() -> String:
+	return {"standard": tr("Standard decks of this game only"), "wild": tr("Any deck of this game: Wild and Standard"),
+		"arena": tr("No decks to bring: each player drafts them before the first round")}.get(str(form.get("mode", "")),
+		tr("Choose one: Standard, Wild or Arena (drafted decks)"))
 
 
 func _format_line() -> String:
@@ -1294,6 +1501,13 @@ func _segment(k: String, items: Array, fixed := false) -> HFlowContainer:
 		mark(b, on)
 		b.disabled = fixed and not on
 		b.add_theme_font_size_override("font_size", 18)
+		if it.size() > 2:  # its icon at the left (the text moves right by its width)
+			var ic := TournamentIcons.Icon.new(it[2], 26)
+			ic.position = Vector2(10, 12)
+			b.add_child(ic)
+			var sp := b.get_theme_font("font").get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+			b.text = " ".repeat(ceili(36.0 / maxf(sp, 1.0))) + str(it[1])
+			b.tooltip_text = str(it[1])
 	return row
 
 
@@ -1425,6 +1639,8 @@ func submit_form() -> void:
 func _on_message(msg: Dictionary) -> void:
 	match msg.get("t"):
 		"t_list":
+			if msg.get("pack") is String and msg.pack != game_hash():
+				return  # (another sub-game's list)
 			var t := str(msg.get("tab", ""))
 			var list: Array = msg.get("list") if msg.get("list") is Array else []
 			var same: bool = lists.get(t) == list  # (opening a tab shows the list kept, then the server's: the same mostly)
@@ -1457,6 +1673,19 @@ func _on_message(msg: Dictionary) -> void:
 			if msg.get("code") == "tournament" or tab == "create" or tab == "page":
 				_creating = false
 				say(str(msg.get("text", msg.get("code", ""))))
+		"t_draft":
+			if page_id == null or TournamentBracket.key(msg.get("tournament")) != TournamentBracket.key(page_id):
+				return
+			var open := _drafting or (_overlay != null and _overlay.name == "DraftDialog")
+			draft = msg.draft if msg.get("draft") is Dictionary else {}
+			if draft.is_empty():  # all drafted
+				_drafting = false
+				if _overlay != null and _overlay.name == "DraftDialog":
+					close_overlay()
+					_build_page()
+				say(tr("Your decks are drafted"))
+			elif open and tab == "page":
+				show_draft()
 		"replay":
 			if str(msg.get("game", "")) == _want_replay and _want_replay != "":
 				_want_replay = ""
@@ -1467,14 +1696,17 @@ func _on_message(msg: Dictionary) -> void:
 # --- drawn pieces -------------------------------------------------------------------------------
 
 ## A rounded pill with text (a status badge, a chip): drawn at x, returns its right edge.
-static func pill(ci: Control, at: Vector2, text: String, col: Color, font_size := 15, solid := false) -> float:
+static func pill(ci: Control, at: Vector2, text: String, col: Color, font_size := 15, solid := false, icon := "") -> float:
 	var f := ci.get_theme_font("font", "Label")
-	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 22
 	var h := font_size + 13.0
+	var iw := h - 6 if icon != "" else 0.0  # an icon at the left (TournamentIcons)
+	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 22 + iw
 	var r := Rect2(at, Vector2(w, h))
 	var st := Palette.raw_box(col if solid else Color(col, 0.16), int(h / 2), col, 0 if solid else 2)
 	ci.draw_style_box(st, r)
-	ci.draw_string(f, at + Vector2(11, h / 2.0 + font_size * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("1a1208") if solid else col.lightened(0.25))
+	if icon != "":
+		TournamentIcons.paint(ci, icon, Rect2(at + Vector2(8, 3), Vector2(h - 6, h - 6)), col.lightened(0.25))
+	ci.draw_string(f, at + Vector2(11 + iw, h / 2.0 + font_size * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("1a1208") if solid else col.lightened(0.25))
 	return r.end.x
 
 
@@ -1505,20 +1737,24 @@ class ListRow:
 		draw_style_box(Palette.box(Color(0.1, 0.07, 0.045, 0.94) if not is_hovered() else Color(0.15, 0.1, 0.06, 0.96), 12,
 			Palette.SELECTED if joined else Color("6b5320"), 3 if joined else 2), r)
 		TournamentsView.Trophy.cup(self, Vector2(52, 52), 30, TournamentsView.status_color(str(e.get("status", ""))))
-		DeckTiles.text(self, Vector2(100, 38), str(e.get("name", "")), 24, Palette.ATTACK, minf(620, size.x - 330))
+		DeckTiles.text(self, Vector2(100, 38), str(e.get("name", "")), 24, Palette.ATTACK, minf(620, size.x - (460.0 if joined else 330.0)))
 		var by := TournamentsView._tr("by %s") % str(e.get("creator", "")) + "  ·  " + TournamentsView.pack_title(e)
 		DeckTiles.text(self, Vector2(100, 64), by, 16, Palette.MUTED, minf(620, size.x - 330))
 		var x := 100.0
-		x = TournamentsView.pill(self, Vector2(x, 72), TournamentsView.format_name(e), Color("c9a74a"), 14) + 8
-		x = TournamentsView.pill(self, Vector2(x, 72), TournamentsView.series_name(e), Color("c9a74a"), 14) + 8
-		x = TournamentsView.pill(self, Vector2(x, 72), TournamentsView._tr("%d / %d players") % [TournamentBracket.n(e.get("entrants")), TournamentBracket.n(e.get("max_players"))], Color("9fc4e8"), 14) + 8
-		if joined:
-			TournamentsView.pill(self, Vector2(x, 72), TournamentsView._tr("You are in"), Palette.SELECTED, 14, true)
+		var mode := TournamentIcons.mode_kind(e)
+		if mode != "":
+			x = TournamentsView.pill(self, Vector2(x, 72), TournamentsView.mode_name(e), Color("e8c36a"), 14, false, mode) + 8
+		x = TournamentsView.pill(self, Vector2(x, 72), TournamentsView.format_name(e), Color("c9a74a"), 14, false, TournamentIcons.format_kind(e)) + 8
+		x = TournamentsView.pill(self, Vector2(x, 72), TournamentsView.series_name(e), Color("c9a74a"), 14, false, str(TournamentsView.opt(e, "series", "conquest"))) + 8
+		x = TournamentsView.pill(self, Vector2(x, 72), TournamentsView._tr("%d / %d players") % [TournamentBracket.n(e.get("entrants")), TournamentBracket.n(e.get("max_players"))], Color("9fc4e8"), 14, false, "players") + 8
 		var st := str(e.get("status", ""))
 		var f := get_theme_font("font", "Label")
 		var badge := TournamentsView.status_name(st)
 		var bw := f.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 22
 		TournamentsView.pill(self, Vector2(size.x - 20 - bw, 14), badge, TournamentsView.status_color(st), 17, true)
+		if joined:  # (left of the status: the chips below are full)
+			var yin := TournamentsView._tr("You are in")
+			TournamentsView.pill(self, Vector2(size.x - 30 - bw - f.get_string_size(yin, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x - 22, 14), yin, Palette.SELECTED, 17, true)
 		var start := int(e.get("start_at", 0))
 		var when := TournamentsView.local_text(start)
 		if st != "running":
@@ -1563,10 +1799,16 @@ class PageHead:
 		var by := TournamentsView._tr("by %s") % str(t.get("creator", "")) + "  ·  " + TournamentsView.pack_title(t)
 		DeckTiles.text(self, Vector2(x, 32), by, 17, Palette.MUTED, 700 - x)
 		var y := 44.0
-		x = TournamentsView.pill(self, Vector2(74, y), TournamentsView.format_name(t), Color("c9a74a"), 14) + 8
-		x = TournamentsView.pill(self, Vector2(x, y), TournamentsView.series_name(t), Color("c9a74a"), 14) + 8
+		x = 74.0
+		var mode := TournamentIcons.mode_kind(t)
+		if mode != "":
+			x = TournamentsView.pill(self, Vector2(x, y), TournamentsView.mode_name(t), Color("e8c36a"), 14, false, mode) + 8
+		x = TournamentsView.pill(self, Vector2(x, y), TournamentsView.format_name(t), Color("c9a74a"), 14, false, TournamentIcons.format_kind(t)) + 8
+		x = TournamentsView.pill(self, Vector2(x, y), TournamentsView.series_name(t), Color("c9a74a"), 14, false, str(TournamentsView.opt(t, "series", "conquest"))) + 8
 		var k := TournamentsView.decks_needed(t)
-		TournamentsView.pill(self, Vector2(x, y), TournamentsView._tr("%d decks each") % k if k != 1 else TournamentsView._tr("One deck each"), Color("9fc4e8"), 14)
+		var each := (TournamentsView._tr("%d drafted decks each") % k if k != 1 else TournamentsView._tr("One drafted deck each")) if TournamentsView.is_arena(t) \
+			else (TournamentsView._tr("%d decks each") % k if k != 1 else TournamentsView._tr("One deck each"))
+		TournamentsView.pill(self, Vector2(x, y), each, Color("9fc4e8"), 14, false, "draft" if TournamentsView.is_arena(t) else "decks")
 
 
 ## A player in the list: the place (a medal, added as a child), the avatar, the name (the
@@ -1577,6 +1819,8 @@ class PlayerRow:
 	var me := ""
 	## Points and W–L shown (not before the bracket: nothing is played yet).
 	var scored := true
+	## An Arena tournament: the decks each drafts (its progress shown as pips); 0 else.
+	var drafts := 0
 
 	func _init() -> void:
 		flat = true
@@ -1598,6 +1842,13 @@ class PlayerRow:
 		DeckTiles.text(self, Vector2(102 + dx, 30 if sub != "" else size.y / 2.0 + 7), who, 20, col, 240)  # alone: in the middle
 		DeckTiles.text(self, Vector2(102 + dx, 52), sub, 14, Palette.MUTED, 240)
 		var x := 350.0
+		if drafts > 0 and not scored:  # the decks drafted so far, of drafts
+			var got := TournamentBracket.n(e.get("drafted"))
+			TournamentIcons.paint(self, "draft", Rect2(Vector2(x, size.y / 2.0 - 14), Vector2(28, 28)))
+			for i in drafts:
+				var c := Vector2(x + 44 + i * 22, size.y / 2.0)
+				draw_circle(c, 8, Palette.SELECTED if i < got else Color(0.25, 0.2, 0.15))
+			return
 		var decks = e.get("decks")
 		for d in decks if decks is Array else []:
 			if d is Dictionary and x < size.x - 120:
@@ -1721,37 +1972,83 @@ class Trophy:
 		ci.draw_rect(Rect2(c + Vector2(-8, 10) * s, Vector2(16, 4) * s), col)
 
 
-## The lock steps on a line: now (open), T−10 min (locked), T−1 min (seeded), T (the start);
-## the passed ones lit.
+## When things happen: each stage with its time and a live countdown to it (the passed ones lit), and what it brings,
+## a line each: the lock at T−10 min (rules, decks and the start frozen; open decklists shown; too few players:
+## closed), the draw at T−1 min (joining ends; an Arena tournament's drafts end), the start, then each round (played
+## one after another, no time of their own).
 class Timeline:
 	extends Control
-	var start := 0
+	var t := {}
 	var _second := 0
+
+	## [time ms (0: no fixed time), title, [lines]] of the stages.
+	static func steps(t: Dictionary) -> Array:
+		var start := int(TournamentsView.opt(t, "start_at", 0))
+		var lock := [TournamentsView._tr("Rules, decks and the start are frozen")]
+		if TournamentsView.opt(t, "deck_reveal", false) == true:
+			lock.append(TournamentsView._tr("Decklists open: everyone sees every deck"))
+		lock.append(TournamentsView._tr("Fewer than %d players: the tournament is closed") % int(TournamentsView.opt(t, "min_players", 2)))
+		var draw := [TournamentsView._tr("The bracket is drawn; joining and leaving close")]
+		if TournamentsView.is_arena(t):
+			draw.append(TournamentsView._tr("Drafting ends: unfinished drafts are finished at random"))
+		var out := [[start - TournamentsView.LOCK_MS, TournamentsView._tr("Locked in"), lock],
+			[start - TournamentsView.SEED_MS, TournamentsView._tr("Seeded"), draw],
+			[start, TournamentsView._tr("Start"), [TournamentsView._tr("The first matches begin")]]]
+		var rounds := int(TournamentsView.opt(t, "round", 0))
+		var planned := maxi(rounds, int(TournamentsView.opt(t, "rounds", 0)) if str(t.get("format", "")) == "swiss" else 0)
+		var now_round := 0
+		for m in TournamentBracket.matches_of(t):
+			if TournamentBracket.is_live(m):
+				now_round = maxi(now_round, int(m.get("round", 0)))
+		for r in range(2, planned + 1):
+			var when := TournamentsView._tr("Being played") if r == now_round else (TournamentsView._tr("Played") if r < now_round or str(t.get("status", "")) == "finished" else TournamentsView._tr("When the round before it ends"))
+			out.append([0, TournamentsView._tr("Round %d") % r, [when]])
+		return out
+
+	## A stage's height: its title and its lines.
+	static func step_height(st: Array) -> float:
+		return 34.0 + 20.0 * (st[2] as Array).size()
+
+	static func height(t: Dictionary) -> float:
+		var h := 10.0
+		for st in steps(t):
+			h += step_height(st)
+		return h
 
 	func _process(_d: float) -> void:
 		var s := TournamentsView.now_ms() / 1000
-		if s != _second:  # (the steps passed light up: once a second is enough)
+		if s != _second:  # (the countdowns and the steps passed: once a second is enough)
 			_second = s
 			queue_redraw()
 
 	func _draw() -> void:
 		var now := TournamentsView.now_ms()
-		var steps := [[start - TournamentsView.LOCK_MS, "Locked in", "Rules, decks and the start are frozen"],
-			[start - TournamentsView.SEED_MS, "Seeded", "The bracket is drawn; joining and leaving close"],
-			[start, "Start", "The first matches begin"]]
+		var all := steps(t)
 		var x := 20.0
-		var y0 := 22.0
-		var gap := (size.y - 30) / steps.size()
-		draw_line(Vector2(x, y0), Vector2(x, y0 + gap * (steps.size() - 1)), Color(0.5, 0.42, 0.3), 3)
-		for i in steps.size():
-			var st: Array = steps[i]
-			var done: bool = now >= int(st[0])
-			var y := y0 + gap * i
+		var y := 22.0
+		var f := get_theme_font("font", "Label")
+		var last := y
+		for i in all.size():
+			last = y
+			y += step_height(all[i]) if i < all.size() - 1 else 0.0
+		draw_line(Vector2(x, 22.0), Vector2(x, last), Color(0.5, 0.42, 0.3), 3)
+		y = 22.0
+		for st: Array in all:
+			var at := int(st[0])
+			var done: bool = at > 0 and now >= at
 			draw_circle(Vector2(x, y), 10, Palette.SELECTED if done else Color(0.3, 0.25, 0.18))
 			draw_arc(Vector2(x, y), 10, 0, TAU, 20, Palette.ATTACK, 2, true)
-			var head := TournamentsView.local_text(int(st[0])).right(5) + "  " + TournamentsView._tr(st[1])
-			DeckTiles.text(self, Vector2(x + 24, y + 2), head, 19, Palette.ATTACK if done else Palette.TEXT, size.x - 50)
-			DeckTiles.text(self, Vector2(x + 24, y + 24), TournamentsView._tr(st[2]), 15, Palette.MUTED, size.x - 50)
+			var head := (TournamentsView.local_text(at).right(5) + "  " if at > 0 else "") + str(st[1])
+			DeckTiles.text(self, Vector2(x + 24, y + 6), head, 19, Palette.ATTACK if done else Palette.TEXT, size.x - 190)
+			if at > 0:  # the live countdown, at the right
+				var left := TournamentsView._tr("in %s") % TournamentsView.left_text(at - now) if not done else TournamentsView._tr("done")
+				var lw := f.get_string_size(left, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+				DeckTiles.text(self, Vector2(size.x - 8 - lw, y + 6), left, 18, Palette.MUTED if done else Palette.SELECTED)
+			var ly := y + 28
+			for line in st[2]:
+				DeckTiles.text(self, Vector2(x + 24, ly), str(line), 14, Palette.MUTED, size.x - 40)
+				ly += 20
+			y += step_height(st)
 
 
 ## The top three on steps: the winner in the middle on the highest, gold, silver and bronze.

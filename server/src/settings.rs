@@ -16,12 +16,15 @@ pub const AUTOBOT_WAIT_MS: &str = "autobot_wait_ms";
 pub const INVITE_ONLY: &str = "signup_invite_only";
 /// How many days tournament chats and private messages are kept (0 = unlimited; `chat::cleanup`).
 pub const CHAT_KEEP_DAYS: &str = "chat_keep_days";
+/// Tournament bot games at once (the whole host's: main's row; `tournament::State::set_bot_games`).
+pub const TOUR_BOT_GAMES: &str = "tour_bot_games";
 
-fn default(key: &str) -> &'static str {
+fn default(key: &str) -> String {
     match key {
-        AUTOBOT_WAIT_MS => "30000",
-        CHAT_KEEP_DAYS => "14",
-        _ => "0",
+        AUTOBOT_WAIT_MS => "30000".into(),
+        CHAT_KEEP_DAYS => "14".into(),
+        TOUR_BOT_GAMES => crate::tournament::default_bot_games().to_string(),
+        _ => "0".into(),
     }
 }
 
@@ -40,7 +43,7 @@ pub async fn get(app: &App, sub: i64, key: &str) -> DbResult<String> {
     if let Some(v) = app.settings.lock().get(&(sub, key.to_string())) {
         return Ok(v.clone());
     }
-    let v = server_setting::Entity::find_by_id((sub, key.to_string())).one(&app.db).await?.map_or_else(|| default(key).to_string(), |r| r.value);
+    let v = server_setting::Entity::find_by_id((sub, key.to_string())).one(&app.db).await?.map_or_else(|| default(key), |r| r.value);
     app.settings.lock().insert((sub, key.to_string()), v.clone());
     Ok(v)
 }
@@ -54,23 +57,39 @@ pub async fn set(app: &App, sub: i64, key: &str, value: &str) -> DbResult<()> {
         .await?;
     app.settings.lock().insert((sub, key.to_string()), value.to_string());
     if sub == 0 {
-        apply(key, value);
+        apply(app, key, value);
     }
     Ok(())
 }
 
-fn apply(key: &str, value: &str) {
-    if key == AUTOBOT_WAIT_MS {
-        if let Ok(ms) = value.parse() {
-            crate::bots::auto::WAIT_MS.store(ms, Ordering::Relaxed);
+fn apply(app: &App, key: &str, value: &str) {
+    match key {
+        AUTOBOT_WAIT_MS => {
+            if let Ok(ms) = value.parse() {
+                crate::bots::auto::WAIT_MS.store(ms, Ordering::Relaxed);
+            }
         }
+        TOUR_BOT_GAMES => {
+            if let Ok(n) = value.parse() {
+                app.tour.set_bot_games(n);
+            }
+        }
+        _ => {}
     }
 }
 
-/// At start: the settings that live outside the cache (the auto-bots' wait).
+/// At start: the settings that live outside the cache (the auto-bots' wait; the tournament bot games, once set).
 pub async fn load(app: &App) -> DbResult<()> {
-    apply(AUTOBOT_WAIT_MS, &get(app, 0, AUTOBOT_WAIT_MS).await?);
+    apply(app, AUTOBOT_WAIT_MS, &get(app, 0, AUTOBOT_WAIT_MS).await?);
+    if server_setting::Entity::find_by_id((0, TOUR_BOT_GAMES.to_string())).one(&app.db).await?.is_some() {
+        apply(app, TOUR_BOT_GAMES, &get(app, 0, TOUR_BOT_GAMES).await?);
+    }
     Ok(())
+}
+
+/// Tournament bot games at once (`TOUR_BOT_GAMES`).
+pub async fn tour_bot_games(app: &App) -> DbResult<u64> {
+    Ok(get(app, 0, TOUR_BOT_GAMES).await?.parse().unwrap_or(2))
 }
 
 pub async fn autobot_wait_ms(app: &App, sub: i64) -> DbResult<u64> {

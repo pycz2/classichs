@@ -55,6 +55,7 @@ export function Settings () {
         <p class="small" style="margin: 14px 0 0"><a href="#/invites">Invite keys →</a></p>
       </${Card}>
       <${KeepTime} saved=${data.chat_keep_days} busy=${busy} save=${save} />
+      ${data.tour_bot_games != null && html`<${BotGames} data=${data} busy=${busy} save=${save} may=${can('limits.edit')} />`}
     </div>`}
   </div>`
 }
@@ -81,6 +82,25 @@ function KeepTime ({ saved, busy, save }) {
         ${value !== saved && html`<button type="button" class="btn ghost" onClick=${reset}>Undo</button>`}
         <button class="btn primary" disabled=${busy || value === saved}>Save</button>
       </div>
+    </form>
+  </${Card}>`
+}
+
+/** How many tournament bot games run at once (the host's CPU, shared by every sub-server: the super admin's). */
+function BotGames ({ data, busy, save, may }) {
+  const [n, setN] = useState(null) // being edited (null = as saved)
+  const saved = data.tour_bot_games
+  const v = Math.max(1, Math.min(256, Math.round(+(n ?? saved) || 1)))
+  return html`<${Card} title="Tournament bots">
+    <form class="form" onSubmit=${async (e) => { e.preventDefault(); await save({ tour_bot_games: v }); setN(null) }}>
+      <label>Tournament bot games at once
+        <span class="unit-input"><input type="number" min="1" max="256" value=${n ?? saved} disabled=${!may} onInput=${(e) => setN(e.target.value)} aria-label="Games" /><span>games</span></span>
+      </label>
+      <small>A tournament match with a bot starts only while fewer bot games than this are played; the bots think in as many places. Running games are not stopped: a lower number lets fewer new ones start. ${data.cpus} CPUs here; ${data.tour_bot_games_default} by default (half the CPUs, at least 2). Only the super admin changes it.</small>
+      ${may && html`<div class="form-actions">
+        ${n != null && v !== saved && html`<button type="button" class="btn ghost" onClick=${() => setN(null)}>Undo</button>`}
+        <button class="btn primary" disabled=${busy || n == null || v === saved}>Save</button>
+      </div>`}
     </form>
   </${Card}>`
 }
