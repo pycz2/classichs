@@ -1416,5 +1416,11 @@
 "Pictures and sounds": "Immagini e suoni",
 "Pictures and sounds for %s": "Immagini e suoni per %s",
 "Its game is not on this device: %s": "Il suo gioco non è su questo dispositivo: %s",
-"This server does not have the game for these pictures and sounds: upload the game first": "Questo server non ha il gioco di queste immagini e suoni: carica prima il gioco"
+"This server does not have the game for these pictures and sounds: upload the game first": "Questo server non ha il gioco di queste immagini e suoni: carica prima il gioco",
+"Hearth": "Focolare",
+"Runes": "Rune",
+"Dragon": "Drago",
+"Grove": "Boschetto",
+"Forge": "Fucina",
+"Tide": "Marea"
 }

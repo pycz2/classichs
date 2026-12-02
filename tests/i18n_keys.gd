@@ -75,6 +75,7 @@ static func collect() -> Array:
 	for k in ["triggers", "targets", "actions", "keywords"]:
 		tables.append_array(StudioEffects.catalog()[k].map(func(it): return it.label))
 	tables.append_array(Versions.FIELDS.map(func(f): return f[1]))
+	tables.append_array(CardBacks.LABELS.values())
 	for k in tables:
 		keys[k] = true
 	var out := keys.keys()

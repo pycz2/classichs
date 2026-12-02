@@ -14,7 +14,8 @@ builds it (`tools/build_packs.sh` does it with the other packs). This README is 
 - `versions/<id>/decks/*.json` (optional): the version's own ready decks (below).
 - `formats.json`: the Standard/Wild and Arena periods of the game (below).
 - `ranked.json`: the Ranked and Arena-run periods and the rank names (below).
-- `ui/`: the pack's own menu picture and library tile (they win over the base packs' pictures). Each version looks
+- `ui/`: the pack's own menu picture and library tile (they win over the base packs' pictures) and a card back per
+  expansion era, `back_<era>.webp` (tools/gen_card_backs.py; a version offers its era's and the earlier ones'). Each version looks
   like its base pack: the builder stores the base packs' ui/ pictures and `theme.json` that differ from the top's once
   in `ui/eras/<base>/` and names them in the version's `files` (docs/packs/format.md §13).
 - `media/eras-media.json` and the recipe's `media`: Classic ships as a **base** and a **media extension**

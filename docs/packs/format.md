@@ -633,6 +633,8 @@ version, from the launch to Rise of Shadows. Design: `docs/superpowers/specs/202
   keeps the first path and the manifest's top-level `files` names it for the others (`{"art/custom/AT_036t.webp":
   "art/custom/AT_035t.webp"}`); every reader (`linked` in tools/pack.py, `version_view` in pack.rs, `Pack.open`) sees
   the file at both paths.
+- An era's card back: `ui/back_<era>.webp` (a shared file, the card's shape, 360x510). A version offers the backs
+  of its own era and of every era before it in `versions` (the client's settings; ui/card_backs.gd).
 - **The view** of a version: the shared files and the files of `versions/<id>/` moved to the top, the shared files of
   its `files` at their places, with the manifest's `rules_hash` set to that version's. The engine, the client and the server read a view as a one-version pack. A
   version's `rules_hash` is §3's over its view; the manifest's `rules_hash` is the default version's; `content_hash`

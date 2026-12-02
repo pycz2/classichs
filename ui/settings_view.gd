@@ -79,9 +79,9 @@ func _build() -> void:
 	back_pick.name = "CardBack"
 	back_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var preview := CardBacks.Preview.new()
-	var back_names: Array = CardBacks.NAMES
+	var back_names: Array = CardBacks.NAMES + CardBacks.era_backs()  # (the expansions' of the version played)
 	for n in back_names:
-		back_pick.add_item(tr(CardBacks.LABELS[n]))
+		back_pick.add_item(CardBacks.label(n))
 	back_pick.select(maxi(0, back_names.find(Settings.data.card_back)))
 	preview.back = Settings.data.card_back
 	back_pick.item_selected.connect(func(i):

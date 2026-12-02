@@ -1416,5 +1416,11 @@
 "Pictures and sounds": "Obrazy i dźwięki",
 "Pictures and sounds for %s": "Obrazy i dźwięki do gry %s",
 "Its game is not on this device: %s": "Gry, do której są przeznaczone, nie ma na tym urządzeniu: %s",
-"This server does not have the game for these pictures and sounds: upload the game first": "Ten serwer nie ma gry do tych obrazów i dźwięków: najpierw wyślij grę"
+"This server does not have the game for these pictures and sounds: upload the game first": "Ten serwer nie ma gry do tych obrazów i dźwięków: najpierw wyślij grę",
+"Hearth": "Palenisko",
+"Runes": "Runy",
+"Dragon": "Smok",
+"Grove": "Gaj",
+"Forge": "Kuźnia",
+"Tide": "Przypływ"
 }
