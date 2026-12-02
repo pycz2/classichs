@@ -238,13 +238,13 @@ func _ready() -> void:
 		add_child(n)
 		var av := Avatar.node("", 36)  # (the picture left of the name, the rank on the side towards the board)
 		av.name = "Avatar%d" % i
-		av.position = Vector2(6, 680 if i == 0 else 4)
+		av.position = Vector2(12, own_name_at().y - 10 if i == 0 else 4)  # (the bottom one over the friends and report buttons)
 		av.visible = false
 		_avatars.append(av)
 		add_child(av)
 		var rk := HBoxContainer.new()
 		rk.name = "Rank%d" % i
-		rk.position = Vector2(44, 660 if i == 0 else 30)
+		rk.position = Vector2(52, own_name_at().y - 32 if i == 0 else 30)
 		rk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		rk.visible = false
 		var em := ServerView.RankEmblem.new()
@@ -1303,8 +1303,8 @@ static func own_name_at() -> Vector2:
 func _show_player(i: int, p: int) -> void:
 	_avatars[i].card = str(player_avatars[p]) if Avatar.valid(player_avatars[p]) else ""
 	_avatars[i].visible = _avatars[i].card != ""
-	_names[i].position.x = 44.0 if _avatars[i].visible else 12.0
-	_names[i].size.x = 92.0 if _avatars[i].visible else 124.0  # (the folded chat stands right of it)
+	_names[i].position.x = 52.0 if _avatars[i].visible else 12.0
+	_names[i].size.x = 84.0 if _avatars[i].visible else 124.0  # (the folded chat stands right of it)
 	var r = player_ranks[p]
 	_ranks[i].visible = r is Dictionary and not r.is_empty()
 	if _ranks[i].visible:

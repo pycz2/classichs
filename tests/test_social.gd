@@ -57,7 +57,11 @@ func test_shown_only_when_logged_in_and_on_every_screen() -> void:
 	var v: MatchView = m.start_match({"decks": [{"hero": "HERO_08", "cards": Decks.basic("MAGE")}, {"hero": "HERO_01", "cards": Decks.basic("WARRIOR")}], "seed": 1}, [false, true])
 	eq([s.in_match, s.button.position, report.position], [true, Vector2(12, 672), Vector2(88, 672)], "in a game too")
 	var name_r := Rect2(v._names[0].position, v._names[0].size)
-	check(name_r.end.y <= 672.0 and name_r.position.x == 12.0, "the player's name over them: %s" % name_r)
+	var pic: Control = v._avatars[0]
+	var left := pic.position.x if pic.visible else name_r.position.x  # (the picture left of the name, when there is one)
+	check(name_r.end.y <= 672.0 and left == 12.0, "the player's name over them: %s" % name_r)
+	check(not pic.visible or Rect2(pic.position, pic.size).end.y <= 672.0, "and the picture: %s" % Rect2(pic.position, pic.size))
+	check(not v._ranks[0].visible or v._ranks[0].position.y + 28.0 <= name_r.position.y + 1.0, "the rank over the name")
 	m.show_server()
 	eq(s.in_match, false, "back to the corner")
 	m.show_menu()
