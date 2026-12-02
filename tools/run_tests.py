@@ -12,7 +12,7 @@ run.gd's TEST_USER_DIR) and two limits: TEST_TIMEOUT seconds (default 600) and T
 200: a test that loops printing an error fills the disk in a minute); a process over either is stopped and the test
 it was on is named. Godot's log goes to the run's temporary folder, never to the shared user://logs. One summary at
 the end; the run's folders are removed unless something failed (then their paths are printed, and of each log only
-its last KEEP_LOG bytes are kept). Exit code 1 on any failure.
+its last KEEP_LOG bytes are kept; only the last KEEP_RUNS failed runs stay). Exit code 1 on any failure.
 """
 import argparse
 import json
@@ -30,6 +30,7 @@ TIMES = ROOT / "build/test_times.json"
 SMOKE_TIMEOUT = 15
 MAX_LOG = int(os.environ.get("TEST_MAX_LOG_MB") or 200) * 2**20  # one process's output (stdout and godot's log)
 KEEP_LOG = 5 * 2**20  # what is kept of each log of a failed run
+KEEP_RUNS = 3  # failed runs kept for a look (their logs and user:// folders); older ones are removed
 SUMMARY = re.compile(r"^(\d+) tests, (\d+) failed$")
 
 
@@ -80,6 +81,17 @@ def watch(shards, limit):
             elif s.size() > MAX_LOG:
                 s.stop(f"its output passed {MAX_LOG // 2**20} MiB")
         time.sleep(0.2)
+
+
+def prune(parent, keep=KEEP_RUNS, fresh=3600):
+    """Removes the folders of older failed runs in parent (classichs-tests-*): the newest `keep` stay, and any one
+    touched in the last `fresh` seconds (a run going on in another process)."""
+    runs = sorted((p for p in Path(parent).glob("classichs-tests-*") if p.is_dir()), key=lambda p: p.stat().st_mtime,
+                  reverse=True)
+    now = time.time()
+    for p in runs[keep:]:
+        if now - p.stat().st_mtime > fresh:
+            shutil.rmtree(p, ignore_errors=True)
 
 
 def trim(f, keep=KEEP_LOG):
@@ -195,6 +207,9 @@ def main():
             for f in logs.glob("*.log"):
                 trim(f)
             print(f"kept for a look: the logs {logs}" + (f", the user:// folders {user}" if user else ""))
+            prune(logs.parent)
+            if user:
+                prune(user.parent)
 
 
 if __name__ == "__main__":
