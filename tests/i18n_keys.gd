@@ -5,6 +5,8 @@ extends RefCounted
 
 const DIRS := ["res://game", "res://net", "res://ui", "res://studio"]
 static var _call := RegEx.create_from_string("(?:\\btr|TranslationServer\\.translate|\\b_t|\\b_tr)\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
+## Icons.button(kind, "Tip"…): the tooltip is translated inside
+static var _icon := RegEx.create_from_string("Icons\\.button\\([^,()]+,\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
 ## HistoryText._say(p, viewer, "You …", "Opponent …", args)
 static var _say := RegEx.create_from_string("_say\\([^,]+,\\s*[^,]+,\\s*\"((?:[^\"\\\\]|\\\\.)*)\",\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
 
@@ -17,6 +19,8 @@ static func collect() -> Array:
 				continue
 			var src := FileAccess.get_file_as_string(dir + "/" + f)
 			for m in _call.search_all(src):
+				keys[m.get_string(1).c_unescape()] = true
+			for m in _icon.search_all(src):
 				keys[m.get_string(1).c_unescape()] = true
 			for m in _say.search_all(src):
 				keys[m.get_string(1).c_unescape()] = true

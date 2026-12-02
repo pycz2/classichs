@@ -15,13 +15,103 @@ static func shapes(kind: String, rect: Rect2) -> Array:
 	if kind in CLASSES:
 		p.circle(0.5, 0.5, 0.48, GOLD.darkened(0.25))
 		p.circle(0.5, 0.5, 0.43, Palette.of_class(kind).darkened(0.15))
-	p.call("i_" + kind.to_lower())
+	if p.has_method("i_" + kind.to_lower()):
+		p.call("i_" + kind.to_lower())
+	else:  # a kind not drawn yet: a plain placeholder
+		p.circle(0.5, 0.5, 0.36, GOLD)
+		p.circle(0.5, 0.5, 0.26, DARK)
 	return p.out
+
+
+## An icon button: the icon alone, with a translated tooltip and accessible name, so it says the same in every
+## language and keeps its width. `tip` is the English text (data/i18n).
+static func button(kind: String, tip: String, size := 40) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(size, size)
+	b.tooltip_text = TranslationServer.translate(tip)
+	b.accessibility_name = b.tooltip_text
+	attach(b, kind, size * 0.7).name = "Icon"
+	return b
+
+
+static var _textures := {}  # "<kind>|<size>|<theme gold>" -> Texture2D
+
+
+## An icon as a size x size texture (tabs, menus' items, Button.icon): the shapes rasterized in code,
+## a class crest's emblem, or "set:<set key>" (CardText.set_key): the active pack's mark of that set.
+static func texture(kind: String, size: int) -> Texture2D:
+	var key := "%s|%d|%s|%s" % [kind, size, Palette.ui(GOLD).to_html(), CardDb.pack().path if CardDb.pack() else ""]
+	if not _textures.has(key):
+		var pic: Texture2D = Packs.set_mark(kind.substr(4)) if kind.begins_with("set:") else null
+		if kind in CLASSES:
+			pic = Sprites.get_tex("class_" + kind)
+		var img: Image
+		if pic:
+			img = pic.get_image()
+			img.convert(Image.FORMAT_RGBA8)
+			var k := float(size) / maxi(img.get_width(), img.get_height())
+			img.resize(maxi(1, roundi(img.get_width() * k)), maxi(1, roundi(img.get_height() * k)), Image.INTERPOLATE_LANCZOS)
+			var sq := Image.create(size, size, false, Image.FORMAT_RGBA8)
+			sq.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), (Vector2i(size, size) - img.get_size()) / 2)
+			img = sq
+		else:
+			img = _raster(kind, size)
+		_textures[key] = ImageTexture.create_from_image(img)
+	return _textures[key]
+
+
+## Fills the shapes on a 4x bigger image and shrinks it: smooth edges without a viewport (works headless too).
+static func _raster(kind: String, size: int) -> Image:
+	var n := size * 4
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for s in shapes(kind, Rect2(0, 0, n, n)):
+		match s[0]:
+			"circle":
+				var pts := PackedVector2Array()
+				for i in 48:
+					pts.append(s[1] + Vector2.from_angle(TAU * i / 48.0) * s[2])
+				_fill(img, pts, Palette.ui(s[3]))
+			"poly":
+				_fill(img, s[1], Palette.ui(s[2]))
+			"line":
+				var d: Vector2 = (s[2] - s[1]).normalized().orthogonal() * s[4] / 2.0
+				_fill(img, PackedVector2Array([s[1] + d, s[2] + d, s[2] - d, s[1] - d]), Palette.ui(s[3]))
+	img.fix_alpha_edges()  # the colour under the transparent edge, so shrinking leaves no dark fringe
+	img.shrink_x2()
+	img.shrink_x2()
+	return img
+
+
+## A polygon (even-odd) filled row by row, over what is there.
+static func _fill(img: Image, pts: PackedVector2Array, col: Color) -> void:
+	var top := INF
+	var bottom := -INF
+	for v in pts:
+		top = minf(top, v.y)
+		bottom = maxf(bottom, v.y)
+	for y in range(maxi(0, floori(top)), mini(img.get_height(), ceili(bottom) + 1)):
+		var yc := y + 0.5
+		var xs := []
+		for i in pts.size():
+			var a := pts[i]
+			var b := pts[(i + 1) % pts.size()]
+			if (a.y <= yc) != (b.y <= yc):
+				xs.append(a.x + (yc - a.y) / (b.y - a.y) * (b.x - a.x))
+		xs.sort()
+		for i in range(0, xs.size() - 1, 2):
+			var x0 := clampi(roundi(xs[i]), 0, img.get_width())
+			var x1 := clampi(roundi(xs[i + 1]), 0, img.get_width())
+			if x1 > x0:
+				img.fill_rect(Rect2i(x0, y, x1 - x0, 1), col)
 
 
 static func paint(ci: CanvasItem, kind: String, rect: Rect2) -> void:
 	if kind in CLASSES and Sprites.draw(ci, "class_" + kind, rect.get_center(), minf(rect.size.x, rect.size.y)):
 		return  # the generated emblem
+	if kind.begins_with("set:"):  # a set's mark (or the placeholder when the pack has none)
+		var side := minf(rect.size.x, rect.size.y)
+		ci.draw_texture_rect(texture(kind, maxi(8, int(side))), Rect2(rect.get_center() - Vector2(side, side) / 2.0, Vector2(side, side)), false)
+		return
 	if not kind in CLASSES and Decks.hero(kind) != "":  # a pack's own class: its champion in a gold ring
 		var side := minf(rect.size.x, rect.size.y)
 		var c := rect.get_center()
