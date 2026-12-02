@@ -190,7 +190,7 @@
     {"hero": "HERO_07", "mana": 10, "max_mana": 10, "hand": ["UNG_829t1"], "deck": ["VAN_CS2_120", "VAN_CS2_120", "VAN_CS2_120"]},
     {"hero": "HERO_01", "deck": ["VAN_CS2_120", "VAN_CS2_120", "VAN_CS2_120"]}]},
    "steps": [{"do": "play", "card": {"side": 0, "zone": "hand", "index": 0}}, {"do": "end_turn"}],
-   "check": [{"count": {"side": 0, "zone": "board"}, "is": 3}, {"at": {"side": 0, "zone": "board", "index": 0}, "card": "UNG_829t2"}]
+   "check": [{"count": {"side": 0, "zone": "board"}, "is": 3}, {"at": {"side": 0, "zone": "board", "index": 0}, "card": "UNG_829t3"}, {"at": {"side": 0, "zone": "board", "index": 1}, "card": "UNG_829t2"}, {"at": {"side": 0, "zone": "board", "index": 2}, "card": "UNG_829t3"}]
   }
  ],
  "UNG_954": [

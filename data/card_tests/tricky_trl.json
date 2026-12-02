@@ -69,10 +69,10 @@
   {
    "kind": "tricky",
    "title": "Sightless Ranger: Rush into Overkill",
-   "expect": "Played and sent at the Wisp at once, it overkills it: two 1/1 Bats.",
+   "expect": "Played and sent at the Wisp at once, it overkills it: two 1/1 Bats, one on each side of it.",
    "scene": {"current": 0, "players": [{"hero": "HERO_05", "mana": 10, "max_mana": 10, "hand": ["TRL_020"], "deck": ["VAN_CS2_120", "VAN_CS2_120", "VAN_CS2_120", "VAN_CS2_120"]}, {"hero": "HERO_08", "board": ["VAN_CS2_231"], "deck": ["VAN_CS2_120", "VAN_CS2_120", "VAN_CS2_120", "VAN_CS2_120"]}]},
    "steps": [{"do": "play", "card": {"side": 0, "zone": "hand", "index": 0}}, {"do": "attack", "attacker": {"side": 0, "zone": "board", "index": 0}, "defender": {"side": 1, "zone": "board", "index": 0}}],
-   "check": [{"count": {"side": 0, "zone": "board"}, "is": 3}, {"at": {"side": 0, "zone": "board", "index": 1}, "card": "TRL_020t"}]
+   "check": [{"count": {"side": 0, "zone": "board"}, "is": 3}, {"at": {"side": 0, "zone": "board", "index": 0}, "card": "TRL_020t"}, {"at": {"side": 0, "zone": "board", "index": 1}, "card": "TRL_020"}, {"at": {"side": 0, "zone": "board", "index": 2}, "card": "TRL_020t"}]
   }
  ],
  "TRL_542": [
