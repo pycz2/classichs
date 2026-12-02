@@ -210,3 +210,22 @@ func test_the_picture_plans_of_a_big_pack_take_a_moment() -> void:
 	check(ms < 3000, "the plans of %d cards took %d ms" % [CardDb.all_ids().size(), ms])
 	eq(Art._designs.size(), CardDb.all_ids().size(), "every card planned")
 	_classic()
+
+
+## A pack names Poisonous POISONOUS (its engine POISON): the minion shows the Poisonous mark and keyword box, and
+## so does one that gained it (Toxmonger gives it; it is not Poisonous itself).
+func test_a_poisonous_minion_shows_its_mark() -> void:
+	var cobra := _view({"hero": "HERO_08", "board": ["VAN_EX1_170"]})
+	check(cobra._views[cobra.g.players[0].board[0].id].marks().has("poison"), "Classic's Emperor Cobra")
+	cobra.free()
+	if not _gil():
+		return
+	eq(KeywordTips.keywords_of("GIL_562").has("POISONOUS"), true, "Vilebrood Skitterer is Poisonous")
+	var v := _view({"hero": "HERO_08", "board": ["GIL_562", YETI, "GIL_607"]})
+	var board: Array = v.g.players[0].board
+	check(v._views[board[0].id].marks().has("poison"), "its mark: %s" % [v._views[board[0].id].marks()])
+	check(not v._views[board[2].id].marks().has("poison"), "Toxmonger gives it, it is not Poisonous itself")
+	v._views[board[1].id].s.tags["POISONOUS"] = true
+	check(v._views[board[1].id].marks().has("poison"), "a minion that gained it")
+	v.free()
+	_classic()

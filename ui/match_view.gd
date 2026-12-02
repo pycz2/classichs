@@ -2574,7 +2574,7 @@ func _step_fx(st: Dictionary, before: Dictionary) -> void:
 		if src < 0 or went_off.has(src) or not _views.get(src) is MinionView or _stage_events.any(func(e): return e.type == "play" and e.entity == src):
 			continue
 		var m := g.ent(src)
-		if m and not m.silenced and (Rules.hooks(m.card_id).has("on") or KeywordTips.keywords_of(m.card_id).has("POISONOUS")):
+		if m and not m.silenced and (Rules.hooks(m.card_id).has("on") or (_views[src] as MinionView).marks().has("poison")):
 			went_off[src] = true
 			(_views[src] as MinionView).pop("mark")
 	if went_off.keys().any(func(s): return not own_trigger.get(s, false)):
