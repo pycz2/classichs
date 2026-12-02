@@ -79,7 +79,27 @@ func _build() -> void:
 	back_pick.name = "CardBack"
 	back_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var preview := CardBacks.Preview.new()
+	preview.name = "CardBackSwatch"
 	var back_names: Array = CardBacks.NAMES + CardBacks.era_backs()  # (the expansions' of the version played)
+	var large := CardBacks.Preview.new()  # the hovered back, large: the swatch's (a finger held on it) or the list's
+	large.name = "CardBackLarge"
+	large.custom_minimum_size = Vector2(120, 170)
+	large.top_level = true
+	large.z_index = 10
+	large.hide()
+	add_child(large)
+	preview.mouse_filter = Control.MOUSE_FILTER_PASS
+	preview.mouse_entered.connect(func(): _show_back(large, preview.back, preview.get_global_rect()))
+	preview.mouse_exited.connect(large.hide)
+	preview.gui_input.connect(func(e):
+		if e is InputEventScreenTouch:
+			if e.pressed:
+				_show_back(large, preview.back, preview.get_global_rect())
+			else:
+				large.hide())
+	var list := back_pick.get_popup()
+	list.id_focused.connect(func(i): _show_back(large, back_names[i], Rect2(list.position, list.size)))
+	list.popup_hide.connect(large.hide)
 	for n in back_names:
 		back_pick.add_item(CardBacks.label(n))
 	back_pick.select(maxi(0, back_names.find(Settings.data.card_back)))
@@ -151,6 +171,17 @@ static func pack_set_name(pack: Pack, entry: Dictionary) -> String:
 func _row(grid: GridContainer, text: String, control: Control) -> void:
 	grid.add_child(Palette.label(text, 20))
 	grid.add_child(control)
+
+
+## Shows a back large beside the rect it was hovered in (at its right, else at its left), kept on screen.
+func _show_back(large: CardBacks.Preview, back_name: String, by: Rect2) -> void:
+	large.back = back_name
+	large.size = large.custom_minimum_size
+	var screen := get_viewport_rect().size
+	var x := by.end.x + 12 if by.end.x + 12 + large.size.x <= screen.x else by.position.x - 12 - large.size.x
+	large.position = Vector2(x, by.get_center().y - large.size.y / 2).clamp(Vector2.ZERO, screen - large.size)
+	large.show()
+	large.queue_redraw()
 
 
 func _store(key: String, value: Variant) -> void:
