@@ -16,6 +16,8 @@ var screen: Control
 var mode := ""
 ## The UI watch debug mode (tools/ui_watch.gd, docs/ui-watch.md), only under `-- --ui-watch`.
 var ui_watch: Node
+## The shown screen's open call [name, args] (none for a match or a replay): a way back to it.
+var _nav := []
 
 
 func _ready() -> void:
@@ -101,6 +103,7 @@ func _set_screen(s: Control, nav := "", args := []) -> void:
 		screen.queue_free()
 		screen.get_parent().remove_child(screen)
 	screen = s
+	_nav = [nav, args] if nav != "" else []
 	add_child(s)
 	if not (s is MatchView or s is ReplayView):
 		Sound.match_left()  # (the screens that play no music of their own: the menu's after a match)
@@ -453,6 +456,8 @@ func _start_server_link() -> void:
 	social = Social.new()
 	social.name = "Social"
 	add_child(social)
+	social.edit_decks.connect(func():  # from the invite's deck window over any screen: back to that screen
+		show_collection(Callable(self, _nav[0]).bindv(_nav[1]) if _nav else Callable()))
 	add_child(ReportView.Corner.new(social))  # "Report a problem" beside the friends button, on every screen
 	tournament_panel = TournamentPanel.new()
 	add_child(tournament_panel)
@@ -716,6 +721,7 @@ func show_tournaments(id: Variant = null) -> TournamentsView:
 	t.link = server_link
 	t.page_id = id
 	t.back.connect(show_game_menu.bind("multi"))
+	t.edit_decks.connect(func(): show_collection(show_tournaments.bind(t.page_id)))
 	t.replay_ready.connect(func(data: Dictionary): open_replay(data, t.page_id))
 	_set_screen(t, "show_tournaments", [id])
 	return t

@@ -15,6 +15,8 @@ extends Control
 ## left under the other blocks, and a countdown to each stage.
 
 signal back
+## The deck choice's way to the Collection (§3): main opens it, its Back comes to this tournament.
+signal edit_decks
 ## A finished game's replay arrived (`replay` data): main opens it (part B's ReplayView).
 signal replay_ready(data: Dictionary)
 
@@ -1216,6 +1218,7 @@ func _build_picker(change: bool, n: int, all: Array) -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(sp)
+	_icon("collection", tr("Collection: create or import a deck"), "EditDecks", func(): edit_decks.emit(), 56, row)
 	_btn(tr("Cancel"), "PickCancel", close_overlay, 200, 56, row)
 	var ok := _btn(tr("Save decks") if change else tr("Take part"), "PickOk", send_decks.bind(change), 240, 56, row)
 	ok.disabled = chosen.size() != n
