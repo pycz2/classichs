@@ -1416,5 +1416,9 @@
 "Pictures and sounds": "Obrazy i dźwięki",
 "Pictures and sounds for %s": "Obrazy i dźwięki do gry %s",
 "Its game is not on this device: %s": "Gry, do której są przeznaczone, nie ma na tym urządzeniu: %s",
-"This server does not have the game for these pictures and sounds: upload the game first": "Ten serwer nie ma gry do tych obrazów i dźwięków: najpierw wyślij grę"
+"This server does not have the game for these pictures and sounds: upload the game first": "Ten serwer nie ma gry do tych obrazów i dźwięków: najpierw wyślij grę",
+"This card is not in Standard: make the deck Wild to add it": "Tej karty nie ma w formacie Standardowym: zmień talię na Dziką, aby ją dodać",
+"Wild deck": "Talia Dzika",
+"Standard deck": "Talia Standardowa",
+"A Wild deck: it can't be played in Standard": "Talia Dzika: nie można nią grać w formacie Standardowym"
 }

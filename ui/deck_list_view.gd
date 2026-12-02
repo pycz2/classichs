@@ -330,7 +330,7 @@ func server_id(d: Deck) -> int:
 
 ## Sends the deck to the server (an update by its id, or a new one with a ref).
 func _push(d: Deck) -> void:
-	var msg := {"t": "deck_save", "deck": {"name": d.name, "hero": d.hero, "cards": Array(d.cards)}}
+	var msg := {"t": "deck_save", "deck": {"name": d.name, "hero": d.hero, "cards": Array(d.cards), "format": d.format}}
 	if server_id(d) > 0:
 		msg["id"] = server_id(d)
 	elif _pending.values().has(d):
@@ -343,7 +343,7 @@ func _push(d: Deck) -> void:
 
 
 static func _same(d: Deck, sd: Dictionary) -> bool:
-	return JSON.stringify([d.name, d.hero, d.cards]) == JSON.stringify([sd.get("name"), sd.get("hero"), sd.get("cards")])
+	return JSON.stringify([d.name, d.hero, d.cards, d.format]) == JSON.stringify([sd.get("name"), sd.get("hero"), sd.get("cards"), sd.get("format", d.format)])
 
 
 func _on_server(msg: Dictionary) -> void:

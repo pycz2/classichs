@@ -53,6 +53,35 @@ static func attach(b: Button, kind: String, side := 30.0) -> IconView:
 	return v
 
 
+## PLACEHOLDER of contract 1 (0.78 part C, until part A lands the real ones: take part A's on a merge).
+static func button(kind: String, tip: String, size := 40) -> Button:
+	var b := Button.new()
+	b.name = kind.to_pascal_case()
+	b.tooltip_text = tip
+	b.custom_minimum_size = Vector2(size, size)
+	b.focus_mode = Control.FOCUS_NONE
+	b.icon = texture(kind, int(size * 0.6))
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return b
+
+
+## PLACEHOLDER of contract 1 (part C): a plain ring for every kind.
+static func texture(_kind: String, size: int) -> Texture2D:
+	if _rings.has(size):
+		return _rings[size]
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y in size:
+		for x in size:
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(Vector2(size, size) / 2.0)
+			if d > size * 0.28 and d < size * 0.45:
+				img.set_pixel(x, y, GOLD)
+	_rings[size] = ImageTexture.create_from_image(img)
+	return _rings[size]
+
+
+static var _rings := {}
+
+
 class _Pen:
 	var sq: Rect2
 	var out := []

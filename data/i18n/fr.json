@@ -1416,5 +1416,9 @@
 "Pictures and sounds": "Images et sons",
 "Pictures and sounds for %s": "Images et sons pour %s",
 "Its game is not on this device: %s": "Le jeu correspondant n’est pas sur cet appareil : %s",
-"This server does not have the game for these pictures and sounds: upload the game first": "Ce serveur n'a pas le jeu de ces images et sons : envoyez d'abord le jeu"
+"This server does not have the game for these pictures and sounds: upload the game first": "Ce serveur n'a pas le jeu de ces images et sons : envoyez d'abord le jeu",
+"This card is not in Standard: make the deck Wild to add it": "Cette carte n'est pas en Standard : passez le deck en Libre pour l'ajouter",
+"Wild deck": "Deck Libre",
+"Standard deck": "Deck Standard",
+"A Wild deck: it can't be played in Standard": "Un deck Libre : il ne peut pas être joué en Standard"
 }

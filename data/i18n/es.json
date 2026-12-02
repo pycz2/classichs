@@ -1416,5 +1416,9 @@
 "Pictures and sounds": "Imágenes y sonidos",
 "Pictures and sounds for %s": "Imágenes y sonidos para %s",
 "Its game is not on this device: %s": "Su juego no está en este dispositivo: %s",
-"This server does not have the game for these pictures and sounds: upload the game first": "Este servidor no tiene el juego de estas imágenes y sonidos: sube primero el juego"
+"This server does not have the game for these pictures and sounds: upload the game first": "Este servidor no tiene el juego de estas imágenes y sonidos: sube primero el juego",
+"This card is not in Standard: make the deck Wild to add it": "Esta carta no es del formato Estándar: convierte el mazo en Salvaje para añadirla",
+"Wild deck": "Mazo Salvaje",
+"Standard deck": "Mazo Estándar",
+"A Wild deck: it can't be played in Standard": "Un mazo Salvaje: no se puede jugar en Estándar"
 }

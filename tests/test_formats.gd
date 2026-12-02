@@ -100,9 +100,73 @@ func test_the_cards_and_decks_of_each_format() -> void:
 	eq([Rules.deck_error(d, "wild"), Rules.deck_error(d)], ["", ""], "and takes it in Wild")
 	eq(Rules.validate(d, "standard"), str(TranslationServer.translate("This deck has cards that are not in this format")), "translated")
 	var row := DeckTiles.DeckRow.new(wild)
-	check(row._tag().contains(tr("Wild")), "its tile says Wild")
+	eq(row.format_tip(), tr("Wild deck"), "its tile shows Wild")
 	row.free()
 	_teardown()
+
+
+## Contract 2: a deck has its format; a Standard deck takes only Standard cards, Make Wild is one-way, a Wild deck is
+## Standard again only with Standard cards alone; the dictionary carries it.
+func test_a_deck_keeps_its_format() -> void:
+	_setup()
+	var basic := Decks.basic("MAGE", "standard")
+	var d := _deck("Std", basic.slice(0, 29))
+	eq(d.format, "standard", "Standard cards: a Standard deck")
+	check(d.can_add("FP1_002") != "", "a Standard deck refuses a Naxxramas card")
+	eq(d.add("FP1_002"), d.can_add("FP1_002"), "not added")
+	eq(d.cards.size(), 29, "still 29")
+	d.make_wild()
+	eq([d.format, d.wild_only()], ["wild", true], "made Wild")
+	eq(d.add("FP1_002"), "", "now it takes it")
+	eq(Deck.from_dict(d.to_dict()).format, "wild", "kept in its dictionary")
+	eq(d.to_dict().format, "wild", "as format")
+	check(not d.make_standard() and d.format == "wild", "a Wild card in it: it stays Wild")
+	d.remove("FP1_002")
+	check(d.make_standard() and d.format == "standard", "Standard cards alone: Standard again")
+	var made := _deck("Made", basic.slice(0, 10))
+	made.make_wild()
+	eq(Deck.from_dict(made.to_dict()).format, "wild", "a Wild deck of Standard cards stays Wild")
+	eq(Deck.from_dict({"hero": d.hero, "cards": ["FP1_002"], "format": "standard"}).format, "wild", "a Standard deck with a Wild card is Wild")
+	eq(Deck.from_dict({"hero": d.hero, "cards": basic}).format, "standard", "an old deck: by its cards")
+	var arena := Deck.from_dict({"hero": d.hero, "cards": ["FP1_002"], "arena": true})
+	check(not arena.to_dict().has("format") and not arena.wild_only(), "an Arena deck has none")
+	eq(Decks.templates().map(func(t): return t.format).filter(func(f): return f not in ["standard", "wild"]), [], "templates are marked")
+	_teardown()
+
+
+## An old decks file (no formats) gets each deck's format once, from its cards, and keeps it.
+func test_old_decks_get_their_format_once() -> void:
+	_setup()
+	var basic := Decks.basic("MAGE", "standard")
+	DeckStore.write(DeckStore.file(), [{"name": "S", "hero": Decks.hero("MAGE"), "cards": basic},
+		{"name": "W", "hero": Decks.hero("MAGE"), "cards": ["FP1_002"]}])
+	eq(DeckStore.load_all().map(func(d): return d.format), ["standard", "wild"], "by their cards")
+	var kept: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DeckStore.file()))
+	eq(kept.decks.map(func(d): return d.get("format")), ["standard", "wild"], "written into the file")
+	_teardown()
+
+
+## Decks.format_of reads another pack's formats; a game with one format has Standard decks only.
+func test_format_of_any_pack() -> void:
+	_setup()
+	var p := Packs.active()
+	Packs.set_active(Packs.all().filter(func(x): return x.id() == "classic-2014")[0])
+	eq([Decks.format_of(["VAN_CS2_182"], p), Decks.format_of(["VAN_CS2_182", "FP1_002"], p), Decks.format_of(["VAN_CS2_029"], p)],
+		["standard", "wild", "wild"], "the test pack's Standard: no Naxxramas card, no Fireball")
+	eq(Decks.format_of(["FP1_002"], Packs.active()), "standard", "one format: Standard")
+	_teardown()
+
+
+## The vines of a Wild deck: drawn on a canvas item, or as a node over a rect.
+func test_the_wild_frame() -> void:
+	var node: Control = DeckFrames.wild(Rect2(10, 20, 300, 68))
+	check(node is Control and node.position == Vector2(10, 20) and node.size == Vector2(300, 68), "a node over the rect")
+	eq(node.mouse_filter, Control.MOUSE_FILTER_IGNORE, "it takes no clicks")
+	node.free()
+	var r := Rect2(0, 0, 100, 50)
+	eq([DeckFrames._along(r, 10), DeckFrames._along(r, 120), DeckFrames._along(r, 200), DeckFrames._along(r, 290)],
+		[[Vector2(10, 0), Vector2.UP], [Vector2(100, 20), Vector2.RIGHT], [Vector2(50, 50), Vector2.DOWN], [Vector2(0, 10), Vector2.LEFT]],
+		"the vine goes round the edge, leaves turned outwards")
 
 
 func test_training_in_standard_or_wild() -> void:

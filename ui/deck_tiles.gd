@@ -95,10 +95,18 @@ class DeckRow:
 		_hero.position = Vector2(58, 36)
 		_hero.size = Vector2(minf(_hero.label.get_minimum_size().x, room), 22)
 
-	## An unfinished deck: how full it is; a Wild deck (a game with Standard and Wild): Wild.
+	## An unfinished deck: how full it is.
 	func _tag() -> String:
-		var full := "  %d/%d" % [deck.cards.size(), Deck.SIZE] if deck.cards.size() < deck.goal() else ""
-		return full + ("  " + tr("Wild") if deck.wild_only() else "")
+		return "  %d/%d" % [deck.cards.size(), Deck.SIZE] if deck.cards.size() < deck.goal() else ""
+
+	## A game with Standard and Wild: the deck's format, shown by its icon (and the vines of a Wild deck).
+	func format_tip() -> String:
+		if deck.arena or CardDb.formats().size() < 2:
+			return ""
+		return tr("Wild deck") if deck.wild_only() else tr("Standard deck")
+
+	func _get_tooltip(_at: Vector2) -> String:
+		return tooltip_text if tooltip_text != "" else format_tip()
 
 	func _draw() -> void:
 		var r := Rect2(Vector2(2, 2), size - Vector2(4, 4))
@@ -106,7 +114,7 @@ class DeckRow:
 		draw_style_box(Palette.box(Palette.of_class(cls).darkened(0.5), 12), r)
 		DeckTiles.strip(self, r.grow(-3), deck.hero, 0.3)
 		Icons.paint(self, cls, Rect2(Vector2(10, 14), Vector2(40, 40)))
-		DeckTiles.text(self, Vector2(60, 29), deck.name, 19, Color("f4ead5"), size.x - 70)
+		DeckTiles.text(self, Vector2(60, 29), deck.name, 19, Color("f4ead5"), size.x - (104 if format_tip() != "" else 70))
 		var n := deck.cards.size()
 		var tag := _tag()
 		if tag != "":
@@ -117,6 +125,10 @@ class DeckRow:
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * n / deck.goal(), bar.size.y)), Frames.GOLD)
 		var edge := Color("c9a74a", 0.7) if is_hovered() else Color(0, 0, 0, 0)
 		draw_style_box(Palette.box(Color(0, 0, 0, 0), 12, edge, 3), r)
+		if format_tip() != "":
+			if deck.wild_only():
+				DeckFrames.wild(self, r)
+			draw_texture_rect(Icons.texture(deck.format, 22), Rect2(Vector2(size.x - 32, 8), Vector2(22, 22)), false)
 
 
 ## How full a deck is, behind its "n / 30" count.
