@@ -1,7 +1,7 @@
 extends TestCase
 ## The tournament chats (ui/chat_panel.gd) against a FakeLink: the history, new messages, deleted
 ## lines, the admin and creator marks, the read-only state, the moderator's delete, and the
-## tournaments screen subscribing to its channels ("tournaments", "t:<id>") and leaving them.
+## tournaments screen subscribing to its channels ("tournaments/<rules_hash>", "t:<id>") and leaving them.
 
 const ME := {"user": "anna", "tag": null, "arena": null, "season": "2026-11", "rank": {}}
 
@@ -142,30 +142,28 @@ func test_tournaments_screen_subscribes_and_leaves() -> void:
 	v.page_ms = 0
 	root().add_child(v)
 	var l := v.link as FakeLink
-	eq(l.of("chat_sub"), [{"t": "chat_sub", "channel": "tournaments"}], "the list subscribes to the common channel")
+	var list := "tournaments/" + Packs.active().rules_hash()
+	eq(l.of("chat_sub"), [{"t": "chat_sub", "channel": list}], "the list subscribes to the sub-game's channel")
 	var chat := v.find_child("Chat", true, false) as ChatPanel
 	check(chat != null and chat.is_visible_in_tree(), "the chat beside the list")
 	v.show_tab("finished")
 	eq(l.of("chat_sub").size(), 1, "the other tabs keep the channel")
 	v.open_page(7)
-	eq(l.of("chat_unsub"), [{"t": "chat_unsub", "channel": "tournaments"}], "a page leaves the common channel")
+	eq(l.of("chat_unsub"), [{"t": "chat_unsub", "channel": list}], "a page leaves the list's channel")
 	eq(l.of("chat_sub").back(), {"t": "chat_sub", "channel": "t:7"}, "and joins its own")
 	var t: Dictionary = load("res://tests/test_tournaments.gd").full("swiss", 4)
 	l.dispatch({"t": "tournament", "tournament": t})
-	var tab := v.find_child("Tab_chat", true, false) as Button
-	check(tab != null, "the page's Chat tab")
-	check(not chat.is_visible_in_tree(), "the overview hides the chat")
-	l.dispatch({"t": "chat_msg", "channel": "t:7", "msg": msg(1, "bob", "hi")})
-	eq(tab.text, tr("Chat") + " (1)", "a message not seen counted on the tab")
-	if tab:
-		tab.pressed.emit()
-	check(v.find_child("Chat", true, false).is_visible_in_tree(), "the chat tab shows the chat")
+	check(v.find_child("Tab_chat", true, false) == null, "no Chat tab (0.78)")
+	check(chat.is_visible_in_tree(), "the Overview shows the chat at the right")
+	(v.find_child("Tab_bracket", true, false) as Button).pressed.emit()
+	check(not chat.is_visible_in_tree(), "the bracket hides it")
+	(v.find_child("Tab_overview", true, false) as Button).pressed.emit()
 	t["ended"] = float(TournamentsView.now_ms() - 20 * 60 * 1000)
 	l.dispatch({"t": "tournament", "tournament": t})
 	check(not chat.find_child("ChatInput", true, false).is_visible_in_tree(), "the push's end closes the chat")
 	v._go_back()
 	eq(l.of("chat_unsub").back(), {"t": "chat_unsub", "channel": "t:7"}, "back to the list leaves the page's channel")
-	eq(l.of("chat_sub").back(), {"t": "chat_sub", "channel": "tournaments"}, "and joins the common one")
+	eq(l.of("chat_sub").back(), {"t": "chat_sub", "channel": list}, "and joins the list's one")
 	v.free()
-	eq(l.of("chat_unsub").back(), {"t": "chat_unsub", "channel": "tournaments"}, "closing the screen leaves it")
+	eq(l.of("chat_unsub").back(), {"t": "chat_unsub", "channel": list}, "closing the screen leaves it")
 	l.free()

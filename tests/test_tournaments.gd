@@ -117,19 +117,22 @@ static func matches_for(t: Dictionary) -> Array:
 
 func test_list_tabs() -> void:
 	var v := _view()
-	eq(_sent(v, "t_list"), [{"t": "t_list", "tab": "upcoming"}], "the Upcoming list is asked for")
+	var h := Packs.active().rules_hash()
+	eq(_sent(v, "t_list"), [{"t": "t_list", "tab": "upcoming", "pack": h}], "the Upcoming list of the sub-game is asked for")
 	check(v.find_child("Loading", true, false) != null, "loading until it comes")
+	v.link.dispatch({"t": "t_list", "tab": "upcoming", "pack": "another version", "list": [summary(3, "Elsewhere")]})
+	check(v.find_child("T_3", true, false) == null, "another sub-game's list is not this one's")
 	v.link.dispatch({"t": "t_list", "tab": "upcoming", "list": [summary(1, "Friday cup"), summary(2, "Saturday swiss", "locked")]})
 	check(v.find_child("T_1", true, false) != null and v.find_child("T_2", true, false) != null, "a row per tournament")
 	check(v.find_child("ListScroll", true, false) is ScrollContainer, "the list scrolls by finger")
 	_press(v, "Tab_finished")
-	eq(_sent(v, "t_list").back(), {"t": "t_list", "tab": "finished"})
+	eq(_sent(v, "t_list").back(), {"t": "t_list", "tab": "finished", "pack": h})
 	v.link.dispatch({"t": "t_list", "tab": "finished", "list": []})
 	check(v.find_child("Empty", true, false) != null, "an empty tab says so")
 	v.link.dispatch({"t": "t_list", "tab": "upcoming", "list": []})
 	check(v.find_child("T_1", true, false) == null, "another tab's list does not show here")
 	_press(v, "Tab_closed")
-	eq(_sent(v, "t_list").back(), {"t": "t_list", "tab": "closed"})
+	eq(_sent(v, "t_list").back(), {"t": "t_list", "tab": "closed", "pack": h})
 	_press(v, "Tab_upcoming")
 	check(v.find_child("EmptyCreate", true, false) != null, "the empty Upcoming tab offers Create")
 	_press(v, "EmptyCreate")
@@ -157,6 +160,9 @@ func test_create_form_validation_and_message() -> void:
 	eq(int(v.form.min_players), 5, "the minimum follows the maximum down")
 	v.form.start_at = TournamentsView.now_ms() + 5 * 60000
 	_press(v, "FormOk")
+	eq(v._status.text, "Choose the mode: Standard, Wild or Arena", "a mode is needed: no default")
+	_press(v, "mode_wild")
+	_press(v, "FormOk")
 	eq(v._status.text, "The start must be at least 11 minutes from now")
 	v.form.start_at = TournamentsView.now_ms() + 15 * 24 * 3600000
 	eq(TournamentsView.check_form(v.form), "The start can be at most 14 days ahead")
@@ -170,8 +176,8 @@ func test_create_form_validation_and_message() -> void:
 	var sent := _sent(v, "t_create")
 	eq(sent.size(), 1, "sent")
 	var m: Dictionary = sent[0]
-	eq([m.name, m.pack, m.format, m.options, m.series, m.best_of, m.bans, m.max_players, m.min_players, m.start_at, m.deck_reveal, m.spectators],
-		["Night swiss", Packs.active().rules_hash(), "swiss", {"drop_after": 0}, "conquest", 5, 1, 5, 5, start + 3600000, false, true],
+	eq([m.name, m.pack, m.mode, m.format, m.options, m.series, m.best_of, m.bans, m.max_players, m.min_players, m.start_at, m.deck_reveal, m.spectators],
+		["Night swiss", Packs.active().rules_hash(), "wild", "swiss", {"drop_after": 0}, "conquest", 5, 1, 5, 5, start + 3600000, false, true],
 		"the message (swiss rounds left to the server)")
 	v.link.dispatch({"t": "tournament", "tournament": full("swiss", 0, {"id": 9.0, "name": "Night swiss"})})
 	eq([v.tab, v.page_id], ["page", 9], "the new tournament's page opens")
@@ -593,4 +599,89 @@ func test_creator_adds_and_removes_bots() -> void:
 	v.link.dispatch({"t": "tournament", "tournament": t})
 	check(v.find_child("AddBots", true, false) == null, "only the creator adds bots")
 	check(v.find_child("RemoveBot_TBot_Medium_1", true, false) == null, "and removes them")
+	_free(v)
+
+
+## 0.78: the mode in the form; Arena drafts its decks: Conquest without bans (both fixed), the decks said so.
+func test_create_form_modes() -> void:
+	var v := _view()
+	_press(v, "Tab_create")
+	check(v.find_child("mode_arena", true, false).get_child_count() > 0, "the mode has its icon")
+	_press(v, "bans_1")
+	_press(v, "series_lhs")
+	_press(v, "mode_arena")
+	eq([v.form.series, int(v.form.bans)], ["conquest", 0], "Arena: Conquest without bans")
+	check((v.find_child("series_lhs", true, false) as Button).disabled and (v.find_child("bans_1", true, false) as Button).disabled, "fixed")
+	eq((v.find_child("DecksNeeded", true, false) as Label).text, "Each player drafts 2 decks before the first round")
+	eq(TournamentsView.form_message(v.form, "create", "h").mode, "arena")
+	_free(v)
+
+
+## 0.78: decks by the mode: a Standard tournament offers only Standard decks, a Wild one any, an Arena one none.
+func test_decks_by_the_mode() -> void:
+	var v := _view(7)
+	var wild := v.decks_for(full("elimination", 4, {"mode": "wild"}, false))
+	var std := v.decks_for(full("elimination", 4, {"mode": "standard"}, false))
+	check(not wild.is_empty(), "decks to choose")
+	var names := wild.map(func(d): return d.name)
+	check(std.all(func(d): return names.has(d.name) and TournamentsView.deck_format(d) == "standard"), "Standard: its decks only")
+	eq(v.decks_for(full("elimination", 4, {"mode": "arena"}, false)), [], "Arena: drafted, none brought")
+	_free(v)
+
+
+## 0.78, an Arena tournament: Take part joins without decks and opens the draft (a hero, then cards with the match's
+## tips); a push keeps it open; all drafted: it closes; the players show the decks drafted so far.
+func test_arena_tournament_join_and_draft() -> void:
+	var v := _view(7)
+	var arena := {"mode": "arena", "best_of": 3.0}
+	v.link.dispatch({"t": "tournament", "tournament": full("elimination", 4, arena, false)})
+	_press(v, "Join")
+	eq(_sent(v, "t_join"), [{"t": "t_join", "id": 7}], "no decks to bring")
+	eq(_sent(v, "t_draft"), [{"t": "t_draft", "id": 7}], "the draft's state asked for")
+	var heroes := ["HERO_01", "HERO_08", "HERO_06"]
+	v.link.dispatch({"t": "t_draft", "tournament": 7.0, "draft": {"deck": 0.0, "of": 2.0, "heroes": heroes, "hero": "", "cards": [], "offer": [], "done": false}})
+	check(v.find_child("DraftDialog", true, false) != null, "the draft opens")
+	_press(v, "DraftHero1")
+	eq(_sent(v, "t_draft").back(), {"t": "t_draft", "id": 7, "hero": 1})
+	v.link.dispatch({"t": "t_draft", "tournament": 7.0, "draft": {"deck": 0.0, "of": 2.0, "heroes": heroes, "hero": "HERO_08",
+		"cards": ["VAN_CS2_231"], "offer": ["VAN_CS2_231", "VAN_CS2_189", "VAN_CS2_172"], "done": false}})
+	var offer := v.find_child("DraftOffer1", true, false) as CardView
+	offer.hovered.emit(offer, true)
+	check(v._draft_tips != null, "the match's tips beside an offered card")
+	offer.clicked.emit(offer)
+	eq(_sent(v, "t_draft").back(), {"t": "t_draft", "id": 7, "pick": 1})
+	eq((v.find_child("DraftDeck", true, false) as Node).get_child_count(), 1, "the deck so far")
+	var t := full("elimination", 4, arena)
+	t.entrants[0].drafted = 1.0
+	t.can.draft = true
+	v.link.dispatch({"t": "tournament", "tournament": t})
+	check(v.find_child("DraftDialog", true, false) != null, "kept through a push")
+	v.link.dispatch({"t": "t_draft", "tournament": 7.0, "draft": null})
+	check(v.find_child("DraftDialog", true, false) == null, "all drafted: closed")
+	var row: TournamentsView.PlayerRow = v.find_child("Player_anna", true, false)
+	eq(row.drafts, 2, "the players show their drafts")
+	check(v.find_child("Draft", true, false) != null, "the draft again from the page while it goes on")
+	_free(v)
+
+
+## 0.78, the page: icons for its tabs and actions (with their tooltips), the chat on the Overview at the right, the
+## players at the left under the other blocks, the stages with a countdown each.
+func test_page_icons_chat_players_and_stages() -> void:
+	var v := _view(7)
+	var t := full("swiss", 4, {"deck_reveal": true, "mode": "standard",
+		"can": {"edit": true, "reschedule": true, "cancel": true, "add_bots": true, "join": false, "leave": true, "decks": true}})
+	v.link.dispatch({"t": "tournament", "tournament": t})
+	for n in ["Back", "Tab_overview", "Tab_bracket", "AddBots", "Edit", "Reschedule", "CancelT"]:
+		var b := v.find_child(n, true, false) as Button
+		check(b != null and b.text == "" and b.tooltip_text != "", "%s: an icon with its tooltip" % n)
+	check(v.chat.is_visible_in_tree() and v.chat.position.x > 600, "the chat on the Overview, at the right")
+	var col := v.find_child("InfoScroll", true, false).get_child(0)
+	eq(str(col.get_child(col.get_child_count() - 1).name), "Players", "the players at the left, under the other blocks")
+	var steps := TournamentsView.Timeline.steps(v.page)
+	eq(steps.size(), 3, "the lock, the draw, the start")
+	check(str(steps[0][2]).contains("Decklists open"), "open decklists: at the lock")
+	_press(v, "CancelT")
+	eq((v.find_child("CancelSure", true, false) as Label).text, "Sure? Press again", "Cancel asks once more")
+	_press(v, "Tab_bracket")
+	check(not v.chat.is_visible_in_tree(), "the bracket takes the width")
 	_free(v)
