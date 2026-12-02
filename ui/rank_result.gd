@@ -86,11 +86,6 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 50
-	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.01, 0.0, 0.86)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(dim)
 	var title := _line({"win": tr("Victory!"), "loss": tr("Defeat"), "draw": tr("Draw")}.get(result, ""), 46, Palette.ATTACK, 36)
 	title.name = "Title"
 	_change = _line(change_text(), 30, Palette.SELECTED, 104)
@@ -197,6 +192,8 @@ func _process(d: float) -> void:
 
 
 func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.01, 0.0, 0.93))  # (the lobby barely shows through)
+	draw_style_box(Palette.frame(), Rect2(360, 150, 560, 440))
 	var c := _emblem.position + _emblem.size / 2.0
 	if shown.is_empty():
 		return

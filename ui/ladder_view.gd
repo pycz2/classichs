@@ -280,6 +280,8 @@ func _row(r: Dictionary) -> Control:
 		b.name = "Rank"
 		b.rank = r
 		b.color = Palette.SELECTED if mine else Palette.TEXT
+		b.with_name = true
+		b.max_width = cols[2][1] - 24.0
 		b.custom_minimum_size.y = 40
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(b)

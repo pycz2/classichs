@@ -97,7 +97,9 @@ class Reel:
 		var first := floori(pos) - 2
 		for i in range(first, first + 6):
 			var y := mid + (pos - i) * ROW
-			var k := clampf(1.0 - absf(y - mid) / (size.y * 0.75), 0.0, 1.0)
+			if absf(y - mid) > mid - 8:
+				continue  # (the web's renderer does not clip a control's own drawing)
+			var k := clampf(1.0 - absf(y - mid) / (size.y * 0.6), 0.0, 1.0)
 			var fs := int(lerpf(16, 24, k))
 			var s := name_at(i)
 			var col := (Palette.SELECTED if i == target else Palette.TEXT)

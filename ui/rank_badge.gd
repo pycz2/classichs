@@ -6,6 +6,8 @@ extends Control
 var rank := {}  # {rank, stars, legend} as the server sends it ({} = no rank: nothing shown)
 var color := Palette.TEXT
 var with_name := false  # also the rank's name ("Rank 5 · Sorcerer's Apprentice")
+var max_width := 0.0  # wider than this with the name: "Rank 5" without it (0: no limit)
+var _short := false
 
 
 func _ready() -> void:
@@ -21,6 +23,8 @@ func _ready() -> void:
 	e.size = Vector2(h, h)
 	e.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(e)
+	if with_name and max_width > 0.0 and width(h) > max_width:
+		_short = true
 	custom_minimum_size = Vector2(width(h), h)
 	size = custom_minimum_size
 
@@ -34,7 +38,7 @@ func text() -> String:
 	if _n() == 0:
 		var place := int(rank.get("legend")) if rank.get("legend") is float or rank.get("legend") is int else 0
 		return tr("Legend") + (" %d" % place if place > 0 else "")
-	var n := ServerView.rank_name(_n()) if with_name else ""
+	var n := ServerView.rank_name(_n()) if with_name and not _short else ""
 	return (tr("Rank %d") % _n() if with_name else str(_n())) + (" · " + n if n != "" else "")
 
 

@@ -51,6 +51,8 @@ func test_the_portal_and_the_roulette_while_searching() -> void:
 	eq(reel.name_at(reel.target), "Bob1", "the opponent's tag on the row it stops on")
 	eq([reel.pos, fx.found_t], [float(reel.target), 1.0], "stopped (tests skip the slowing down); the portal closed in")
 	eq(v.queued, "", "the search is over")
+	eq((v.find_child("QueueTime", true, false) as Label).text, tr("Opponent found!"))
+	check((v.find_child("Unqueue", true, false) as BaseButton).disabled, "no Cancel once found")
 	_free(v)
 
 

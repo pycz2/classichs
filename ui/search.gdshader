@@ -39,7 +39,7 @@ void fragment() {
 	vec2 on = vec2(cos(sp), sin(sp));
 	float n = fbm(on * 1.7 + vec2(r * 2.2 - t * 0.9, t * 0.2));
 	float arms = pow(0.5 + 0.5 * sin(sp * 3.0 + n * 5.0), 3.0);
-	float ring = exp(-pow((r - edge) * 6.0, 2.0)) * (0.55 + 0.9 * n) * (0.85 + 0.15 * sin(t * 3.1));
+	float ring = exp(-pow((r - edge) * (r < edge ? 11.0 : 6.0), 2.0)) * (0.55 + 0.9 * n) * (0.85 + 0.15 * sin(t * 3.1));  // (sharp inside: the hero stays clear)
 	float outside = smoothstep(edge - 0.08, edge + 0.06, r) * (1.0 - smoothstep(edge + 0.1, 1.75, r));
 	float flame = ring + outside * arms * n * 1.5;
 	vec3 col = mix(deep.rgb, glow.rgb, clamp(n * 1.5 - 0.15 + ring * 0.4, 0.0, 1.0)) * flame;

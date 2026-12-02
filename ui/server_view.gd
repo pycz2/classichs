@@ -574,7 +574,11 @@ func _build_play() -> void:
 		t.text = tr("Searching for an opponent… %s") % _mmss(waited)
 		var what := _choice_text()
 		if what != "":
-			_centered(what, 14, Vector2(0, 70), 408, Color("e0d2b4"), info).name = "QueueGame"
+			var g := _centered(what, 14, Vector2(0, 70), 408, Color("e0d2b4"), info)
+			g.name = "QueueGame"
+			g.autowrap_mode = TextServer.AUTOWRAP_OFF  # (one line above the Play button)
+			g.clip_text = true
+			g.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	elif mode == "ranked":
 		var r := RankInfo.new()
 		r.name = "RankInfo"
@@ -699,6 +703,12 @@ func found(opponent: String) -> float:
 	var fx := find_child("SearchFx", true, false) as SearchFx
 	if fx:
 		fx.found(s)
+	var t := find_child("QueueTime", true, false) as Label
+	if t:
+		t.text = tr("Opponent found!")
+	var cancel := find_child("Unqueue", true, false) as BaseButton
+	if cancel:
+		cancel.disabled = true  # (too late: the game starts)
 	return s
 
 

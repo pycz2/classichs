@@ -126,6 +126,8 @@ func test_icons_for_the_tabs_my_place_and_back() -> void:
 	for n in ["MyPage", "Back", "ToTop"]:
 		var b := v.find_child(n, true, false) as Button
 		check(b != null and b.text == "" and b.tooltip_text != "" and b.find_child("Icon", false, false) != null, n + ": an icon with a tooltip")
+	var icon := v.find_child("Back", true, false).find_child("Icon", false, false) as Control
+	check(icon.position.x > 0 and icon.position.y > 0, "Back's icon sits inside its button: %s" % icon.position)
 	var got := []
 	v.back.connect(func(): got.append("back"))
 	_press(v, "Back")

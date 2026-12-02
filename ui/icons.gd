@@ -137,7 +137,8 @@ static func attach(b: Button, kind: String, side := 30.0) -> IconView:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
 	var place := func():
-		v.position = Vector2(8, (b.size.y - side) / 2.0) if b.text != "" else (b.size - v.size) / 2.0
+		var bs := b.size.max(b.custom_minimum_size)  # (a button placed by hand gets no resize to its minimum size)
+		v.position = Vector2(8, (bs.y - side) / 2.0) if b.text != "" else (bs - v.size) / 2.0
 	b.resized.connect(place)
 	place.call()
 	return v
