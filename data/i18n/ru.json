@@ -1420,5 +1420,16 @@
 "This card is not in Standard: make the deck Wild to add it": "Этой карты нет в стандартном формате: сделайте колоду вольной, чтобы добавить её",
 "Wild deck": "Вольная колода",
 "Standard deck": "Стандартная колода",
-"A Wild deck: it can't be played in Standard": "Вольная колода: в стандартном формате ею играть нельзя"
+"A Wild deck: it can't be played in Standard": "Вольная колода: в стандартном формате ею играть нельзя",
+"Heroes": "Герои",
+"Standard cards": "Карты стандартного формата",
+"Standard and Wild cards": "Карты стандартного и вольного форматов",
+"Previous cards": "Предыдущие карты",
+"Next cards": "Следующие карты",
+"Standard deck: make it Wild": "Стандартная колода: сделать вольной",
+"Wild deck: make it Standard": "Вольная колода: сделать стандартной",
+"This deck has Wild cards: take them out to make it Standard": "В колоде есть карты вольного формата: уберите их, чтобы сделать её стандартной",
+"Make \"%s\" Wild?": "Сделать «%s» вольной?",
+"A Wild deck takes every card, but it can't be played in Standard.": "В вольную колоду можно класть любые карты, но в стандартном формате ею играть нельзя.",
+"Make Wild": "Сделать вольной"
 }

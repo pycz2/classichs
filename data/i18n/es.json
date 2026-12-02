@@ -1420,5 +1420,16 @@
 "This card is not in Standard: make the deck Wild to add it": "Esta carta no es del formato Estándar: convierte el mazo en Salvaje para añadirla",
 "Wild deck": "Mazo Salvaje",
 "Standard deck": "Mazo Estándar",
-"A Wild deck: it can't be played in Standard": "Un mazo Salvaje: no se puede jugar en Estándar"
+"A Wild deck: it can't be played in Standard": "Un mazo Salvaje: no se puede jugar en Estándar",
+"Heroes": "Héroes",
+"Standard cards": "Cartas del formato Estándar",
+"Standard and Wild cards": "Cartas de los formatos Estándar y Salvaje",
+"Previous cards": "Cartas anteriores",
+"Next cards": "Cartas siguientes",
+"Standard deck: make it Wild": "Mazo Estándar: convertirlo en Salvaje",
+"Wild deck: make it Standard": "Mazo Salvaje: convertirlo en Estándar",
+"This deck has Wild cards: take them out to make it Standard": "Este mazo tiene cartas Salvajes: quítalas para convertirlo en Estándar",
+"Make \"%s\" Wild?": "¿Convertir «%s» en Salvaje?",
+"A Wild deck takes every card, but it can't be played in Standard.": "Un mazo Salvaje admite cualquier carta, pero no se puede jugar en Estándar.",
+"Make Wild": "Convertir en Salvaje"
 }

@@ -49,25 +49,27 @@ func _ready() -> void:
 	var last := str(Settings.data.get("training_format", ""))
 	format = last if formats.has(last) else (formats[0] if formats else "")
 	chooser.set_format(format)
-	if formats.size() > 1:  # Standard or Wild
+	if formats.size() > 1:  # Standard or Wild, at the right end of the deck list's top
 		var row := HBoxContainer.new()
 		row.name = "Formats"
-		row.position = Vector2(860, 70)
+		row.alignment = BoxContainer.ALIGNMENT_END
+		row.position = Vector2(chooser.position.x + chooser.size.x - 520, 66)
+		row.size = Vector2(520, 52)
 		row.add_theme_constant_override("separation", 10)
 		_step1.add_child(row)
 		var fg := ButtonGroup.new()
 		for f in formats:
 			var b := Palette.button({"standard": tr("Standard"), "wild": tr("Wild")}[f], "Format_" + f)
+			b.icon = Icons.texture(f, 28)
+			b.custom_minimum_size = Vector2(170, 52)
 			b.toggle_mode = true
 			b.button_group = fg
 			b.button_pressed = f == format
 			b.toggled.connect(func(on):
 				if on:
-					format = f
-					chooser.set_format(f)
-					Settings.data.training_format = f
-					Settings.save())
+					set_format(f))
 			row.add_child(b)
+		_mark_levels(row)
 	# step 2: the opponent
 	_deck_line = _title(_step2, tr("Choose your opponent"), "")
 	var grid := GridContainer.new()
@@ -177,15 +179,32 @@ func show_step(n: int) -> void:
 	_opponent_line.text = tr("Opponent: %s") % CardText.name(Decks.hero(bot_class))
 
 
+## The game's format: the decks that can't be played in it grey out, and a chosen one of them is dropped.
+func set_format(f: String) -> void:
+	format = f
+	chooser.set_format(f)
+	if deck and chooser._why(deck) != "":
+		deck = null
+	Settings.data.training_format = f
+	Settings.save()
+	var row := _step1.get_node_or_null("Formats")
+	if row:
+		_mark_levels(row)
+
+
 func choose_deck(d: Deck) -> void:
 	deck = d
 	_deck_line.text = tr("Your deck: %s") % d.name
 	show_step(2)
 
 
+## Starts the game with the chosen deck (one that can be played in the format; none: back to choosing one).
 func play() -> void:
-	if deck:
+	if deck and chooser._why(deck) == "":
 		start.emit(deck, bot_class)
+	else:
+		deck = null
+		show_step(1)
 
 
 ## One of the nine opponents: the hero's portrait, name and class emblem.

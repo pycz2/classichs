@@ -1420,5 +1420,16 @@
 "This card is not in Standard: make the deck Wild to add it": "Diese Karte gehört nicht zum Standardformat: Macht das Deck zu einem Wild-Deck, um sie hinzuzufügen",
 "Wild deck": "Wild-Deck",
 "Standard deck": "Standard-Deck",
-"A Wild deck: it can't be played in Standard": "Ein Wild-Deck: Es kann im Standardformat nicht gespielt werden"
+"A Wild deck: it can't be played in Standard": "Ein Wild-Deck: Es kann im Standardformat nicht gespielt werden",
+"Heroes": "Helden",
+"Standard cards": "Karten des Standardformats",
+"Standard and Wild cards": "Karten des Standard- und des Wild-Formats",
+"Previous cards": "Vorherige Karten",
+"Next cards": "Nächste Karten",
+"Standard deck: make it Wild": "Standard-Deck: zum Wild-Deck machen",
+"Wild deck: make it Standard": "Wild-Deck: zum Standard-Deck machen",
+"This deck has Wild cards: take them out to make it Standard": "Dieses Deck enthält Wild-Karten: Nehmt sie heraus, um es zum Standard-Deck zu machen",
+"Make \"%s\" Wild?": "„%s“ zum Wild-Deck machen?",
+"A Wild deck takes every card, but it can't be played in Standard.": "Ein Wild-Deck nimmt jede Karte, kann aber im Standardformat nicht gespielt werden.",
+"Make Wild": "Zum Wild-Deck machen"
 }

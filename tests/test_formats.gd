@@ -212,23 +212,93 @@ func test_training_in_standard_or_wild() -> void:
 	_teardown()
 
 
+## The training screen: the Standard/Wild switch on the screen (it ran off its right edge), a deck made Wild is
+## greyed out for Standard, and a Wild deck chosen before switching to Standard is not played there.
+func test_training_layout_and_the_format_switch() -> void:
+	_setup()
+	var basic := Decks.basic("MAGE", "standard")
+	var made := _deck("Made Wild", basic)
+	made.make_wild()
+	DeckStore.save_all([_deck("Std", basic), made])
+	Settings.data.training_format = "wild"
+	var t := TrainingSetup.new()
+	root().add_child(t)
+	var row := t.find_child("Formats", true, false) as Control
+	check(row.position.x + row.size.x <= 1280 - 16 and row.get_combined_minimum_size().x <= row.size.x, "the switch fits on the screen")
+	check(row.position.y + row.size.y <= t.chooser.position.y, "above the decks")
+	var started := []
+	t.start.connect(func(deck, _bot): started.append(deck.name))
+	var made_row: DeckTiles.DeckRow = t.chooser.rows.filter(func(r): return r.deck.name == "Made Wild")[0]
+	check(not made_row.disabled, "Wild: every deck")
+	t.chooser.pick(made_row.deck)
+	eq(t.step, 2, "chosen")
+	(t.find_child("Format_standard", true, false) as Button).button_pressed = true
+	check(made_row.disabled, "a deck made Wild is greyed out for Standard, though its cards are Standard")
+	t.play()
+	eq([started, t.step, t.deck], [[], 1, null], "not played in Standard: back to choosing a deck")
+	t.free()
+	_teardown()
+
+
+## A new deck is made in Standard or Wild (a template: in its own, marked); Make Wild asks first and opens the deck to
+## every card; a Wild deck is Standard again only without Wild cards.
+func test_new_decks_in_a_format_and_make_wild() -> void:
+	_setup()
+	var v := DeckListView.new()
+	root().add_child(v)
+	(v.find_child("NewDeck", true, false) as Button).pressed.emit()
+	(v.find_child("HeroMAGE", true, false) as Button).pressed.emit()
+	for t in v.find_child("Templates", true, false).get_children() if v.find_child("Templates", true, false) else []:
+		check(t.find_child("Format_standard", false, false) != null or t.find_child("Format_wild", false, false) != null, "a template is marked: " + t.name)
+	(v.find_child("FromScratchWild", true, false) as Button).pressed.emit()
+	eq(v.editing.format, "wild", "a Wild deck")
+	var vines := v.find_child("WildFrame", true, false) as Control
+	check(vines != null and vines.visible, "its header in vines")
+	v.close_deck()
+	(v.find_child("NewDeck", true, false) as Button).pressed.emit()
+	(v.find_child("HeroMAGE", true, false) as Button).pressed.emit()
+	(v.find_child("FromScratch", true, false) as Button).pressed.emit()
+	var d := v.editing
+	eq([d.format, v.browser.format_filter, vines.visible], ["standard", "standard", false], "a Standard deck: Standard cards, no vines")
+	v.browser.click_card("FP1_002")
+	eq(d.cards.size(), 0, "a Naxxramas card is refused")
+	(v.find_child("DeckFormat", true, false) as Button).pressed.emit()
+	(v.find_child("ConfirmWild", true, false) as Button).pressed.emit()
+	eq([d.format, v.browser.format_filter, vines.visible], ["wild", "wild", true], "made Wild")
+	eq(DeckStore.load_all()[1].format, "wild", "and saved")
+	v.browser.click_card("FP1_002")
+	eq(d.cards, ["FP1_002"] as Array[String], "now it takes it")
+	(v.find_child("DeckFormat", true, false) as Button).pressed.emit()
+	check(d.format == "wild" and v.message.text != "", "Standard again only without Wild cards")
+	v.remove_card("FP1_002")
+	(v.find_child("DeckFormat", true, false) as Button).pressed.emit()
+	eq(d.format, "standard", "Standard again")
+	v.free()
+	_teardown()
+
+
 func test_the_deck_builder_filters_by_format() -> void:
 	_setup()
 	var c := CollectionView.new()
 	root().add_child(c)
-	var fp := c.find_child("FormatFilter", true, false) as OptionButton
-	check(fp != null, "a Standard/Wild filter")
-	eq(c.format_filter, "wild", "browsing: every card")
+	var std := c.find_child("Format_standard", true, false) as Button
+	var wild := c.find_child("Format_wild", true, false) as Button
+	check(std != null and wild != null, "a Standard/Wild filter")
+	eq([c.format_filter, wild.button_pressed], ["wild", true], "browsing: every card")
 	c.set_tab("NEUTRAL")
 	check(c.filtered().has("FP1_002"), "Naxxramas cards in Wild")
+	std.button_pressed = true
+	check(not c.filtered().has("FP1_002") and c.filtered().has("VAN_CS2_189"), "Standard: no Naxxramas card")
+	wild.button_pressed = true
+	check(c.filtered().has("FP1_002"), "Wild again")
 	c.set_deck(_deck("Std", []))
-	eq([c.format_filter, fp.selected], ["standard", 0], "a Standard deck: Standard cards")
+	eq([c.format_filter, std.button_pressed, wild.disabled], ["standard", true, true], "a Standard deck: Standard cards only")
 	c.set_tab("NEUTRAL")
 	check(not c.filtered().has("FP1_002") and c.filtered().has("VAN_CS2_189"), "no Naxxramas card")
-	fp.item_selected.emit(1)
-	check(c.filtered().has("FP1_002"), "Wild again")
 	c.set_deck(_deck("Wild", ["FP1_002"]))
-	eq(c.format_filter, "wild", "a Wild deck: every card")
+	eq([c.format_filter, wild.disabled], ["wild", false], "a Wild deck: every card")
+	std.button_pressed = true
+	check(not c.filtered().has("FP1_002"), "it may look at Standard cards alone")
 	c.free()
 	_teardown()
 

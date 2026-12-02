@@ -217,18 +217,27 @@ func test_empty_name_falls_back_on_done() -> void:
 	_store_restore()
 
 
+## The rarity dropdown: any number of rarities ticked (with their icons), "All" clears them.
 func test_rarity_filter() -> void:
 	var c := CollectionView.new()
 	root().add_child(c)
-	c.tab = "NEUTRAL"
-	c.rarity_filter = "LEGENDARY"
+	c.set_tab("NEUTRAL")
+	var drop := c.find_child("RarityFilter", true, false) as MenuButton
+	var menu := drop.get_popup()
+	eq(range(menu.item_count).map(func(i): return menu.get_item_text(i)), ["All", "", "Basic", "Common", "Rare", "Epic", "Legendary"], "Classic's rarities")
+	check(menu.get_item_icon(menu.get_item_index(5)) != null, "each with its icon")
+	menu.id_pressed.emit(5)  # Legendary
 	var cards := c.filtered()
-	check(not cards.is_empty(), "some neutral legendaries")
-	check(cards.all(func(id): return CardDb.card(id).get("rarity") == "LEGENDARY"), "only legendaries")
-	(c.find_child("RarityEPIC", true, false) as Button).pressed.emit()
-	check(c.filtered().all(func(id): return CardDb.card(id).get("rarity") == "EPIC"), "epic button")
-	(c.find_child("RarityEPIC", true, false) as Button).pressed.emit()
-	eq(c.rarity_filter, "", "a second click clears it")
+	check(not cards.is_empty() and cards.all(func(id): return CardDb.card(id).get("rarity") == "LEGENDARY"), "only legendaries")
+	check(menu.is_item_checked(menu.get_item_index(5)), "ticked")
+	eq(drop.text, "Legendary", "the dropdown says what is ticked")
+	menu.id_pressed.emit(4)  # and Epic
+	check(c.filtered().size() > cards.size() and c.filtered().all(func(id): return CardDb.card(id).get("rarity") in ["EPIC", "LEGENDARY"]), "epic and legendary")
+	eq(drop.text, "Epic, Legendary", "both")
+	menu.id_pressed.emit(5)
+	eq(c.rarity_filter, ["EPIC"], "a second tick takes it off")
+	menu.id_pressed.emit(0)
+	eq([c.rarity_filter, drop.text], [[], "Rarity"], "All clears them")
 	c.free()
 
 
@@ -340,8 +349,8 @@ func test_filters_combine() -> void:
 	root().add_child(c)
 	(c.find_child("TabNEUTRAL", true, false) as Button).pressed.emit()
 	(c.find_child("Cost4", true, false) as Button).pressed.emit()
-	(c.find_child("RarityRARE", true, false) as Button).pressed.emit()
-	(c.find_child("TypeMINION", true, false) as Button).pressed.emit()
+	c.toggle("rarity", "RARE")
+	c.toggle("type", "MINION")
 	var cards := c.filtered()
 	check(not cards.is_empty(), "some neutral rare 4-cost minions")
 	for id in cards:
@@ -356,26 +365,35 @@ func test_filters_combine() -> void:
 	eq(c.shown_cards(), [], "nothing matches")
 	check(c._empty.visible, "and it says so")
 	search.text_changed.emit("")
-	(c.find_child("TypeMINION", true, false) as Button).pressed.emit()
-	eq(c.type_filter, "", "a second click clears the type")
-	(c.find_child("TypeWEAPON", true, false) as Button).pressed.emit()
+	c.toggle("type", "MINION")
+	eq(c.type_filter, [], "a second tick takes the type off")
+	var types := (c.find_child("TypeFilter", true, false) as MenuButton).get_popup()
+	types.id_pressed.emit(3)  # Weapons
 	(c.find_child("Cost-1", true, false) as Button).pressed.emit()
-	(c.find_child("RarityRARE", true, false) as Button).pressed.emit()
-	check(c.filtered().all(func(id): return CardDb.card(id).type == "WEAPON"), "weapons only")
-	check((c.find_child("TypeWEAPON", true, false) as Button).button_pressed, "the active filter is lit")
-	check(not (c.find_child("TypeMINION", true, false) as Button).button_pressed, "the others are not")
+	c.toggle("rarity", "RARE")
+	check(not c.filtered().is_empty() and c.filtered().all(func(id): return CardDb.card(id).type == "WEAPON"), "weapons only")
+	check(types.is_item_checked(types.get_item_index(3)) and not types.is_item_checked(types.get_item_index(1)), "the ticked type is ticked, the others not")
+	types.id_pressed.emit(2)  # and Spells
+	check(c.filtered().any(func(id): return CardDb.card(id).type == "SPELL") and c.filtered().all(func(id): return CardDb.card(id).type in ["WEAPON", "SPELL"]), "weapons and spells")
 	c.free()
 
 
+## The pages run on from class to class, then to the neutral cards; the arrows are at the sides of the cards.
 func test_pager_moves_pages() -> void:
 	var c := CollectionView.new()
 	root().add_child(c)
+	var prev := c.find_child("Prev", true, false) as Button
+	var next := c.find_child("Next", true, false) as Button
+	var grid := c.find_child("Grid", true, false) as Control
+	var card_w := CardView.SIZE.x * CollectionView.CARD_SCALE * 4 + 72
+	check(prev.position.x + prev.size.x <= grid.position.x and next.position.x >= grid.position.x + card_w, "left and right of the cards")
+	check(prev.position.y > grid.position.y and prev.position.y + prev.size.y < grid.position.y + CollectionView.GRID_H, "beside them, not under")
+	eq(c.tab, "DRUID", "the first class")
+	check(prev.disabled and not next.disabled, "at the very first page")
 	c.set_tab("NEUTRAL")
 	var n := c.page_count()
 	check(n > 2, "several pages")
-	var prev := c.find_child("Prev", true, false) as Button
-	var next := c.find_child("Next", true, false) as Button
-	check(prev.disabled and not next.disabled, "at the first page")
+	check(not prev.disabled, "before the neutral cards come the last class's")
 	var first := c.shown_cards()
 	next.pressed.emit()
 	eq(c.page, 1, "next page")
@@ -383,12 +401,41 @@ func test_pager_moves_pages() -> void:
 	eq((c.find_child("Page", true, false) as Label).text, "2 / %d" % n, "the page indicator")
 	prev.pressed.emit()
 	eq(c.shown_cards(), first, "back")
+	prev.pressed.emit()
+	eq([c.tab, c.page], ["WARRIOR", c.page_count() - 1], "past the first neutral page: the last class's last page")
+	next.pressed.emit()
+	eq([c.tab, c.page], ["NEUTRAL", 0], "and on to the neutral ones")
 	c.turn_page(99)
 	eq(c.page, n - 1, "stops at the last page")
-	check(next.disabled, "next is off at the end")
+	check(next.disabled, "next is off at the very end")
 	(c.find_child("Cost7", true, false) as Button).pressed.emit()
 	eq(c.page, 0, "a filter goes back to the first page")
+	(c.find_child("Cost-1", true, false) as Button).pressed.emit()
+	c.set_tab("DRUID")
+	c.turn_page(c.page_count() - 1)
+	c.turn_page(1)
+	eq([c.tab, c.page], ["HUNTER", 0], "Druid's last page, then Hunter's first")
 	c.free()
+
+
+## Building a deck, the pages go from its class's cards on to the neutral ones and back.
+func test_deck_pages_run_on_to_the_neutral_cards() -> void:
+	_store_reset()
+	var v := DeckListView.new()
+	root().add_child(v)
+	v.new_deck("HERO_08")
+	var c := v.browser
+	eq(c.tab, "MAGE", "its class")
+	c.turn_page(c.page_count() - 1)
+	c.turn_page(1)
+	eq([c.tab, c.page], ["NEUTRAL", 0], "then the neutral cards")
+	c.turn_page(-1)
+	eq([c.tab, c.page], ["MAGE", c.page_count() - 1], "and back")
+	check(not (c.find_child("Prev", true, false) as Button).disabled, "more before")
+	c.turn_page(-99)
+	check((c.find_child("Prev", true, false) as Button).disabled, "none before its class's first page")
+	v.free()
+	_store_restore()
 
 
 ## A new deck: a class, then from scratch or a copy of one of the pack's templates (its name,
@@ -428,13 +475,13 @@ func test_new_deck_from_scratch_or_a_template() -> void:
 func test_set_filter_and_set_marks() -> void:
 	var c := CollectionView.new()
 	root().add_child(c)
-	var pick := c.find_child("SetFilter", true, false) as OptionButton
-	check(pick != null, "a set filter")
-	eq(range(pick.item_count).map(func(i): return pick.get_item_text(i)), ["All sets", "Basic", "Classic"], "Classic's sets")
+	var pick := (c.find_child("SetFilter", true, false) as MenuButton).get_popup()
+	eq(range(pick.item_count).map(func(i): return pick.get_item_text(i)), ["All", "", "Basic", "Classic"], "Classic's sets")
 	c.set_tab("NEUTRAL")
-	pick.item_selected.emit(1)
+	pick.id_pressed.emit(1)
 	check(not c.shown_cards().is_empty() and c.shown_cards().all(func(id): return CardDb.card(id).get("rarity") == "FREE"), "Basic: the free cards")
-	pick.item_selected.emit(2)
+	pick.id_pressed.emit(1)
+	pick.id_pressed.emit(2)
 	check(c.shown_cards().all(func(id): return CardDb.card(id).get("rarity") != "FREE"), "Classic: the others")
 	eq(Packs.set_mark(CardText.set_key("VAN_CS2_182")), null, "Classic marks no card")
 	c.free()
@@ -442,10 +489,11 @@ func test_set_filter_and_set_marks() -> void:
 	Packs.set_active(naxx)
 	c = CollectionView.new()
 	root().add_child(c)
-	pick = c.find_child("SetFilter", true, false) as OptionButton
-	eq(range(pick.item_count).map(func(i): return pick.get_item_text(i)), ["All sets", "Basic", "Classic", "Curse of Naxxramas"], "Naxxramas's sets")
+	pick = (c.find_child("SetFilter", true, false) as MenuButton).get_popup()
+	eq(range(pick.item_count).map(func(i): return pick.get_item_text(i)), ["All", "", "Basic", "Classic", "Curse of Naxxramas"], "Naxxramas's sets")
+	check(pick.get_item_icon(pick.get_item_index(3)) != null, "with the expansion's mark")
 	c.set_tab("NEUTRAL")
-	pick.item_selected.emit(3)
+	pick.id_pressed.emit(3)
 	check(not c.shown_cards().is_empty() and c.shown_cards().all(func(id: String): return id.begins_with("FP1_")), "its own cards")
 	eq(CardText.set_key("FP1_001"), "NAXX", "a Naxxramas card")
 	eq(CardText.set_key("VAN_CS2_182"), "VANILLA:FREE", "a Basic card")

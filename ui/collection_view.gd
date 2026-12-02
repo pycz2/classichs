@@ -1,9 +1,11 @@
 class_name CollectionView
 extends Control
-## The left half of the collection screen: all collectible cards, 8 per page,
-## under class tabs, with search, type, cost and rarity filters that combine.
-## With a deck set it shows only the cards that deck can use, and a click on a
-## card adds it (DeckListView keeps the deck list on the right).
+## The left half of the collection screen: all collectible cards, 8 per page, under class tabs, with search, cost,
+## and type, rarity and set dropdowns (each picks any number: a card matches one of them), and in a game with
+## Standard and Wild the format, all combined. The pages run on: past a class's last page comes the next class's
+## first, then the neutral cards (the arrows at the sides of the cards). With a deck set it shows only the cards
+## that deck can use (a Standard deck: Standard cards), and a click on a card adds it (DeckListView keeps the deck
+## list on the right).
 
 ## The deck changed (a card was added): the owner saves at once.
 signal changed
@@ -15,23 +17,26 @@ signal whole_deck(id: String)
 
 const PER_PAGE := 8
 const RARITIES := [["FREE", "Basic"], ["COMMON", "Common"], ["RARE", "Rare"], ["EPIC", "Epic"], ["LEGENDARY", "Legendary"]]
-const TYPES := [["MINION", "Minions"], ["SPELL", "Spells"], ["WEAPON", "Weapons"]]
+const TYPES := [["MINION", "Minions"], ["SPELL", "Spells"], ["WEAPON", "Weapons"], ["HERO", "Heroes"]]
 ## The card area under the tabs (screen coordinates: this view sits at 0,0).
 const AREA := Rect2(16, 66, 884, 642)
 const CARD_SCALE := 1.32
+## The cards' grid: its top in the area, and how tall it is (two rows).
+const GRID_TOP := 116.0
+const GRID_H := 462.0
 
 var deck: Deck  # null = browse only
 var page := 0
 var tab := "DRUID"
 var cost_filter := -1  # -1 = any, 7 = 7 or more
 var query := ""
-## "" = any rarity; else FREE (Basic), COMMON, RARE, EPIC or LEGENDARY.
-var rarity_filter := ""
-## "" = any type; else MINION, SPELL or WEAPON.
-var type_filter := ""
-## "" = every set; else a set as players know it (CardText.set_key: VANILLA:FREE is Basic).
-var set_filter := ""
-## A game with Standard and Wild: "standard" shows only Standard cards (a Standard deck), "wild" every card.
+## The rarities shown ([] = any): FREE (Basic), COMMON, RARE, EPIC, LEGENDARY.
+var rarity_filter: Array = []
+## The card types shown ([] = any): MINION, SPELL, WEAPON, HERO.
+var type_filter: Array = []
+## The sets shown ([] = every set): sets as players know them (CardText.set_key: VANILLA:FREE is Basic).
+var set_filter: Array = []
+## A game with Standard and Wild: "standard" shows only Standard cards (a Standard deck: always), "wild" every card.
 var format_filter := ""
 ## Only these cards (a Dictionary with the ids as keys); null = all.
 var only: Variant = null
@@ -47,6 +52,8 @@ var _area := Panel.new()
 var _tabs := HBoxContainer.new()
 var _tips: KeywordTips
 var _tooltip: CardView
+## The dropdowns by filter ("type", "rarity", "set"): [the button, its codes, their names, its title].
+var _drops := {}
 
 
 func _ready() -> void:
@@ -71,8 +78,9 @@ func _ready() -> void:
 		var c: String = cls
 		b.pressed.connect(func(): set_tab(c))
 		_tabs.add_child(b)
-	# row 1: search and card type; row 2: cost crystals and rarity gems
+	# row 1: search, the type, rarity and set dropdowns, Standard/Wild; row 2: the cost crystals
 	var rows := VBoxContainer.new()
+	rows.name = "Filters"
 	rows.position = AREA.position + Vector2(14, 14)
 	rows.size = Vector2(AREA.size.x - 28, 88)
 	rows.add_theme_constant_override("separation", 8)
@@ -91,41 +99,33 @@ func _ready() -> void:
 		page = 0
 		_fill())
 	row1.add_child(search)
+	var types := TYPES.filter(func(t): return t[0] != "HERO" or _has_heroes())
+	row1.add_child(_dropdown("type", tr("Type"), types.map(func(t): return t[0]), types.map(func(t): return tr(t[1])),
+		types.map(func(t): return Icons.texture("type_" + t[0].to_lower(), 24))))
+	var pack_rarities: Array = Packs.active().rules().get("rarities", []).map(func(x): return x.get("id", "") if x is Dictionary else "")
+	var rarities := RARITIES.filter(func(r): return pack_rarities.has(r[0]))  # (the active pack's rarities only)
+	row1.add_child(_dropdown("rarity", tr("Rarity"), rarities.map(func(r): return r[0]), rarities.map(func(r): return tr(r[1])),
+		rarities.map(func(r): return Icons.texture("rarity_" + r[0].to_lower(), 24))))
 	var sets := set_keys()
-	if sets.size() > 1:  # the set filter (Basic, Classic, Curse of Naxxramas, …)
-		var pick := OptionButton.new()
-		pick.name = "SetFilter"
-		pick.custom_minimum_size = Vector2(190, 40)
-		pick.focus_mode = Control.FOCUS_NONE
-		pick.add_item(tr("All sets"))
-		for k in sets:
-			pick.add_item(CardText.term("sets", k))
-		pick.item_selected.connect(func(i):
-			set_filter = "" if i == 0 else str(sets[i - 1])
-			page = 0
-			_fill())
-		row1.add_child(pick)
+	if sets.size() > 1:  # Basic, Classic, Curse of Naxxramas, … with the expansions' marks
+		row1.add_child(_dropdown("set", tr("Set"), sets, sets.map(func(k): return CardText.term("sets", k)), sets.map(func(k): return Packs.set_mark(k))))
 	if CardDb.formats().size() > 1:  # Standard or Wild cards
-		var fp := OptionButton.new()
-		fp.name = "FormatFilter"
-		fp.custom_minimum_size = Vector2(150, 40)
-		fp.focus_mode = Control.FOCUS_NONE
-		fp.add_item(tr("Standard"))
-		fp.add_item(tr("Wild"))
-		fp.item_selected.connect(func(i):
-			format_filter = ["standard", "wild"][i]
-			page = 0
-			_fill())
-		row1.add_child(fp)
-	for t in TYPES:  # a second click clears
-		var b := chip("Type" + t[0], Vector2(120, 40))
-		b.text = tr(t[1])
-		var code: String = t[0]
-		b.pressed.connect(func():
-			type_filter = "" if type_filter == code else code
-			page = 0
-			_fill())
-		row1.add_child(b)
+		var fmt := HBoxContainer.new()
+		fmt.name = "FormatFilter"
+		fmt.add_theme_constant_override("separation", 4)
+		row1.add_child(fmt)
+		var group := ButtonGroup.new()
+		for f in ["standard", "wild"]:
+			var b := Icons.button(f, tr("Standard cards") if f == "standard" else tr("Standard and Wild cards"), 40)
+			b.name = "Format_" + f
+			b.toggle_mode = true
+			b.button_group = group
+			b.toggled.connect(func(on):
+				if on and format_filter != f:
+					format_filter = f
+					page = 0
+					_fill())
+			fmt.add_child(b)
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 4)
 	rows.add_child(row2)
@@ -145,33 +145,13 @@ func _ready() -> void:
 			page = 0
 			_fill())
 		row2.add_child(b)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row2.add_child(gap)
-	var pack_rarities: Array = Packs.active().rules().get("rarities", []).map(func(x): return x.get("id", "") if x is Dictionary else "")
-	for r in RARITIES:  # a second click clears
-		if not pack_rarities.has(r[0]):  # the active pack has no such rarity
-			continue
-		var b := chip("Rarity" + r[0], Vector2(44, 40))
-		b.tooltip_text = tr(r[1])
-		var gem := _Gem.new()
-		gem.rarity = r[0]
-		gem.size = Vector2(44, 40)
-		gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(gem)
-		var code: String = r[0]
-		b.pressed.connect(func():
-			rarity_filter = "" if rarity_filter == code else code
-			page = 0
-			_fill())
-		row2.add_child(b)
 	_grid.name = "Grid"
 	_grid.columns = 4
 	_grid.add_theme_constant_override("h_separation", 24)
 	_grid.add_theme_constant_override("v_separation", 14)
 	var card := CardView.SIZE * CARD_SCALE
 	var grid_w := card.x * 4 + 24 * 3
-	_grid.position = Vector2(AREA.position.x + (AREA.size.x - grid_w) / 2.0, AREA.position.y + 116)
+	_grid.position = Vector2(AREA.position.x + (AREA.size.x - grid_w) / 2.0, AREA.position.y + GRID_TOP)
 	add_child(_grid)
 	_empty = Palette.label(tr("No cards match the filters"), 20, Palette.ARMOR)
 	_empty.name = "Empty"
@@ -179,28 +159,27 @@ func _ready() -> void:
 	_empty.position = Vector2(AREA.position.x, AREA.position.y + 300)
 	_empty.size = Vector2(AREA.size.x, 30)
 	add_child(_empty)
-	# the pager, centred under the grid
-	var pager := HBoxContainer.new()
-	pager.name = "Pager"
-	pager.alignment = BoxContainer.ALIGNMENT_CENTER
-	pager.position = Vector2(AREA.position.x, AREA.end.y - 52)
-	pager.size = Vector2(AREA.size.x, 42)
-	pager.add_theme_constant_override("separation", 10)
-	add_child(pager)
-	_prev = Palette.button("<", "Prev")
-	_prev.custom_minimum_size = Vector2(56, 42)
+	# the arrows at the sides of the cards, the page under them
+	var mid := AREA.position.y + GRID_TOP + GRID_H / 2.0
+	_prev = Icons.button("prev", tr("Previous cards"), 56)
+	_prev.name = "Prev"
+	_prev.custom_minimum_size = Vector2(56, 96)
+	_prev.position = Vector2(AREA.position.x + 10, mid - 48)
 	_prev.pressed.connect(func(): turn_page(-1))
-	pager.add_child(_prev)
+	add_child(_prev)
+	_next = Icons.button("next", tr("Next cards"), 56)
+	_next.name = "Next"
+	_next.custom_minimum_size = Vector2(56, 96)
+	_next.position = Vector2(AREA.end.x - 66, mid - 48)
+	_next.pressed.connect(func(): turn_page(1))
+	add_child(_next)
 	_page_label = Palette.label("", 20)
 	_page_label.name = "Page"
-	_page_label.custom_minimum_size = Vector2(90, 42)
 	_page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_page_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	pager.add_child(_page_label)
-	_next = Palette.button(">", "Next")
-	_next.custom_minimum_size = Vector2(56, 42)
-	_next.pressed.connect(func(): turn_page(1))
-	pager.add_child(_next)
+	_page_label.position = Vector2(AREA.position.x + AREA.size.x / 2.0 - 60, AREA.end.y - 50)
+	_page_label.size = Vector2(120, 42)
+	add_child(_page_label)
 	_hint = Palette.label("", 15, Palette.SELECTED)
 	_hint.name = "Hint"
 	_hint.position = Vector2(AREA.position.x + 14, AREA.end.y - 56)
@@ -211,14 +190,84 @@ func _ready() -> void:
 	set_deck(deck)
 
 
-## Starts (a deck) or ends (null) building: only usable class tabs are shown.
+## A filter's dropdown: a tick per choice (any number; none = all), with its icon; "All" clears them.
+func _dropdown(kind: String, title: String, codes: Array, names: Array, icons: Array) -> MenuButton:
+	var b := MenuButton.new()
+	b.name = kind.capitalize() + "Filter"
+	b.flat = false
+	b.custom_minimum_size = Vector2(150, 40)
+	b.focus_mode = Control.FOCUS_NONE
+	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	b.clip_text = true
+	b.icon = Icons.texture("filter", 20)
+	b.add_theme_font_size_override("font_size", 17)
+	var look := chip("Look", Vector2.ZERO)
+	for s in ["normal", "hover", "pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(s, look.get_theme_stylebox("hover" if s != "normal" else "normal"))
+	look.free()
+	var menu := b.get_popup()
+	menu.hide_on_checkable_item_selection = false
+	menu.add_theme_constant_override("icon_max_width", 24)
+	menu.add_item(tr("All"), 0)
+	menu.add_separator()
+	for i in codes.size():
+		if icons[i] is Texture2D:
+			menu.add_icon_check_item(icons[i], names[i], i + 1)
+		else:
+			menu.add_check_item(names[i], i + 1)
+	menu.id_pressed.connect(func(id):
+		if id == 0:
+			_filter_of(kind).clear()
+			page = 0
+			_fill()
+		else:
+			toggle(kind, codes[id - 1]))
+	_drops[kind] = [b, codes, names, title]
+	return b
+
+
+func _filter_of(kind: String) -> Array:
+	return {"type": type_filter, "rarity": rarity_filter, "set": set_filter}[kind]
+
+
+## Ticks or unticks a choice of a dropdown ("type", "rarity", "set").
+func toggle(kind: String, code: String) -> void:
+	var f := _filter_of(kind)
+	if f.has(code):
+		f.erase(code)
+	else:
+		f.append(code)
+	page = 0
+	_fill()
+
+
+## A dropdown shows its title, or what is ticked.
+func _mark_drops() -> void:
+	for kind in _drops:
+		var d: Array = _drops[kind]
+		var f := _filter_of(kind)
+		var menu: PopupMenu = d[0].get_popup()
+		for i in d[1].size():
+			menu.set_item_checked(menu.get_item_index(i + 1), f.has(d[1][i]))
+		var picked: Array = range(d[1].size()).filter(func(i): return f.has(d[1][i])).map(func(i): return d[2][i])
+		d[0].text = d[3] if picked.is_empty() else ", ".join(picked)
+		d[0].tooltip_text = d[3] + (": " + ", ".join(picked) if picked else "")
+
+
+## The pack has collectible hero cards (Knights of the Frozen Throne's Death Knights).
+static func _has_heroes() -> bool:
+	return CardDb.collectible().any(func(id): return CardDb.card(id).get("type", "") == "HERO")
+
+
+## Starts (a deck) or ends (null) building: only usable class tabs are shown; a Standard deck sees Standard cards.
 func set_deck(d: Deck) -> void:
 	deck = d
 	if CardDb.formats().size() > 1:  # a Standard deck is built of Standard cards; browsing: every card
-		format_filter = "standard" if deck and not deck.wild_only() else "wild"
-		var fp := find_child("FormatFilter", false, false) as OptionButton
+		format_filter = deck.format if deck else "wild"
+		var fp := find_child("FormatFilter", true, false)
 		if fp:
-			fp.select(0 if format_filter == "standard" else 1)
+			(fp.get_node("Format_" + format_filter) as Button).set_pressed_no_signal(true)
+			(fp.get_node("Format_wild") as Button).disabled = deck != null and deck.format == "standard"
 	if deck:
 		tab = deck.card_class()
 	elif not tab in Decks.classes_and_neutral():
@@ -257,8 +306,18 @@ func set_tab(cls: String) -> void:
 	_fill()
 
 
-## Cards matching the tab and every filter, sorted by cost and name.
-func filtered() -> Array:
+## Cards of a tab (the open one by default) matching every filter, sorted by cost and name.
+func filtered(of_tab := "") -> Array:
+	var out := _matching(tab if of_tab == "" else of_tab, false)
+	out.sort_custom(func(a, b):
+		var ca := int(CardDb.card(a).get("cost", 0))
+		var cb := int(CardDb.card(b).get("cost", 0))
+		return ca < cb or (ca == cb and CardText.name(a) < CardText.name(b)))
+	return out
+
+
+## The cards of a tab that match every filter (first_only: one is enough).
+func _matching(t: String, first_only: bool) -> Array:
 	var out: Array = []
 	var q := query.strip_edges().to_lower()
 	var fmt := "standard" if format_filter == "standard" and not include_tokens else ""
@@ -267,24 +326,22 @@ func filtered() -> Array:
 		if include_tokens and c.get("type", "") in ["HERO", "HERO_POWER", "ENCHANTMENT"] and not (c.get("type", "") == "HERO" and c.get("collectible", false)):
 			continue
 		var classes: Array = c.get("classes", [])  # a multi-class card: under each of its classes, not Neutral
-		if (not classes.has(tab) if not classes.is_empty() else c.cardClass != tab) or (only != null and not only.has(id)):
+		if (not classes.has(t) if not classes.is_empty() else c.cardClass != t) or (only != null and not only.has(id)):
 			continue
 		var cost := int(c.get("cost", 0))
 		if cost_filter >= 0 and (cost != cost_filter if cost_filter < 7 else cost < 7):
 			continue
-		if rarity_filter != "" and c.get("rarity", "") != rarity_filter:
+		if not rarity_filter.is_empty() and not rarity_filter.has(c.get("rarity", "")):
 			continue
-		if type_filter != "" and c.get("type", "") != type_filter:
+		if not type_filter.is_empty() and not type_filter.has(c.get("type", "")):
 			continue
-		if set_filter != "" and CardText.set_key(id) != set_filter:
+		if not set_filter.is_empty() and not set_filter.has(CardText.set_key(id)):
 			continue
 		if q != "" and not CardText.name(id).to_lower().contains(q) and not CardText.text(id).to_lower().contains(q):
 			continue
 		out.append(id)
-	out.sort_custom(func(a, b):
-		var ca := int(CardDb.card(a).get("cost", 0))
-		var cb := int(CardDb.card(b).get("cost", 0))
-		return ca < cb or (ca == cb and CardText.name(a) < CardText.name(b)))
+		if first_only:
+			break
 	return out
 
 
@@ -292,8 +349,29 @@ func page_count() -> int:
 	return maxi(1, ceili(filtered().size() / float(PER_PAGE)))
 
 
+## The nearest tab before (-1) or after (1) the open one with cards that match ("" = none).
+func _neighbour(dir: int) -> String:
+	var all := tabs()
+	var i := all.find(tab) + dir
+	while i >= 0 and i < all.size():
+		if not _matching(all[i], true).is_empty():
+			return all[i]
+		i += dir
+	return ""
+
+
+## Turns pages; past the last page of a class comes the next class with cards (then the neutral ones), before the
+## first the previous class's last page.
 func turn_page(delta: int) -> void:
-	page = clampi(page + delta, 0, page_count() - 1)
+	var to := page + delta
+	if to >= page_count() and _neighbour(1) != "":
+		tab = _neighbour(1)
+		page = 0
+	elif to < 0 and _neighbour(-1) != "":
+		tab = _neighbour(-1)
+		page = page_count() - 1
+	else:
+		page = clampi(to, 0, page_count() - 1)
 	_fill()
 
 
@@ -330,8 +408,8 @@ func _fill() -> void:
 		_grid.add_child(cv)
 	_empty.visible = ids.is_empty()
 	_page_label.text = "%d / %d" % [page + 1, pages]
-	_prev.disabled = page == 0
-	_next.disabled = page >= pages - 1
+	_prev.disabled = page == 0 and _neighbour(-1) == ""
+	_next.disabled = page >= pages - 1 and _neighbour(1) == ""
 	var col := Palette.of_class(tab)
 	_area.add_theme_stylebox_override("panel", Palette.box(col.darkened(0.78), 12, col.darkened(0.2), 2))
 	for b: Button in _tabs.get_children():
@@ -353,10 +431,7 @@ func _fill() -> void:
 		b.modulate = Color.WHITE if on else Color(0.75, 0.75, 0.75)
 	for b in find_children("Cost*", "Button", true, false):
 		b.set_pressed_no_signal(b.name == "Cost%d" % cost_filter)
-	for b in find_children("Rarity*", "Button", true, false):
-		b.set_pressed_no_signal(b.name == "Rarity" + rarity_filter)
-	for b in find_children("Type*", "Button", true, false):
-		b.set_pressed_no_signal(b.name == "Type" + type_filter)
+	_mark_drops()
 
 
 func show_hint(text: String) -> void:
@@ -436,15 +511,3 @@ class _Crystal:
 			var font := ThemeDB.fallback_font
 			draw_string_outline(font, size / 2.0 + Vector2(9, -6), "+", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 3, Color.BLACK)
 			draw_string(font, size / 2.0 + Vector2(9, -6), "+", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
-
-
-class _Gem:
-	extends Control
-	var rarity := ""
-
-	func _draw() -> void:
-		if rarity == "FREE":  # Basic cards have no gem: a plain grey one stands for them
-			draw_colored_polygon(PackedVector2Array([size / 2 + Vector2(0, -9), size / 2 + Vector2(7, 0), size / 2 + Vector2(0, 9), size / 2 + Vector2(-7, 0)]), Color("868e96"))
-		else:
-			Frames.rarity(self, size / 2.0, rarity, 9)
-
