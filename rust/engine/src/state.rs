@@ -111,6 +111,9 @@ pub struct Game {
     pub(crate) steal_batch: Option<Vec<(Id, usize, i64)>>,
     /// DOUBLE_SUMMON: the minions the running hook summoned and how many copies each is owed, made when it ends.
     pub(crate) summon_copies: Vec<(Id, i64)>,
+    /// `summon_right`: how many minions each summoner placed in the running hook (the next goes right on an even count,
+    /// left on an odd one); each hook run starts empty.
+    pub(crate) summon_sides: Vec<(Id, u32)>,
 }
 
 impl Game {
@@ -118,7 +121,7 @@ impl Game {
         Game { rs, format: String::new(), rng: Rng::new(seed as u64), players: vec![], entities: vec![], turn: 0, current: 0,
             phase: "MULLIGAN", pending: None, pending_next: vec![], game_over: false, winner: -1, event_log: vec![], history: vec![],
             queue: VecDeque::new(), next_id: 1, next_order: 1, source_card: "", source_id: NONE,
-            start_decks: [vec![], vec![]], lua: LuaSlot::default(), script_error: OnceLock::new(), writes: 0, steal_batch: None, summon_copies: vec![] }
+            start_decks: [vec![], vec![]], lua: LuaSlot::default(), script_error: OnceLock::new(), writes: 0, steal_batch: None, summon_copies: vec![], summon_sides: vec![] }
     }
 
     /// A game with no cards: the host that loads a pack's scripts.
@@ -248,14 +251,21 @@ impl Game {
         self.board_awake(self.ctrl(me)).copied().filter(|&m| m != me).collect()
     }
 
-    /// Summons for me's controller right of me (left-to-right board order).
+    /// Summons for me's controller next to me: right of me, and when the same hook has me summon again, left, right,
+    /// left... (Onyxia's Whelps fill outward from her); at the right end when me is not on the board.
     pub fn summon_right(&mut self, me: Id, card_id: &str) -> Id {
         let c = self.ctrl(me);
-        let pos = match self.players[c].board.iter().position(|&m| m == me) {
-            Some(i) => i as i64 + 1,
-            None => -1,
-        };
-        self.summon(c, card_id, pos)
+        let Some(i) = self.players[c].board.iter().position(|&m| m == me) else { return self.summon(c, card_id, -1) };
+        let k = self.summon_sides.iter().position(|x| x.0 == me);
+        let left = k.is_some_and(|k| self.summon_sides[k].1 % 2 == 1);
+        let e = self.summon(c, card_id, i as i64 + !left as i64);
+        if e != NONE {
+            match k {
+                Some(k) => self.summon_sides[k].1 += 1,
+                None => self.summon_sides.push((me, 1)),
+            }
+        }
+        e
     }
 
     pub fn board_pos(&self, m: Id) -> Option<usize> {
@@ -1646,7 +1656,7 @@ impl Game {
             game_over: self.game_over, winner: self.winner, event_log: vec![], history: vec![], queue: VecDeque::new(),
             next_id: self.next_id, next_order: self.next_order, source_card: "", source_id: NONE,
             start_decks: [vec![], vec![]], lua: self.lua.share(), script_error: self.script_error.clone(), writes: 0,
-            steal_batch: None, summon_copies: vec![] }
+            steal_batch: None, summon_copies: vec![], summon_sides: vec![] }
     }
 
     /// clone_state with its own copy of the scripts' interpreter (a game of its own: `new {copy}`).

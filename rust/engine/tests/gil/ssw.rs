@@ -228,7 +228,7 @@ fn duskbat_summons_bats_if_your_hero_took_damage() {
     let me = t.hero(0);
     t.play(FIREBALL, me);
     t.play("GIL_508", NONE);
-    assert_eq!(t.cards(0), vec!["GIL_508", "GIL_508t", "GIL_508t"]);
+    assert_eq!(t.cards(0), vec!["GIL_508t", "GIL_508", "GIL_508t"], "one Bat on each side");
     // Armor that took it all: no damage
     let mut t = scene!({"hand": [FIREBALL, "GIL_508"], "armor": 10}, {});
     let me = t.hero(0);

@@ -584,11 +584,11 @@ fn neutral_cards() {
     assert!(t.has(m, "FROZEN"));
     assert_eq!(t.attacks_of(m), 0);
 
-    // Swarm Wrangler: two 1/1 Scrap Drones
+    // Swarm Wrangler: two 1/1 Scrap Drones, one on each side
     let mut t = game(json!({"hand": ["swarm_wrangler"]}), json!({}));
     t.play("swarm_wrangler", NONE);
-    assert_eq!(t.cards(0), vec!["swarm_wrangler", "scrap_drone", "scrap_drone"]);
-    assert_eq!((t.atk(t.nth(0, 1)), t.hp(t.nth(0, 1))), (1, 1));
+    assert_eq!(t.cards(0), vec!["scrap_drone", "swarm_wrangler", "scrap_drone"]);
+    assert_eq!((t.atk(t.nth(0, 2)), t.hp(t.nth(0, 2))), (1, 1));
 
     // Rapid-Response Medic: Hardlight, heal 4
     let mut t = game(json!({"damage": 5, "hand": ["rapid_response_medic"]}), json!({}));

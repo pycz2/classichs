@@ -209,7 +209,7 @@ Actions on `nil` (or `-1`) as the entity do nothing, so
 | `g.heal(src, t, n)` | Restores up to `n` (HEAL_IS_DAMAGE turns it into damage). Returns the amount. |
 | `g.destroy(e)` | Marks it to die in the next death phase. |
 | `g.summon(p, card[, pos])` | A new minion; returns it, or `nil` if the board is full. |
-| `g.summon_right(me, card)` | Summons for `me`'s side right of `me`. |
+| `g.summon_right(me, card)` | Summons for `me`'s side right of `me`; called again for the same `me` in one hook run: left of it, then right, left... (Onyxia's Whelps fill outward); at the right end when `me` is not on the board. |
 | `g.summon_entity(e[, pos])` | Puts a minion card that is not in play (in the hand or deck: it leaves them) on the board as a summon (no Battlecry): Recruit summons a minion of the deck at the right end. |
 | `g.draw(p[, n])` | Draws `n` (default 1): fatigue, burns on a full hand. Returns the drawn ids. |
 | `g.draw_entity(p, e[, quiet])` | Draws that card of `p`'s deck (`quiet`: it is put into the hand, not drawn: no `draw` event, logs `to_hand`; Ancient Harbinger). |
