@@ -55,14 +55,12 @@ static func hand(n: int, own: bool, hover := -1) -> Array:
 	return out
 
 
-## The opponent's hand face up for a spectator who sees both (watch with full): a row of small
-## cards in the top left corner, beside the opponent's hero, all of them readable.
+## The top player's hand face up for a spectator who sees both (watch with full): where it is in a match, over that
+## player's hero, a little lower: the cards' tops are readable (a hovered one shows big).
 static func open_hand(n: int) -> Array:
-	var out := []
-	var k := 0.42
-	var step := minf(CARD.x * k + 4.0, 440.0 / maxf(1, n))
-	for i in n:
-		out.append({"pos": Vector2(64.0 + i * step, 4.0), "rot": 0.0, "scale": k, "z": i})
+	var out := hand(n, false)
+	for f in out:
+		f.pos.y += 40.0
 	return out
 
 

@@ -1333,7 +1333,7 @@ func _layout_side(p: int, own: bool, want: Dictionary) -> void:
 
 
 func _hand_small() -> bool:
-	return touch and not _hand_open and not _dragging
+	return touch and not _hand_open and not _dragging and not watching  # (a spectator sees the hands where they are)
 
 
 func _own_hand(id: int) -> bool:
@@ -1756,7 +1756,8 @@ func _on_hover(v: EntityView, on: bool) -> void:
 	if not on or _dragging or _sel.get("stage", "") == "target":
 		return  # no card pop-ups while aiming
 	var quest: bool = v.get_meta("kind") == "quest"  # a Quest: both players see it
-	if e == null or (e.zone == "HAND" and e.controller != viewer()) or (e.zone == "SECRET" and e.controller != viewer() and not quest):
+	var open: bool = v is CardView and v.face_up and e != null and e.card_id != ""  # (a spectator's or a replay's open hand)
+	if e == null or (e.zone == "HAND" and e.controller != viewer() and not open) or (e.zone == "SECRET" and e.controller != viewer() and not quest):
 		return
 	_tooltip = CardView.make(e.card_id, 1.8)
 	_tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
