@@ -1,5 +1,6 @@
-//! Tournament bots (0.66): a pool of accounts "TBot_<Level>_<n>" (`State::bot_pool` a level, 2 by
-//! default, made when first needed) that a tournament's creator adds as entrants (`t_add_bots`).
+//! Tournament bots (0.66): a pool of accounts "TBot_<Level>_<n>" that a tournament's creator adds as entrants
+//! (`t_add_bots`): any number of any levels up to the places left; the pool grows on demand (0.78: `take` makes the
+//! accounts missing).
 //! They never queue and are not the admin's or the auto-bots: they live only in tournaments. A bot
 //! is busy while it is an entrant of a tournament that is not over (open … running), free again
 //! once it is finished, cancelled or closed. The scheduler does their match steps at once
@@ -14,6 +15,7 @@ use crate::bots::cards::{class_of, Library};
 use crate::bots::runtime::{self, Auth, Ctx};
 use crate::bots::transport::Transport;
 use crate::bots::LEVELS;
+use crate::entity::account;
 use crate::entity::tournament::{self as tour, entrant};
 use crate::packs::GameRules;
 use crate::AppRef;
@@ -34,32 +36,16 @@ fn cap(s: &str) -> String {
     s[..1].to_uppercase() + &s[1..]
 }
 
-/// The pool: (account, name, level), made when missing.
+/// The pool: every tournament bot account (account, name, level), read once; `take` adds the ones it makes.
 pub async fn pool(app: &AppRef) -> Res<Vec<(i64, String, Level)>> {
-    let per = app.tour.bot_pool.load(std::sync::atomic::Ordering::Relaxed);
-    {
-        let p = app.tour.pool.lock().unwrap_or_else(|e| e.into_inner());
-        if p.len() == per * LEVELS.len() {
-            return Ok(p.clone());
-        }
+    if let Some(p) = app.tour.pool.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        return Ok(p.clone());
     }
-    let mut out = vec![];
-    for l in LEVELS {
-        for n in 1..=per {
-            let name = format!("{PREFIX}{}_{n}", cap(l));
-            let id = match crate::db::id_by_name(&app.db, &name).await? {
-                Some(id) => id,
-                // (made by a call at the same time: then it is there)
-                None => match crate::bots::auto::make(app, &name).await {
-                    Some(id) => id,
-                    None => crate::db::id_by_name(&app.db, &name).await?.ok_or_else(|| no("A tournament bot could not be made"))?,
-                },
-            };
-            out.push((id, name, Level::parse(l).unwrap_or(Level::Medium)));
-        }
-    }
-    *app.tour.pool.lock().unwrap_or_else(|e| e.into_inner()) = out.clone();
-    Ok(out)
+    // (LIKE: `_` matches any letter, level_of keeps the real ones)
+    let rows = account::Entity::find().filter(account::Column::Name.like(format!("{PREFIX}%"))).all(&app.db).await?;
+    let p: Vec<_> = rows.into_iter().filter_map(|a| Some((a.id, a.name.clone(), level_of(&a.name)?))).collect();
+    *app.tour.pool.lock().unwrap_or_else(|e| e.into_inner()) = Some(p.clone());
+    Ok(p)
 }
 
 /// The pool's accounts that are entrants of a tournament not over.
@@ -83,10 +69,10 @@ pub async fn free(app: &AppRef) -> Res<Vec<(i64, String, Level)>> {
     Ok(p.into_iter().filter(|x| !b.contains(&x.0)).collect())
 }
 
-/// `{easy: n, medium: n, hard: n, superhard: n}`: the free bots a level.
-pub async fn free_json(app: &AppRef) -> Res<Value> {
-    let f = free(app).await?;
-    Ok(Value::Object(LEVELS.iter().map(|l| (l.to_string(), json!(f.iter().filter(|x| x.2.name() == *l).count()))).collect()))
+/// `{easy: n, medium: n, hard: n, superhard: n}`: the bots a level that can be added now: as many as the places left
+/// (the pool grows on demand, 0.78).
+pub fn free_json(room: i64) -> Value {
+    Value::Object(LEVELS.iter().map(|l| (l.to_string(), json!(room.max(0)))).collect())
 }
 
 /// The library of a tournament's game (Classic's own decks, or the pack's).
@@ -241,11 +227,21 @@ async fn play(app: &AppRef, sub: i64, account: i64, name: &str, level: Level) ->
     runtime::tournament(&ctx, &connect, &Auth::Token(token), level, keep, cards).await
 }
 
-/// The bots a level of the pool that `add` may take now (free ones only), the first `count`.
+/// `count` bots of a level for a tournament: the free ones of the pool, and new accounts ("TBot_<Level>_<n>", the next
+/// numbers) for the rest. (The caller holds `State::lock`: one taker at a time.)
 pub async fn take(app: &AppRef, level: &str, count: usize) -> Res<Vec<(i64, String)>> {
-    let f: Vec<(i64, String)> = free(app).await?.into_iter().filter(|x| x.2.name() == level).map(|x| (x.0, x.1)).collect();
-    if f.len() < count {
-        return Err(super::TErr("tournament", format!("Only {} bots of this level are free now", f.len())));
+    let lv = Level::parse(level).ok_or_else(|| no("level: easy, medium, hard or superhard"))?;
+    let mut out: Vec<(i64, String)> = free(app).await?.into_iter().filter(|x| x.2 == lv).map(|x| (x.0, x.1)).take(count).collect();
+    let mut n = pool(app).await?.iter().filter(|x| x.2 == lv).filter_map(|x| x.1.rsplit('_').next()?.parse::<usize>().ok()).max().unwrap_or(0);
+    while out.len() < count {
+        n += 1;
+        let name = format!("{PREFIX}{}_{n}", cap(level));
+        let id = match crate::db::id_by_name(&app.db, &name).await? {
+            Some(id) => id,
+            None => crate::bots::auto::make(app, &name).await.ok_or_else(|| no("A tournament bot could not be made"))?,
+        };
+        app.tour.pool.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Vec::new).push((id, name.clone(), lv));
+        out.push((id, name));
     }
-    Ok(f.into_iter().take(count).collect())
+    Ok(out)
 }

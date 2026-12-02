@@ -8,7 +8,7 @@ pub struct Migrator;
 #[async_trait::async_trait]
 impl MigratorTrait for Migrator {
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![Box::new(M1), Box::new(M2), Box::new(M3), Box::new(M4), Box::new(M5), Box::new(M6), Box::new(M7), Box::new(M8), Box::new(M9), Box::new(M10), Box::new(M11), Box::new(M12), Box::new(M13), Box::new(M14), Box::new(M15), Box::new(MChat), Box::new(MSub), Box::new(M20), Box::new(M21), Box::new(MLadder), Box::new(M23)]
+        vec![Box::new(M1), Box::new(M2), Box::new(M3), Box::new(M4), Box::new(M5), Box::new(M6), Box::new(M7), Box::new(M8), Box::new(M9), Box::new(M10), Box::new(M11), Box::new(M12), Box::new(M13), Box::new(M14), Box::new(M15), Box::new(MChat), Box::new(MSub), Box::new(M20), Box::new(M21), Box::new(MLadder), Box::new(M23), Box::new(MArenaModes)]
     }
 }
 
@@ -1246,6 +1246,43 @@ impl MigrationName for M23 {
 impl MigrationTrait for M23 {
     async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
         m.get_connection().execute_unprepared("ALTER TABLE packs ADD COLUMN extends TEXT").await?;
+        Ok(())
+    }
+}
+
+/// Arena per game version and tournament modes (0.78): an account keeps one Arena run per game version (`arena.pack` in
+/// the key; a run of the built-in Classic rules, `pack` "", gets Classic's rules_hash), a tournament has a mode
+/// (`tournaments.mode`: standard | wild | arena; "" before) and an Arena tournament's entrants their drafts
+/// (`t_entrants.draft`).
+struct MArenaModes;
+
+impl MigrationName for MArenaModes {
+    fn name(&self) -> &str {
+        "m20261202_000024_arena_per_version_tournament_modes"
+    }
+}
+
+#[async_trait::async_trait]
+impl MigrationTrait for MArenaModes {
+    async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
+        let c = m.get_connection();
+        let classic = crate::packs::GameRules::classic().rules_hash.clone();
+        for sql in [
+            "CREATE TABLE arena_new (subserver INTEGER NOT NULL DEFAULT 0, account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, \
+             seed INTEGER NOT NULL, hero INTEGER NOT NULL DEFAULT -1, picks TEXT NOT NULL DEFAULT '[]', draft TEXT NOT NULL DEFAULT '{}', \
+             wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0, pack TEXT NOT NULL DEFAULT '', PRIMARY KEY (subserver, account, pack))"
+                .to_string(),
+            format!(
+                "INSERT INTO arena_new (subserver, account, seed, hero, picks, draft, wins, losses, pack) \
+                 SELECT subserver, account, seed, hero, picks, draft, wins, losses, CASE WHEN pack = '' THEN '{classic}' ELSE pack END FROM arena"
+            ),
+            "DROP TABLE arena".into(),
+            "ALTER TABLE arena_new RENAME TO arena".into(),
+            "ALTER TABLE tournaments ADD COLUMN mode TEXT NOT NULL DEFAULT ''".into(),
+            "ALTER TABLE t_entrants ADD COLUMN draft TEXT NOT NULL DEFAULT ''".into(),
+        ] {
+            c.execute_unprepared(&sql).await?;
+        }
         Ok(())
     }
 }

@@ -47,10 +47,12 @@ fn key(sub: i64, channel: &str) -> String {
 
 /// A channel's tournament (None: the list's chat), or why the channel is not one.
 async fn tournament_of(app: &App, sub: i64, channel: &str) -> Res<Option<tour::Model>> {
-    if channel == LIST {
+    // the list's chat: the whole server's, or (0.78) a game version's own: "tournaments/<rules_hash>"
+    let of_game = channel.strip_prefix("tournaments/").is_some_and(|h| (1..=64).contains(&h.len()) && h.bytes().all(|b| b.is_ascii_alphanumeric()));
+    if channel == LIST || of_game {
         return Ok(None);
     }
-    let id = channel.strip_prefix("t:").and_then(|s| s.parse::<i64>().ok()).ok_or_else(|| no("bad_request", "channel: tournaments or t:<id>"))?;
+    let id = channel.strip_prefix("t:").and_then(|s| s.parse::<i64>().ok()).ok_or_else(|| no("bad_request", "channel: tournaments, tournaments/<pack> or t:<id>"))?;
     tour::Entity::find_by_id(id).one(&app.db).await?.filter(|t| t.subserver == sub).map(Some).ok_or_else(|| no("not_found", "No such tournament"))
 }
 

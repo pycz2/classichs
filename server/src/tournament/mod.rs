@@ -49,38 +49,58 @@ pub struct State {
     pub wake: tokio::sync::Notify,
     /// This process: a match whose game was started by another one lost it in a restart.
     pub boot: i64,
-    /// Tournament bots a level (`bots`; tests take more).
-    pub bot_pool: std::sync::atomic::AtomicUsize,
-    /// The pool's accounts, once made.
-    pub pool: std::sync::Mutex<Vec<(i64, String, crate::bots::brain::Level)>>,
+    /// The tournament bots' accounts (`bots::pool`: read once, grown by `bots::take` on demand).
+    pub pool: std::sync::Mutex<Option<Vec<(i64, String, crate::bots::brain::Level)>>>,
     /// The tournament bots' connections playing now (by account).
     pub bot_tasks: std::sync::Mutex<HashMap<i64, tokio::task::AbortHandle>>,
-    /// Games with a bot at once (half the CPUs, at least 2): a bot match waits for a slot.
-    pub slots: std::sync::Arc<tokio::sync::Semaphore>,
-    /// The slots of the bot games playing now (by game; freed when it ends).
-    pub held: std::sync::Mutex<HashMap<String, tokio::sync::OwnedSemaphorePermit>>,
-    /// The tournament bots' places to think (half the CPUs, at least 1).
+    /// Games with a bot at once (the admin's "Tournament bot games at once", `set_bot_games`; by default half the
+    /// CPUs, at least 2): a bot match waits for a slot.
+    pub slots: std::sync::atomic::AtomicUsize,
+    /// The bot games playing now, each holding a slot (freed when it ends).
+    pub held: std::sync::Mutex<HashSet<String>>,
+    /// The tournament bots' places to think (half the CPUs, at least 1; the setting's number once set).
     pub think: std::sync::Arc<crate::bots::think::Think>,
+}
+
+/// The CPUs bot games may count on; CLASSICHS_TOUR_BOT_CPUS tells another (a host shared with more).
+fn bot_cpus() -> usize {
+    std::env::var("CLASSICHS_TOUR_BOT_CPUS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()))
+}
+
+/// Tournament bot games at once by default: half the CPUs, at least 2.
+pub fn default_bot_games() -> usize {
+    (bot_cpus() / 2).max(2)
+}
+
+impl State {
+    /// The admin's setting (`settings::TOUR_BOT_GAMES`), at once: a lower number lets fewer new games start (the
+    /// running ones go on); the bots' places to think follow it.
+    pub fn set_bot_games(&self, n: usize) {
+        self.slots.store(n.max(1), std::sync::atomic::Ordering::Relaxed);
+        self.think.resize(n);
+    }
+
+    /// A slot for a bot game now (the scheduler holds `lock`); `held` keeps it once the game started.
+    fn slot_free(&self) -> bool {
+        self.held.lock().unwrap_or_else(|e| e.into_inner()).len() < self.slots.load(std::sync::atomic::Ordering::Relaxed)
+    }
 }
 
 impl Default for State {
     fn default() -> State {
-        // the CPUs bot games may count on; CLASSICHS_TOUR_BOT_CPUS tells another (a host shared with more)
-        let cpus = std::env::var("CLASSICHS_TOUR_BOT_CPUS")
-            .ok()
-            .and_then(|v| v.parse::<usize>().ok())
-            .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()));
         State {
             lock: Default::default(),
             watchers: Default::default(),
             wake: Default::default(),
             boot: rand::thread_rng().gen_range(1..i64::MAX),
-            bot_pool: 2.into(),
             pool: Default::default(),
             bot_tasks: Default::default(),
-            slots: std::sync::Arc::new(tokio::sync::Semaphore::new((cpus / 2).max(2))),
+            slots: default_bot_games().into(),
             held: Default::default(),
-            think: crate::bots::think::Think::new((cpus / 2).max(1)),
+            think: crate::bots::think::Think::new((bot_cpus() / 2).max(1)),
         }
     }
 }
@@ -302,7 +322,7 @@ async fn pack_name(app: &AppRef, hash: &str) -> String {
 // --- the JSON players see ------------------------------------------------------------------------
 
 fn summary(t: &tour::Model, entrants: usize, joined: bool, creator: &str, pack_name: &str) -> Value {
-    json!({"id": t.id, "name": t.name, "creator": creator, "pack": t.pack, "pack_name": pack_name, "game_format": t.game_format, "format": t.format, "series": t.series,
+    json!({"id": t.id, "name": t.name, "creator": creator, "pack": t.pack, "pack_name": pack_name, "game_format": t.game_format, "mode": t.mode, "format": t.format, "series": t.series,
            "best_of": t.best_of, "start_at": t.start_at, "status": t.status, "entrants": entrants, "max_players": t.max_players, "joined": joined})
 }
 
@@ -324,6 +344,9 @@ async fn full_json(app: &AppRef, t: &T, viewer: Option<i64>) -> Res<Value> {
             if viewer.is_none_or(|me| me == e.account) || revealed {
                 v["decks"] = serde_json::from_str(&e.decks).unwrap_or(json!([]));
             }
+            if t.t.mode == "arena" {
+                v["drafted"] = json!(t.decks_of(Some(e.account)).len()); // (decks drafted so far, of decks_per_entrant)
+            }
             v
         })
         .collect();
@@ -343,15 +366,17 @@ async fn full_json(app: &AppRef, t: &T, viewer: Option<i64>) -> Res<Value> {
     let creator = me == t.t.creator;
     let open = t.t.status == "open" && now < t.t.start_at - 10 * MINUTE;
     let joinable = matches!(t.t.status.as_str(), "open" | "locked") && now < t.t.start_at - MINUTE;
+    let arena = t.t.mode == "arena";
     let can = json!({
         "edit": creator && open, "reschedule": creator && open, "cancel": creator && ACTIVE.contains(&t.t.status.as_str()),
-        "join": !mine && joinable && (t.es.len() as i64) < t.t.max_players, "leave": mine && joinable, "decks": mine && open,
+        "join": !mine && joinable && (t.es.len() as i64) < t.t.max_players, "leave": mine && joinable, "decks": mine && open && !arena,
+        "draft": mine && arena && joinable && t.decks_of(Some(me)).len() < deck_count(&t.t),
         "spectate": may_spectate(t, me, &st, &outs), "add_bots": creator && joinable && (t.es.len() as i64) < t.t.max_players,
         "remove_bots": creator && joinable,
     });
     let mut v = summary(&t.t, t.es.len(), mine, &name(Some(t.t.creator)).unwrap_or_default(), &pack_name(app, &t.t.pack).await);
     if creator && joinable {
-        v["bots_free"] = bots::free_json(app).await?;
+        v["bots_free"] = bots::free_json(t.t.max_players - t.es.len() as i64);
     }
     let extra = json!({
         "options": serde_json::from_str::<Value>(&t.t.options).unwrap_or(json!({})), "bans": t.t.bans, "min_players": t.t.min_players,
@@ -465,7 +490,7 @@ pub async fn tick(app: &AppRef) {
     }
     // (a slot whose game ended before it was kept)
     let live: HashSet<String> = app.hub().games.keys().cloned().collect();
-    app.tour.held.lock().unwrap_or_else(|e| e.into_inner()).retain(|g, _| live.contains(g));
+    app.tour.held.lock().unwrap_or_else(|e| e.into_inner()).retain(|g| live.contains(g));
     bots::supervise(app).await;
 }
 
@@ -513,8 +538,16 @@ async fn lifecycle(app: &AppRef, t: &mut T, now: i64) -> Res<()> {
     }
 }
 
-/// Random seeds (and Scheveningen teams), then the matches the format plans.
+/// Random seeds (and Scheveningen teams), then the matches the format plans. (An Arena tournament: the drafts not
+/// finished by now are finished at random first.)
 async fn seed(app: &AppRef, t: &mut T) -> Res<()> {
+    if t.t.mode == "arena" {
+        let rules = rules_of(app, &t.t).await?;
+        for e in t.es.iter_mut() {
+            let level = t.bots.get(&e.account).copied().unwrap_or(crate::bots::brain::Level::Easy);
+            finish_drafts(&rules, e, level)?;
+        }
+    }
     t.es.shuffle(&mut rand::thread_rng());
     let n = t.es.len();
     for (i, e) in t.es.iter_mut().enumerate() {
@@ -812,19 +845,19 @@ async fn start(app: &AppRef, t: &mut T, i: usize, now: i64) -> Res<()> {
         return Ok(());
     }
     // a bot never loses by a deadline: it waits for its connection and a free slot (the next tick tries again)
-    let slot = if bot(&a) || bot(&b) {
-        match app.tour.slots.clone().try_acquire_owned() {
-            Ok(p) if !bot_waits => Some(p),
-            _ => return Ok(()),
-        }
-    } else {
-        None
-    };
+    let slot = bot(&a) || bot(&b);
+    if slot && (bot_waits || !app.tour.slot_free()) {
+        return Ok(());
+    }
     let mut s = Series::of(&m);
     let (da, db) = (s.pick[0].unwrap_or(0), s.pick[1].unwrap_or(0));
     let deck = |p: i64, d: usize| {
         let v = t.decks_of(Some(p)).get(d).cloned().unwrap_or_default();
-        json!({"hero": v["hero"], "cards": v["cards"]})
+        let mut x = json!({"hero": v["hero"], "cards": v["cards"]});
+        if v["arena"] == true {
+            x["arena"] = json!(true); // (a drafted deck: the Arena's deck rules)
+        }
+        x
     };
     let Some(rules) = packs::rules_for(app, &t.t.pack).await.ok().and_then(|r| r.with_format(&t.t.game_format)) else {
         return Err(no("The game of this tournament is no longer on the server"));
@@ -832,8 +865,8 @@ async fn start(app: &AppRef, t: &mut T, i: usize, now: i64) -> Res<()> {
     let extra = json!({"tournament": t.t.id, "match": m.id, "tournament_name": t.t.name});
     match game::start_with(app.clone(), t.t.subserver, Mode::Tournament, rules, [(a, deck(a, da)), (b, deck(b, db))], extra).await {
         Some(g) => {
-            if let Some(p) = slot {
-                app.tour.held.lock().unwrap_or_else(|e| e.into_inner()).insert(g.clone(), p);
+            if slot {
+                app.tour.held.lock().unwrap_or_else(|e| e.into_inner()).insert(g.clone());
             }
             s.n += 1;
             s.game = Some(g.clone());
@@ -876,6 +909,138 @@ async fn finish(app: &AppRef, t: &mut T, now: i64) -> Res<()> {
     let names = names(&app.db, players, false).await?;
     let top: Vec<String> = t.es.iter().filter(|e| e.place == 1).filter_map(|e| names.get(&e.account).cloned()).collect();
     ev(app, &t.t, format!("Tournament {} finished: won by {}", t.t.name, top.join(", ")));
+    Ok(())
+}
+
+// --- Arena tournaments ---------------------------------------------------------------------------
+
+/// One deck's Arena draft of an entrant (`t_entrants.draft` is a list of them): the engine recomputes the heroes and
+/// the offers from the seed, the hero chosen (−1: not yet) and the picks.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Draft {
+    pub seed: i64,
+    pub hero: i64,
+    pub picks: Vec<i64>,
+}
+
+impl Draft {
+    fn new() -> Draft {
+        Draft { seed: rand::thread_rng().gen::<u32>() as i64, hero: -1, picks: vec![] }
+    }
+
+    /// The engine's reply: {heroes, hero, cards, offer, done}.
+    fn state(&self, rules: &GameRules) -> Res<Value> {
+        let r = classichs_engine::Engine::new().handle(&json!({"op": "draft", "seed": self.seed, "hero": self.hero, "picks": self.picks, "pack": rules.rules_hash}));
+        if r["ok"] == true {
+            Ok(r)
+        } else {
+            tracing::error!("tournament draft refused: {r}");
+            Err(TErr("server", "The Arena draft failed".into()))
+        }
+    }
+}
+
+fn drafts_of(e: &entrant::Model) -> Vec<Draft> {
+    serde_json::from_str(&e.draft).unwrap_or_default()
+}
+
+/// A finished draft as a deck of the entrant (the k-th).
+fn drafted_deck(k: usize, st: &Value) -> Value {
+    json!({"name": format!("Arena {}", k + 1), "hero": st["hero"], "cards": st["cards"], "arena": true})
+}
+
+/// A step of the entrant's current draft (the first unfinished one): choose the hero `hero`, or pick card `pick` of
+/// the offer. Returns whether that deck is now drafted.
+fn draft_step(rules: &GameRules, e: &mut entrant::Model, hero: Option<usize>, pick: Option<usize>) -> Res<bool> {
+    let mut ds = drafts_of(e);
+    let mut decks: Vec<Value> = serde_json::from_str(&e.decks).unwrap_or_default();
+    let k = decks.len();
+    let d = ds.get_mut(k).ok_or_else(|| no("Your decks are drafted"))?;
+    let st = d.state(rules)?;
+    let len = |key: &str| st[key].as_array().map_or(0, |a| a.len());
+    match (hero, pick) {
+        (Some(i), None) if d.hero < 0 && i < len("heroes") => d.hero = i as i64,
+        (None, Some(i)) if d.hero >= 0 && st["done"] != true && i < len("offer") => d.picks.push(i as i64),
+        _ => return Err(no("Not a step of your draft now")),
+    }
+    let st = d.state(rules)?;
+    let done = st["done"] == true;
+    if done {
+        decks.push(drafted_deck(k, &st));
+        e.decks = Value::Array(decks).to_string();
+    }
+    e.draft = serde_json::to_string(&ds).unwrap_or_default();
+    Ok(done)
+}
+
+/// Drafts the entrant's decks to the end as a bot of this level would (a bot's at once; a player's left unfinished
+/// when the bracket is drawn: Easy, any card).
+pub fn finish_drafts(rules: &GameRules, e: &mut entrant::Model, level: crate::bots::brain::Level) -> Res<()> {
+    use crate::bots::arena;
+    let lib = crate::bots::cards::Library::of_pack(Some(&rules.rules_hash));
+    let strs = |v: &Value| v.as_array().map_or(vec![], |a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect::<Vec<_>>());
+    let mut rng = rand::thread_rng();
+    let want = drafts_of(e).len();
+    for _ in 0..want * 40 {
+        let ds = drafts_of(e);
+        let k = serde_json::from_str::<Vec<Value>>(&e.decks).map_or(0, |d| d.len());
+        let Some(d) = ds.get(k) else { return Ok(()) };
+        let st = d.state(rules)?;
+        if d.hero < 0 {
+            draft_step(rules, e, Some(arena::pick_hero(&strs(&st["heroes"]), &mut rng)), None)?;
+        } else {
+            let class = crate::bots::cards::class_of(lib.rs, st["hero"].as_str().unwrap_or(""));
+            let i = arena::pick_card(lib, &class, &strs(&st["cards"]), &strs(&st["offer"]), level, &mut rng);
+            draft_step(rules, e, None, Some(i))?;
+        }
+    }
+    Err(TErr("server", "An Arena draft does not end".into()))
+}
+
+/// The tournament's rules (its version in its game format).
+async fn rules_of(app: &AppRef, t: &tour::Model) -> Res<std::sync::Arc<GameRules>> {
+    let r = packs::rules_for(app, &t.pack).await.ok().and_then(|r| r.with_format(&t.game_format));
+    r.ok_or_else(|| no("The game of this tournament is no longer on the server"))
+}
+
+/// `t_draft {id, hero?, pick?}`: a step of the player's draft (none: only its state); the answer is `t_draft` with the
+/// draft being done now ({deck, of, heroes, hero, cards, offer}; null: all drafted).
+async fn draft(app: &AppRef, me: i64, v: &Value, id: i64, now: i64) -> Res<()> {
+    let _g = app.tour.lock.lock().await;
+    let mut t = load(&app.db, id).await?;
+    let orig = t.clone();
+    if t.t.mode != "arena" {
+        return Err(no("This tournament's decks are not drafted"));
+    }
+    let rules = rules_of(app, &t.t).await?;
+    let i = t.es.iter().position(|e| e.account == me).ok_or_else(|| no("You are not in this tournament"))?;
+    let step = |k: &str| num(v, k).filter(|x| *x >= 0).map(|x| x as usize);
+    let (hero, pick) = (step("hero"), step("pick"));
+    if hero.is_some() || pick.is_some() {
+        if !(matches!(t.t.status.as_str(), "open" | "locked") && now < t.t.start_at - MINUTE) {
+            return Err(no("Drafting ended a minute before the start"));
+        }
+        if draft_step(&rules, &mut t.es[i], hero, pick)? {
+            commit(app, &mut t, &orig, HashSet::new()).await?; // (a deck is drafted: everyone sees it)
+        } else {
+            t.es[i].clone().into_active_model().reset_all().update(&app.db).await?;
+        }
+    }
+    let e = &t.es[i];
+    let k = t.decks_of(Some(me)).len();
+    let state = match drafts_of(e).get(k) {
+        Some(d) => {
+            let mut s = d.state(&rules)?;
+            if let Some(o) = s.as_object_mut() {
+                o.remove("ok");
+            }
+            s["deck"] = json!(k);
+            s["of"] = json!(deck_count(&t.t));
+            s
+        }
+        None => Value::Null,
+    };
+    send(app, me, json!({"t": "t_draft", "tournament": id, "draft": state}));
     Ok(())
 }
 
@@ -963,6 +1128,9 @@ fn apply(t: &mut tour::Model, v: &Value) -> Res<()> {
     }
     if v.get("bans").is_some() {
         t.bans = num(v, "bans").filter(|b| (0..=1).contains(b)).ok_or_else(|| no("Bans: 0 or 1"))?;
+        if t.mode == "arena" && t.bans > 0 {
+            return Err(no("An Arena tournament has no bans: every drafted deck plays"));
+        }
     }
     if v.get("max_players").is_some() {
         t.max_players = num(v, "max_players").filter(|n| (2..=128).contains(n)).ok_or_else(|| no("Players: 2 to 128"))?;
@@ -1017,7 +1185,7 @@ pub async fn handle(app: &AppRef, sub: i64, me: i64, v: &Value) -> Res<()> {
         }
     }
     match kind {
-        "t_list" => list(app, sub, me, v["tab"].as_str().unwrap_or("upcoming")).await,
+        "t_list" => list(app, sub, me, v["tab"].as_str().unwrap_or("upcoming"), v["pack"].as_str()).await,
         "t_get" => {
             let t = load(&app.db, id()?).await?;
             watch(app, t.t.id, me);
@@ -1049,6 +1217,7 @@ pub async fn handle(app: &AppRef, sub: i64, me: i64, v: &Value) -> Res<()> {
             crate::spectate::add(app, &g, me, true).map_err(no)
         }
         "t_accept" | "t_ban" | "t_pick" => match_step(app, me, kind, v, now).await,
+        "t_draft" => draft(app, me, v, id()?, now).await,
         "t_edit" | "t_reschedule" | "t_cancel" | "t_join" | "t_decks" | "t_leave" | "t_add_bots" | "t_remove_bot" => change(app, me, kind, v, id()?, now).await,
         _ => Err(TErr("bad_request", format!("Unknown message {}", kind.chars().take(32).collect::<String>()))),
     }
@@ -1059,8 +1228,12 @@ async fn in_sub(c: &impl ConnectionTrait, sub: i64, id: i64) -> Result<bool, DbE
     Ok(tour::Entity::find_by_id(id).one(c).await?.is_some_and(|t| t.subserver == sub))
 }
 
-async fn list(app: &AppRef, sub: i64, me: i64, tab: &str) -> Res<()> {
-    let q = tour::Entity::find().filter(tour::Column::Subserver.eq(sub));
+/// A tab of the list (`pack`: only that game version's tournaments, a sub-game's own list; none: all of them).
+async fn list(app: &AppRef, sub: i64, me: i64, tab: &str, pack: Option<&str>) -> Res<()> {
+    let mut q = tour::Entity::find().filter(tour::Column::Subserver.eq(sub));
+    if let Some(p) = pack {
+        q = q.filter(tour::Column::Pack.eq(p));
+    }
     let q = match tab {
         "upcoming" => q.filter(tour::Column::Status.is_in(ACTIVE)).order_by_asc(tour::Column::StartAt),
         "finished" => q.filter(tour::Column::Status.eq("finished")).order_by_desc(tour::Column::Ended),
@@ -1081,7 +1254,7 @@ async fn list(app: &AppRef, sub: i64, me: i64, tab: &str) -> Res<()> {
         }
         list.push(v);
     }
-    send(app, me, json!({"t": "t_list", "tab": tab, "list": list}));
+    send(app, me, json!({"t": "t_list", "tab": tab, "pack": pack, "list": list}));
     Ok(())
 }
 
@@ -1169,10 +1342,8 @@ async fn change(app: &AppRef, me: i64, kind: &str, v: &Value, id: i64, now: i64)
     if matches!(kind, "t_edit" | "t_reschedule" | "t_cancel" | "t_add_bots" | "t_remove_bot") && !creator {
         return Err(no("Only the creator changes a tournament"));
     }
-    let rules = || async {
-        let r = packs::rules_for(app, &t.t.pack).await.ok().and_then(|r| r.with_format(&t.t.game_format));
-        r.ok_or_else(|| no("The game of this tournament is no longer on the server"))
-    };
+    let rules = || rules_of(app, &t.t);
+    let arena = t.t.mode == "arena";
     match kind {
         "t_edit" => {
             if !open {
@@ -1181,6 +1352,7 @@ async fn change(app: &AppRef, me: i64, kind: &str, v: &Value, id: i64, now: i64)
             let fixed = [
                 ("pack", v.get("pack").is_some_and(|x| x.as_str() != Some(&t.t.pack))),
                 ("game_format", v.get("game_format").is_some_and(|x| x.as_str() != Some(&t.t.game_format))),
+                ("mode", v.get("mode").is_some_and(|x| x.as_str() != Some(&t.t.mode))),
                 ("series", v.get("series").is_some_and(|x| x.as_str() != Some(&t.t.series))),
                 ("best_of", v.get("best_of").is_some_and(|_| num(v, "best_of") != Some(t.t.best_of))),
             ];
@@ -1226,8 +1398,13 @@ async fn change(app: &AppRef, me: i64, kind: &str, v: &Value, id: i64, now: i64)
             if t.es.len() as i64 >= t.t.max_players {
                 return Err(no("This tournament is full"));
             }
-            let decks = check_decks(&*rules().await?, &v["decks"], deck_count(&t.t))?;
-            let e = entrant::Model { tournament: id, account: me, decks, seed: -1, team: -1, place: 0, joined: now };
+            // an Arena tournament: no decks, the drafts of them (`t_draft`) until a minute before the start
+            let (decks, draft) = if arena {
+                ("[]".to_string(), serde_json::to_string(&(0..deck_count(&t.t)).map(|_| Draft::new()).collect::<Vec<_>>()).unwrap_or_default())
+            } else {
+                (check_decks(&*rules().await?, &v["decks"], deck_count(&t.t))?, String::new())
+            };
+            let e = entrant::Model { tournament: id, account: me, decks, draft, seed: -1, team: -1, place: 0, joined: now };
             e.clone().into_active_model().reset_all().insert(&app.db).await?;
             t.es.push(e);
             app.event(pev(format!("{name} joined the tournament {}", t.t.name)));
@@ -1238,6 +1415,9 @@ async fn change(app: &AppRef, me: i64, kind: &str, v: &Value, id: i64, now: i64)
             }
             if !open {
                 return Err(no("Decks are frozen 10 minutes before the start"));
+            }
+            if arena {
+                return Err(no("This tournament's decks are drafted"));
             }
             let decks = check_decks(&*rules().await?, &v["decks"], deck_count(&t.t))?;
             if let Some(e) = t.es.iter_mut().find(|e| e.account == me) {
@@ -1257,10 +1437,18 @@ async fn change(app: &AppRef, me: i64, kind: &str, v: &Value, id: i64, now: i64)
             let rules = rules().await?;
             let picked = bots::take(app, level, count).await?;
             for (account, bot) in picked {
-                let e = entrant::Model { tournament: id, account, decks: bots::decks(&rules, &t.t)?, seed: -1, team: -1, place: 0, joined: now };
+                let lv = bots::level_of(&bot).unwrap_or(crate::bots::brain::Level::Medium);
+                let mut e = entrant::Model { tournament: id, account, decks: "[]".into(), draft: String::new(), seed: -1, team: -1, place: 0, joined: now };
+                if arena {
+                    // a bot drafts its decks at once, by the same rules as a player (its level picks the cards)
+                    e.draft = serde_json::to_string(&(0..deck_count(&t.t)).map(|_| Draft::new()).collect::<Vec<_>>()).unwrap_or_default();
+                    finish_drafts(&rules, &mut e, lv)?;
+                } else {
+                    e.decks = bots::decks(&rules, &t.t)?;
+                }
                 e.clone().into_active_model().reset_all().insert(&app.db).await?;
                 t.es.push(e);
-                t.bots.insert(account, bots::level_of(&bot).unwrap_or(crate::bots::brain::Level::Medium));
+                t.bots.insert(account, lv);
                 app.event(pev(format!("{name} added the bot {bot} to the tournament {}", t.t.name)));
             }
         }
@@ -1314,9 +1502,20 @@ fn reschedule(t: &mut tour::Model, start: i64, now: i64) -> Res<()> {
 async fn create(app: &AppRef, sub: i64, me: i64, v: &Value, now: i64) -> Res<()> {
     let pack = v["pack"].as_str().ok_or_else(|| no("pack: the game's rules_hash"))?;
     let rules = packs::playable(app, sub, Some(pack), None).await.map_err(|(_, text)| TErr("tournament", text))?.0;
-    // played in a game format of the version (`game_format`: standard | wild; none: its default)
-    let rules = rules.with_format(v["game_format"].as_str().unwrap_or("")).ok_or_else(|| no("This version has no such game format"))?;
+    // the mode (0.78): standard and wild decks are played in that game format of the version, arena's drafted decks in
+    // its default one; a client before 0.78 sends only the format (`game_format`; none: the default)
+    let mode = match v["mode"].as_str() {
+        Some(m @ ("standard" | "wild" | "arena")) => m,
+        Some(_) => return Err(no("Mode: standard, wild or arena")),
+        None => "",
+    };
+    let format = if mode.is_empty() { v["game_format"].as_str().unwrap_or("") } else if mode == "arena" { "" } else { mode };
+    let rules = rules.with_format(format).ok_or_else(|| no("This version has no such game format"))?;
+    let mode = if !mode.is_empty() { mode } else if rules.format == "wild" { "wild" } else { "standard" };
     let series = v["series"].as_str().filter(|s| matches!(*s, "conquest" | "lhs")).ok_or_else(|| no("Series: conquest or lhs"))?;
+    if mode == "arena" && series != "conquest" {
+        return Err(no("An Arena tournament is played as Conquest: each drafted deck must win once"));
+    }
     let best_of = num(v, "best_of").filter(|b| matches!(b, 1 | 3 | 5 | 7)).ok_or_else(|| no("Best of 1, 3, 5 or 7"))?;
     let start_at = num(v, "start_at").ok_or_else(|| no("start_at: unix ms"))?;
     check_start(start_at, now)?;
@@ -1326,7 +1525,7 @@ async fn create(app: &AppRef, sub: i64, me: i64, v: &Value, now: i64) -> Res<()>
         }
     }
     let mut t = tour::Model {
-        id: 0, subserver: sub, name: String::new(), creator: me, pack: rules.rules_hash.clone(), format: String::new(), game_format: rules.format.clone(), options: "{}".into(), series: series.into(),
+        id: 0, subserver: sub, name: String::new(), creator: me, pack: rules.rules_hash.clone(), format: String::new(), game_format: rules.format.clone(), mode: mode.into(), options: "{}".into(), series: series.into(),
         best_of, bans: 0, start_at, max_players: 2, min_players: 2, deck_reveal: false, spectators: false, status: "open".into(), reason: String::new(),
         created: now, ended: 0,
     };

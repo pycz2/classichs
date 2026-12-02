@@ -554,14 +554,14 @@ async fn apply_results(c: &impl ConnectionTrait, sub: i64, rules: &GameRules, mo
         Mode::Arena => {
             let mut out = [json!({}), json!({})];
             for (p, id) in ids.iter().enumerate() {
-                let Some(run) = arena::Entity::find_by_id((sub, *id)).one(c).await? else { continue };
+                let Some(run) = arena::Entity::find_by_id((sub, *id, rules.rules_hash.clone())).one(c).await? else { continue };
                 let (wins, losses) = if p == w { (run.wins + 1, run.losses) } else { (run.wins, run.losses + 1) };
                 let over = wins >= rules.arena_wins || losses >= rules.arena_losses;
                 if over {
                     crate::ladder::arena_done(c, sub, &run, &rules.rules_hash, wins, losses).await?;
-                    arena::Entity::delete_by_id((sub, *id)).exec(c).await?;
+                    arena::Entity::delete_by_id((sub, *id, rules.rules_hash.clone())).exec(c).await?;
                 } else {
-                    arena::ActiveModel { subserver: Unchanged(sub), account: Unchanged(*id), wins: Set(wins), losses: Set(losses), ..Default::default() }.update(c).await?;
+                    arena::ActiveModel { subserver: Unchanged(sub), account: Unchanged(*id), pack: Unchanged(rules.rules_hash.clone()), wins: Set(wins), losses: Set(losses), ..Default::default() }.update(c).await?;
                 }
                 out[p] = json!({"arena": {"wins": wins, "losses": losses, "over": over}});
             }

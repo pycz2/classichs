@@ -438,7 +438,7 @@ async fn lock_close_and_the_steps_of_time() {
     // too few at T−10: closed
     let t = create(&mut a, json!({"min_players": 3})).await;
     let id = t["id"].as_i64().unwrap();
-    assert_eq!(t["can"], json!({"edit": true, "reschedule": true, "cancel": true, "join": true, "leave": false, "decks": false, "spectate": false,
+    assert_eq!(t["can"], json!({"edit": true, "reschedule": true, "cancel": true, "join": true, "leave": false, "decks": false, "draft": false, "spectate": false,
                                    "add_bots": true, "remove_bots": true}));
     join(&mut a, id, 1).await;
     join(&mut b, id, 1).await;
@@ -507,11 +507,17 @@ async fn limits_and_checks() {
     assert!(a.refused(base(json!({"format": "swiss", "options": {"rounds": 11}}))).await.contains("Swiss"));
     assert!(a.refused(base(json!({"pack": "nope"}))).await.contains("does not have"));
     assert!(a.refused(base(json!({"game_format": "arena"}))).await.contains("no such game format"));
+    assert!(a.refused(base(json!({"mode": "draft"}))).await.contains("Mode"));
+    assert!(a.refused(base(json!({"mode": "arena", "series": "lhs"}))).await.contains("Conquest"));
+    assert!(a.refused(base(json!({"mode": "arena"}))).await.contains("no bans"));
     a.send(base(json!({}))).await;
     let t = a.tournament().await;
     let id = t["id"].as_i64().unwrap();
     assert_eq!((t["decks_per_entrant"].as_i64(), t["game_format"].as_str()), (Some(3), Some("")), "Classic 2014: one format");
+    assert_eq!(t["mode"], "standard", "no mode (a client before 0.78): the format's");
     assert!(a.refused(json!({"t": "t_edit", "id": id, "game_format": "standard"})).await.contains("fixed"));
+    assert!(a.refused(json!({"t": "t_edit", "id": id, "mode": "arena"})).await.contains("fixed"));
+    assert!(a.refused(json!({"t": "t_draft", "id": id})).await.contains("not drafted"));
     // only the creator edits; fixed fields stay
     assert!(b.refused(json!({"t": "t_edit", "id": id, "name": "Mine"})).await.contains("Only the creator"));
     assert!(b.refused(json!({"t": "t_cancel", "id": id})).await.contains("Only the creator"));
@@ -582,6 +588,16 @@ async fn limits_and_checks() {
     let l = a.want("t_list").await;
     assert_eq!(l["list"].as_array().unwrap().len(), 1, "the locked one");
     assert_eq!(l["list"][0]["joined"], true);
+    // a game version's own list (0.78): only its tournaments
+    a.send(json!({"t": "t_list", "tab": "upcoming", "pack": classic()})).await;
+    assert_eq!(a.want("t_list").await["list"].as_array().unwrap().len(), 1);
+    a.send(json!({"t": "t_list", "tab": "upcoming", "pack": "another"})).await;
+    let l = a.want("t_list").await;
+    assert_eq!((l["list"].as_array().unwrap().len(), l["pack"].as_str()), (0, Some("another")));
+    // and its own list chat
+    a.send(json!({"t": "chat_sub", "channel": format!("tournaments/{}", classic())})).await;
+    assert_eq!(a.want("chat_history").await["list"], json!([]));
+    assert!(a.refused(json!({"t": "chat_sub", "channel": "tournaments/a-b"})).await.contains("channel"));
 }
 
 #[tokio::test]
@@ -637,9 +653,14 @@ async fn ended(app: &AppRef, id: i64, secs: u64) -> Value {
     }
 }
 
-/// The free bots a level (the `bots_free` the creator's page shows).
-async fn free(app: &AppRef) -> Value {
-    tournament::bots::free_json(app).await.unwrap()
+/// The pool's free bots of a level (not in a tournament that is not over).
+async fn free(app: &AppRef, level: &str) -> usize {
+    tournament::bots::free(app).await.unwrap().iter().filter(|x| x.2.name() == level).count()
+}
+
+/// The pool's bots of a level (free or busy).
+async fn made(app: &AppRef, level: &str) -> usize {
+    tournament::bots::pool(app).await.unwrap().iter().filter(|x| x.2.name() == level).count()
 }
 
 /// The creator plays with 3 bots: it concedes its games, the bots play theirs to the end;
@@ -650,13 +671,13 @@ async fn the_creator_and_three_bots() {
     let mut c = C::register(addr, "cb0").await;
     let t = create(&mut c, json!({"max_players": 4})).await;
     let id = t["id"].as_i64().unwrap();
-    assert_eq!(t["bots_free"], json!({"easy": 2, "medium": 2, "hard": 2, "superhard": 2}), "{t}");
+    assert_eq!(t["bots_free"], json!({"easy": 4, "medium": 4, "hard": 4, "superhard": 4}), "any level up to the places left: {t}");
     assert_eq!((t["can"]["add_bots"].as_bool(), t["can"]["remove_bots"].as_bool()), (Some(true), Some(true)));
     join(&mut c, id, 1).await;
-    add_bots(&mut c, id, "easy", 2, 2).await;
-    assert!(c.refused(json!({"t": "t_add_bots", "id": id, "level": "easy", "count": 1})).await.contains("Only 0 bots"));
+    let t = add_bots(&mut c, id, "easy", 2, 2).await;
+    assert_eq!(t["bots_free"]["easy"], 1);
+    assert!(c.refused(json!({"t": "t_add_bots", "id": id, "level": "easy", "count": 2})).await.contains("Only 1 places"));
     let t = add_bots(&mut c, id, "medium", 1, 3).await;
-    assert_eq!(t["bots_free"], json!({"easy": 0, "medium": 1, "hard": 2, "superhard": 2}));
     assert_eq!(t["can"]["add_bots"], false, "full");
     let all = tournament::admin_get(&app, 0, id).await.unwrap().unwrap(); // (the bots' decks are hidden from the creator)
     for e in all["entrants"].as_array().unwrap().iter().filter(|e| e["bot"] == true) {
@@ -710,14 +731,13 @@ async fn the_creator_and_three_bots() {
     assert_eq!(games.len(), 3, "three matches, Bo1");
     assert!(games.iter().all(|g| g.mode == "tournament" && (g.winner == 0 || g.winner == 1)));
     assert!(watched, "a bot match was watched");
-    assert_eq!(free(&app).await, json!({"easy": 2, "medium": 2, "hard": 2, "superhard": 2}), "free after the end");
+    assert_eq!((free(&app, "easy").await, free(&app, "medium").await), (2, 1), "free after the end");
 }
 
 /// Eight bots, single elimination, Bo3 Conquest with a ban: every step is the bots' own.
 #[tokio::test]
 async fn eight_bots_play_it_all() {
     let (addr, app) = server().await;
-    app.tour.bot_pool.store(8, std::sync::atomic::Ordering::Relaxed);
     let mut c = C::register(addr, "eb0").await;
     let id = create(&mut c, json!({"best_of": 3, "bans": 1, "max_players": 8})).await["id"].as_i64().unwrap();
     add_bots(&mut c, id, "easy", 8, 8).await;
@@ -749,7 +769,7 @@ async fn eight_bots_play_it_all() {
     let mut p: Vec<i64> = pl.values().copied().collect();
     p.sort();
     assert_eq!(p, [1, 2, 3, 3, 5, 5, 5, 5]);
-    assert_eq!(free(&app).await["easy"], 8, "free after the end");
+    assert_eq!(free(&app, "easy").await, 8, "free after the end");
 }
 
 /// The load of the real pool: its 8 bots (2 a level) in one tournament (single elimination;
@@ -767,7 +787,7 @@ async fn measure_the_pool() {
         n += 2;
         add_bots(&mut c, id, l, 2, n).await;
     }
-    eprintln!("slots {} (games with a bot at once), think places: CLASSICHS_TOUR_BOT_CPUS / 2", app.tour.slots.available_permits());
+    eprintln!("slots {} (games with a bot at once), think places: CLASSICHS_TOUR_BOT_CPUS / 2", app.tour.slots.load(std::sync::atomic::Ordering::Relaxed));
     let t0 = std::time::Instant::now();
     start_at(&app, id, now_ms() - 1000).await;
     let fin = ended(&app, id, 7200).await;
@@ -788,7 +808,8 @@ async fn tournament_games(app: &AppRef, id: i64) -> Vec<classichs_server::entity
     tgame::Entity::find().filter(tgame::Column::Tournament.eq(id)).all(&app.db).await.unwrap()
 }
 
-/// Busy bots can't be added elsewhere; a remove, a cancel and a close free them; only the creator adds.
+/// Bots without limits (0.78): any number of a level up to the places left; a busy bot is never in two tournaments
+/// (the pool grows instead); a remove, a cancel and a close free them for the next; only the creator adds.
 #[tokio::test]
 async fn busy_bots_and_free_again() {
     let (addr, app) = server().await;
@@ -799,12 +820,16 @@ async fn busy_bots_and_free_again() {
     assert!(a.refused(json!({"t": "t_add_bots", "id": t1, "level": "nope", "count": 1})).await.contains("level"));
     assert!(a.refused(json!({"t": "t_add_bots", "id": t1, "level": "hard", "count": 9})).await.contains("Only 8 places"));
     add_bots(&mut a, t1, "hard", 2, 2).await;
-    // another creator's tournament: none of them free
+    // another creator's tournament: the busy ones stay where they are, new ones come
     let t2 = create(&mut b, json!({})).await["id"].as_i64().unwrap();
     b.send(json!({"t": "t_get", "id": t2})).await;
     let t = b.until("tournament", |v| v["tournament"]["id"] == t2).await;
-    assert_eq!(t["tournament"]["bots_free"]["hard"], 0);
-    assert!(b.refused(json!({"t": "t_add_bots", "id": t2, "level": "hard", "count": 1})).await.contains("Only 0 bots of this level are free"));
+    assert_eq!(t["tournament"]["bots_free"]["hard"], 8);
+    add_bots(&mut b, t2, "hard", 3, 3).await;
+    assert_eq!((made(&app, "hard").await, free(&app, "hard").await), (5, 0));
+    let names = |t: Value| t["entrants"].as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap().to_string()).collect::<HashSet<_>>();
+    let (n1, n2) = (names(tournament::admin_get(&app, 0, t1).await.unwrap().unwrap()), names(tournament::admin_get(&app, 0, t2).await.unwrap().unwrap()));
+    assert!(n1.is_disjoint(&n2), "{n1:?} {n2:?}");
     // players see the bots' tags, never their names; removed by the tag: free again
     a.send(json!({"t": "t_get", "id": t1})).await;
     let shown = a.until("tournament", |v| v["tournament"]["id"] == t1).await;
@@ -813,19 +838,20 @@ async fn busy_bots_and_free_again() {
     a.send(json!({"t": "t_remove_bot", "id": t1, "name": tag})).await;
     a.until("tournament", |v| v["tournament"]["id"] == t1 && v["tournament"]["entrants"].as_array().unwrap().len() == 1).await;
     assert!(a.refused(json!({"t": "t_remove_bot", "id": t1, "name": "bb0"})).await.contains("No such bot"));
-    assert_eq!(free(&app).await["hard"], 1);
+    assert_eq!(free(&app, "hard").await, 1);
     // cancelled: free again
     a.send(json!({"t": "t_cancel", "id": t1})).await;
     a.until("tournament", |v| v["tournament"]["status"] == "cancelled").await;
-    assert_eq!(free(&app).await["hard"], 2, "free after a cancel");
+    assert_eq!(free(&app, "hard").await, 2, "free after a cancel");
+    // a free one is taken before a new one is made
+    add_bots(&mut b, t2, "hard", 1, 4).await;
+    assert_eq!((made(&app, "hard").await, free(&app, "hard").await), (5, 1));
     // closed (too few players at T−10): free again
-    add_bots(&mut b, t2, "hard", 2, 2).await;
-    assert_eq!(free(&app).await["hard"], 0);
-    b.send(json!({"t": "t_edit", "id": t2, "min_players": 3})).await;
-    b.until("tournament", |v| v["tournament"]["min_players"] == 3).await;
+    b.send(json!({"t": "t_edit", "id": t2, "min_players": 5})).await;
+    b.until("tournament", |v| v["tournament"]["min_players"] == 5).await;
     start_at(&app, t2, now_ms() + 9 * MIN).await;
     assert_eq!(status(&app, t2).await.status, "closed");
-    assert_eq!(free(&app).await["hard"], 2, "free after a close");
+    assert_eq!(free(&app, "hard").await, 5, "free after a close");
     // a player can't take a bot's name
     let (ws, _) = tokio_tungstenite::connect_async(format!("ws://{addr}/")).await.unwrap();
     let mut x = C { ws, name: "x".into() };
@@ -866,4 +892,135 @@ async fn bots_carry_on_after_a_restart() {
     assert_eq!(ms[0].score_a.max(ms[0].score_b), 2);
     drop(_lock);
     let _ = std::fs::remove_file(&path);
+}
+
+/// The creator plays its matches to the end, conceding every game (accept, pick its first usable deck).
+async fn concede_all(c: &mut C, id: i64) {
+    let mut acted = HashSet::new();
+    loop {
+        let v = c.next().await;
+        match v["t"].as_str().unwrap() {
+            "t_match" if v["tournament"] == id => {
+                let m = v["match"].as_i64().unwrap();
+                let phase = v["phase"].as_str().unwrap().to_string();
+                let played = v["score"][0].as_i64().unwrap() + v["score"][1].as_i64().unwrap();
+                if acted.insert((m, phase.clone(), played)) {
+                    let first = v["mine"].as_array().unwrap().iter().position(|d| d["state"] == "ok").unwrap_or(0);
+                    match phase.as_str() {
+                        "accept" => c.send(json!({"t": "t_accept", "match": m})).await,
+                        "pick" => c.send(json!({"t": "t_pick", "match": m, "deck": first})).await,
+                        _ => {}
+                    }
+                }
+            }
+            "match" => c.send(json!({"t": "act", "game": v["game"], "action": {"type": "concede", "player": v["you"]}})).await,
+            "tournament" if v["tournament"]["id"] == id && v["tournament"]["status"] == "finished" => return,
+            "error" => panic!("{}: {v}", c.name),
+            _ => {}
+        }
+    }
+}
+
+/// An Arena tournament (0.78): every entrant drafts its decks by the Arena rules before round 1 (Best of 3: 2 decks,
+/// Conquest): a player step by step (`t_draft`), the bots at once when added; a draft left unfinished is finished at
+/// the draw; the games are played with the drafted decks.
+#[tokio::test]
+async fn arena_tournament() {
+    let (addr, app) = server().await;
+    let mut c = C::register(addr, "ar0").await;
+    let t = create(&mut c, json!({"mode": "arena", "best_of": 3, "max_players": 4})).await;
+    let id = t["id"].as_i64().unwrap();
+    assert_eq!((t["mode"].as_str(), t["decks_per_entrant"].as_i64()), (Some("arena"), Some(2)));
+    // joining takes no decks
+    c.send(json!({"t": "t_join", "id": id})).await;
+    let t = c.until("tournament", |v| v["tournament"]["entrants"].as_array().unwrap().len() == 1).await["tournament"].clone();
+    assert_eq!((t["can"]["draft"].as_bool(), t["can"]["decks"].as_bool(), t["entrants"][0]["drafted"].as_i64()), (Some(true), Some(false), Some(0)));
+    assert!(c.refused(json!({"t": "t_decks", "id": id, "decks": decks(2)})).await.contains("drafted"));
+    // the first deck: a hero of three, then 30 picks of three
+    c.send(json!({"t": "t_draft", "id": id})).await;
+    let d = c.want("t_draft").await["draft"].clone();
+    assert_eq!((d["deck"].as_i64(), d["of"].as_i64(), d["heroes"].as_array().map(|h| h.len())), (Some(0), Some(2), Some(3)), "{d}");
+    assert!(c.refused(json!({"t": "t_draft", "id": id, "pick": 0})).await.contains("Not a step"));
+    c.send(json!({"t": "t_draft", "id": id, "hero": 2})).await;
+    let mut d = c.want("t_draft").await["draft"].clone();
+    let hero = d["hero"].clone();
+    assert!(hero.as_str().is_some_and(|h| !h.is_empty()), "{d}");
+    for _ in 0..30 {
+        assert_eq!(d["deck"], 0);
+        c.send(json!({"t": "t_draft", "id": id, "pick": 1})).await;
+        d = c.want("t_draft").await["draft"].clone();
+    }
+    assert_eq!(d["deck"], 1, "the second deck's draft: {d}");
+    // the second: only the hero; the rest is finished at the draw
+    c.send(json!({"t": "t_draft", "id": id, "hero": 0})).await;
+    c.want("t_draft").await;
+    add_bots(&mut c, id, "easy", 3, 3).await;
+    let all = tournament::admin_get(&app, 0, id).await.unwrap().unwrap();
+    for e in all["entrants"].as_array().unwrap() {
+        let d = e["decks"].as_array().unwrap();
+        if e["bot"] == true {
+            assert_eq!(d.len(), 2, "a bot drafts all at once: {e}");
+        } else {
+            assert_eq!((d.len(), &d[0]["hero"]), (1, &hero), "{e}");
+        }
+        assert!(d.iter().all(|x| x["arena"] == true && x["cards"].as_array().unwrap().len() == 30), "{e}");
+    }
+    let task = tokio::spawn(async move { concede_all(&mut c, id).await });
+    start_at(&app, id, now_ms() - 1000).await;
+    let fin = ended(&app, id, 300).await;
+    task.await.unwrap();
+    assert_eq!(fin["status"], "finished");
+    let me = fin["entrants"].as_array().unwrap().iter().find(|e| e["bot"] != true).unwrap().clone();
+    assert_eq!(me["decks"].as_array().unwrap().len(), 2, "finished at the draw: {me}");
+    let gs = tournament_games(&app, id).await;
+    assert!(gs.len() >= 5, "two Bo3 semi-finals and a final: {}", gs.len());
+}
+
+/// Bots without limits (0.78): 16 Super hard bots in one tournament while another has bots too; the bot games at
+/// once follow the setting ("Tournament bot games at once"), changed while they run.
+#[tokio::test]
+async fn sixteen_superhard_bots_beside_another() {
+    use classichs_server::entity::tournament::games as tgame;
+    use std::sync::atomic::Ordering::Relaxed;
+    let (addr, app) = server().await;
+    classichs_server::settings::set(&app, 0, classichs_server::settings::TOUR_BOT_GAMES, "1").await.unwrap();
+    assert_eq!((app.tour.slots.load(Relaxed), app.tour.think.places()), (1, 1));
+    let mut a = C::register(addr, "sh0").await;
+    let mut b = C::register(addr, "sh1").await;
+    let big = create(&mut a, json!({"max_players": 16})).await["id"].as_i64().unwrap();
+    let small = create(&mut b, json!({"max_players": 4})).await["id"].as_i64().unwrap();
+    add_bots(&mut b, small, "easy", 4, 4).await;
+    let t = add_bots(&mut a, big, "superhard", 16, 16).await;
+    assert_eq!(t["can"]["add_bots"], false, "full");
+    assert_eq!(made(&app, "superhard").await, 16);
+    start_at(&app, big, now_ms() - 1000).await;
+    start_at(&app, small, now_ms() - 1000).await;
+    // one at a time: never more bot games than the setting
+    let mut most = 0;
+    let t0 = std::time::Instant::now();
+    while t0.elapsed() < Duration::from_secs(3) {
+        tournament::tick(&app).await;
+        most = most.max(app.tour.held.lock().unwrap().len());
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(most, 1, "the setting: one bot game at once");
+    // more at once: both tournaments play side by side
+    classichs_server::settings::set(&app, 0, classichs_server::settings::TOUR_BOT_GAMES, "6").await.unwrap();
+    assert_eq!(app.tour.think.places(), 6);
+    let t0 = std::time::Instant::now();
+    loop {
+        tournament::tick(&app).await;
+        let held: Vec<String> = app.tour.held.lock().unwrap().iter().cloned().collect();
+        assert!(held.len() <= 6, "{held:?}");
+        let of: HashSet<i64> = tgame::Entity::find().filter(tgame::Column::Game.is_in(held.clone())).all(&app.db).await.unwrap().iter().map(|g| g.tournament).collect();
+        if held.len() > 1 && of.contains(&big) && of.contains(&small) {
+            break;
+        }
+        assert!(t0.elapsed() < Duration::from_secs(60), "the tournaments did not play side by side");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    // the small one plays to its end beside the big one
+    let fin = ended(&app, small, 300).await;
+    assert_eq!(fin["status"], "finished");
+    tournament::admin_cancel(&app, 0, big, "test").await.unwrap();
 }

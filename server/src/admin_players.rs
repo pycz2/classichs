@@ -330,6 +330,9 @@ struct ArenaIn {
     wins: i64,
     #[serde(default)]
     losses: i64,
+    /// The run's game version (rules_hash); none: the account's first run.
+    #[serde(default)]
+    pack: Option<String>,
 }
 
 async fn arena_edit(State(app): State<AppRef>, Extension(a): Extension<Admin>, Path(id): Path<i64>, Json(f): Json<ArenaIn>) -> Response {
@@ -338,7 +341,11 @@ async fn arena_edit(State(app): State<AppRef>, Extension(a): Extension<Admin>, P
         Err(r) => return r,
     };
     let db = &app.db;
-    let run = match arena::Entity::find_by_id((a.scope.id, id)).one(db).await {
+    let mut q = arena::Entity::find().filter(arena::Column::Subserver.eq(a.scope.id)).filter(arena::Column::Account.eq(id));
+    if let Some(p) = &f.pack {
+        q = q.filter(arena::Column::Pack.eq(p));
+    }
+    let run = match q.one(db).await {
         Ok(Some(r)) => r,
         Ok(None) => return err(StatusCode::NOT_FOUND, "No Arena run"),
         Err(e) => return db_err(e),
@@ -353,7 +360,10 @@ async fn arena_edit(State(app): State<AppRef>, Extension(a): Extension<Admin>, P
     }
     let before = json!({"wins": run.wins, "losses": run.losses});
     let (text, r) = match f.action.as_str() {
-        "end" => (format!("{} ended the Arena run of {} ({}–{})", a.me.name, t.name, run.wins, run.losses), arena::Entity::delete_by_id((a.scope.id, id)).exec(db).await.map(|_| ())),
+        "end" => (
+            format!("{} ended the Arena run of {} ({}–{})", a.me.name, t.name, run.wins, run.losses),
+            arena::Entity::delete_by_id((a.scope.id, id, run.pack.clone())).exec(db).await.map(|_| ()),
+        ),
         "set" => {
             let g = match packs::rules_for(&app, &run.pack).await {
                 Ok(g) => g,
@@ -362,7 +372,8 @@ async fn arena_edit(State(app): State<AppRef>, Extension(a): Extension<Admin>, P
             if !(0..g.arena_wins).contains(&f.wins) || !(0..g.arena_losses).contains(&f.losses) {
                 return bad(format!("A run goes on with 0–{} wins and 0–{} losses (End it instead)", g.arena_wins - 1, g.arena_losses - 1));
             }
-            let r = arena::ActiveModel { subserver: Unchanged(a.scope.id), account: Unchanged(id), wins: Set(f.wins), losses: Set(f.losses), ..Default::default() }.update(db).await;
+            let key = arena::ActiveModel { subserver: Unchanged(a.scope.id), account: Unchanged(id), pack: Unchanged(run.pack.clone()), ..Default::default() };
+            let r = arena::ActiveModel { wins: Set(f.wins), losses: Set(f.losses), ..key }.update(db).await;
             (format!("{} set the Arena run of {} to {}–{} (was {}–{})", a.me.name, t.name, f.wins, f.losses, run.wins, run.losses), r.map(|_| ()))
         }
         _ => return err(StatusCode::NOT_FOUND, "No such action"),
@@ -370,7 +381,7 @@ async fn arena_edit(State(app): State<AppRef>, Extension(a): Extension<Admin>, P
     if let Err(e) = r {
         return db_err(e);
     }
-    if let Ok(state) = arena_json(db, a.scope.id, id).await {
+    if let Ok(state) = arena_json(db, a.scope.id, id, &run.pack).await {
         app.hub().send(id, &json!({"t": "arena", "state": state}));
     }
     push_me(&app, a.scope.id, id).await;

@@ -10,7 +10,9 @@ pub struct Think {
 }
 
 struct Inner {
-    free: usize,
+    /// Places free now; below 0 after `resize` took more than were free (the places given back fill it first).
+    free: isize,
+    total: usize,
     /// (the waiter's turn deadline, arrival order, where its place goes)
     waiting: Vec<(Instant, u64, oneshot::Sender<Place>)>,
     arrived: u64,
@@ -23,7 +25,26 @@ pub struct Place {
 
 impl Think {
     pub fn new(places: usize) -> Arc<Think> {
-        Arc::new(Think { inner: Mutex::new(Inner { free: places.max(1), waiting: vec![], arrived: 0 }) })
+        Arc::new(Think { inner: Mutex::new(Inner { free: places.max(1) as isize, total: places.max(1), waiting: vec![], arrived: 0 }) })
+    }
+
+    /// Another number of places (at least 1), at once: more let waiting bots in; fewer are taken as places come
+    /// back (a bot thinking now is not stopped).
+    pub fn resize(self: &Arc<Self>, places: usize) {
+        let places = places.max(1);
+        let mut i = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        i.free += places as isize - i.total as isize;
+        i.total = places;
+        while i.free > 0 && !i.waiting.is_empty() {
+            i.free -= 1;
+            if !hand_on(&mut i, self) {
+                i.free += 1;
+            }
+        }
+    }
+
+    pub fn places(&self) -> usize {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).total
     }
 
     /// A place for a bot whose turn ends at `deadline`.
@@ -53,16 +74,22 @@ impl Think {
 impl Drop for Place {
     fn drop(&mut self) {
         let mut i = self.gate.inner.lock().unwrap_or_else(|e| e.into_inner());
-        loop {
-            let Some(k) = (0..i.waiting.len()).min_by_key(|&k| (i.waiting[k].0, i.waiting[k].1)) else { break };
-            let (_, _, tx) = i.waiting.swap_remove(k);
-            match tx.send(Place { gate: self.gate.clone() }) {
-                Ok(()) => return,
-                // that bot stopped waiting: the place must not come back here (the lock is held)
-                Err(p) => std::mem::forget(p),
-            }
+        if i.free < 0 || !hand_on(&mut i, &self.gate) {
+            i.free += 1;
         }
-        i.free += 1;
+    }
+}
+
+/// A place goes to the waiting bot whose turn ends first (false: none waits). The caller holds the lock.
+fn hand_on(i: &mut Inner, gate: &Arc<Think>) -> bool {
+    loop {
+        let Some(k) = (0..i.waiting.len()).min_by_key(|&k| (i.waiting[k].0, i.waiting[k].1)) else { return false };
+        let (_, _, tx) = i.waiting.swap_remove(k);
+        match tx.send(Place { gate: gate.clone() }) {
+            Ok(()) => return true,
+            // that bot stopped waiting: the place must not come back here (the lock is held)
+            Err(p) => std::mem::forget(p),
+        }
     }
 }
 
@@ -92,6 +119,25 @@ mod tests {
             task.await.unwrap();
         }
         assert_eq!(*order.lock().unwrap(), ["soon", "middle", "late"]);
+    }
+
+    #[tokio::test]
+    async fn resized_at_once() {
+        let t = Think::new(1);
+        let a = t.enter(Instant::now()).await;
+        let waiter = tokio::spawn({
+            let t = t.clone();
+            async move { t.enter(Instant::now()).await }
+        });
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        t.resize(2); // more: the waiting bot gets in
+        let b = tokio::time::timeout(Duration::from_secs(1), waiter).await.expect("let in").unwrap();
+        t.resize(1); // fewer: both go on thinking, the first place given back is gone
+        drop(a);
+        assert!(tokio::time::timeout(Duration::from_millis(50), t.enter(Instant::now())).await.is_err(), "one place, taken");
+        drop(b);
+        tokio::time::timeout(Duration::from_secs(1), t.enter(Instant::now())).await.expect("free");
+        assert_eq!(t.places(), 1);
     }
 
     #[tokio::test]

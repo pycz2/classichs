@@ -120,10 +120,25 @@ enum In {
         #[serde(default)]
         pack: Option<String>,
     },
-    ArenaHero { i: f64 },
-    ArenaPick { i: f64 },
-    ArenaQueue {},
-    ArenaRetire {},
+    /// The Arena messages act on the run of a game version (`pack`; none: the only run, else the default game's).
+    ArenaHero {
+        i: f64,
+        #[serde(default)]
+        pack: Option<String>,
+    },
+    ArenaPick {
+        i: f64,
+        #[serde(default)]
+        pack: Option<String>,
+    },
+    ArenaQueue {
+        #[serde(default)]
+        pack: Option<String>,
+    },
+    ArenaRetire {
+        #[serde(default)]
+        pack: Option<String>,
+    },
     Act {
         action: Value,
         #[serde(default)]
@@ -408,8 +423,9 @@ pub async fn friends_of(c: &impl ConnectionTrait, me: i64) -> DbResult<Vec<Accou
     Ok(v)
 }
 
-pub(crate) async fn arena_json(c: &impl ConnectionTrait, sub: i64, me: i64) -> DbResult<Value> {
-    Ok(match arena::Entity::find_by_id((sub, me)).one(c).await? {
+/// The account's Arena run in a game version (`pack`: its rules_hash), or null.
+pub(crate) async fn arena_json(c: &impl ConnectionTrait, sub: i64, me: i64, pack: &str) -> DbResult<Value> {
+    Ok(match arena::Entity::find_by_id((sub, me, pack.to_string())).one(c).await? {
         None => Value::Null,
         Some(a) => {
             let mut v: Value = serde_json::from_str(&a.draft).unwrap_or_else(|_| json!({}));
@@ -418,18 +434,18 @@ pub(crate) async fn arena_json(c: &impl ConnectionTrait, sub: i64, me: i64) -> D
             }
             v["wins"] = json!(a.wins);
             v["losses"] = json!(a.losses);
-            v["pack"] = json!(if a.pack.is_empty() { GameRules::classic().rules_hash.clone() } else { a.pack });
+            v["pack"] = json!(a.pack);
             v
         }
     })
 }
 
-/// The profile: the rank (and season) in a pack (`pack`: its rules_hash) and the Arena run.
+/// The profile: the rank (and season) in a pack (`pack`: its rules_hash) and the Arena run in it.
 pub(crate) async fn me_json(c: &impl ConnectionTrait, sub: i64, me: i64, rules: &Arc<GameRules>) -> DbResult<Value> {
     let a = db::account_by_id(c, me).await?.ok_or_else(|| not_found("account"))?;
     let rules = rules.with_format(&rules.format).unwrap_or_else(|| rules.clone()); // no format: the default one
     let s = db::standing(c, sub, me, &rules.ladder_key(), &rules.ladder).await?;
-    Ok(json!({"user": a.name, "tag": a.tag, "rank": rank_json(c, &s).await?, "arena": arena_json(c, sub, me).await?,
+    Ok(json!({"user": a.name, "tag": a.tag, "rank": rank_json(c, &s).await?, "arena": arena_json(c, sub, me, &rules.rules_hash).await?,
               "season": ranked::season_name(s.season), "pack": rules.rules_hash, "format": rules.format}))
 }
 
@@ -1131,10 +1147,10 @@ impl Session {
                 self.ok(json!({"t": "unspectated"}))
             }
             In::ArenaStart { pack } => {
-                if arena::Entity::find_by_id((sub, me)).one(db).await?.is_some() {
+                let (rules, _) = self.game_of(pack.as_deref(), None).await?;
+                if arena::Entity::find_by_id((sub, me, rules.rules_hash.clone())).one(db).await?.is_some() {
                     return Err(e("arena_active", "An Arena run is already going"));
                 }
-                let (rules, _) = self.game_of(pack.as_deref(), None).await?;
                 let seed: u32 = rand::thread_rng().gen();
                 let d = self.draft(&rules, seed as i64, -1, &[]).await?;
                 let run = arena::ActiveModel {
@@ -1147,49 +1163,52 @@ impl Session {
                 };
                 arena::Entity::insert(run).exec_without_returning(db).await?;
                 app.event(self.ev("arena", format!("{my_name} started an Arena run ({})", packs::short_name(&rules))).data(json!({"pack": rules.rules_hash})));
-                self.send_arena(me).await
+                self.send_arena(me, &rules.rules_hash).await
             }
-            In::ArenaHero { i } => {
-                let (rules, seed, hero, _, d) = self.run_of(me).await?;
+            In::ArenaHero { i, pack } => {
+                let (rules, seed, hero, _, d) = self.run_of(me, pack.as_deref()).await?;
                 let heroes = d["heroes"].as_array().map_or(0, |h| h.len());
                 if hero >= 0 {
                     return Err(e("bad_request", "The hero is already chosen"));
                 }
                 let i = index(i, heroes)? as i64;
                 let d = self.draft(&rules, seed, i, &[]).await?;
-                arena::ActiveModel { subserver: Unchanged(sub), account: Unchanged(me), hero: Set(i), draft: Set(d.to_string()), ..Default::default() }.update(db).await?;
-                self.send_arena(me).await
+                let h = rules.rules_hash.clone();
+                arena::ActiveModel { subserver: Unchanged(sub), account: Unchanged(me), pack: Unchanged(h.clone()), hero: Set(i), draft: Set(d.to_string()), ..Default::default() }
+                    .update(db)
+                    .await?;
+                self.send_arena(me, &h).await
             }
-            In::ArenaPick { i } => {
-                let (rules, seed, hero, mut picks, d) = self.run_of(me).await?;
+            In::ArenaPick { i, pack } => {
+                let (rules, seed, hero, mut picks, d) = self.run_of(me, pack.as_deref()).await?;
                 if hero < 0 || d["done"] == true {
                     return Err(e("bad_request", "Nothing to pick"));
                 }
                 picks.push(index(i, d["offer"].as_array().map_or(0, |o| o.len()))? as i64);
                 let d = self.draft(&rules, seed, hero, &picks).await?;
-                arena::ActiveModel { subserver: Unchanged(sub), account: Unchanged(me), picks: Set(json!(picks).to_string()), draft: Set(d.to_string()), ..Default::default() }
-                    .update(db)
-                    .await?;
-                self.send_arena(me).await
+                let h = rules.rules_hash.clone();
+                let run = arena::ActiveModel { subserver: Unchanged(sub), account: Unchanged(me), pack: Unchanged(h.clone()), ..Default::default() };
+                arena::ActiveModel { picks: Set(json!(picks).to_string()), draft: Set(d.to_string()), ..run }.update(db).await?;
+                self.send_arena(me, &h).await
             }
-            In::ArenaQueue {} => {
-                let (rules, _, _, _, d) = self.run_of(me).await?;
+            In::ArenaQueue { pack } => {
+                let (rules, _, _, _, d) = self.run_of(me, pack.as_deref()).await?;
                 if d["done"] != true {
                     return Err(e("not_ready", "The deck is not drafted yet"));
                 }
                 let deck = json!({"hero": d["hero"], "cards": d["cards"], "arena": true});
-                let run = arena::Entity::find_by_id((sub, me)).one(db).await?.ok_or_else(|| e("no_arena", "No Arena run: start one"))?;
+                let run = arena::Entity::find_by_id((sub, me, rules.rules_hash.clone())).one(db).await?.ok_or_else(|| e("no_arena", "No Arena run: start one"))?;
                 self.enqueue(me, Mode::Arena, rules, deck, Key { mmr: 0.0, level: run.wins - run.losses, legend: false }).await
             }
-            In::ArenaRetire {} => {
-                if let Some(run) = arena::Entity::find_by_id((sub, me)).one(db).await? {
-                    let pack = if run.pack.is_empty() { GameRules::classic().rules_hash.clone() } else { run.pack.clone() };
+            In::ArenaRetire { pack } => {
+                let pack = self.run_pack(me, pack.as_deref()).await?;
+                if let Some(run) = arena::Entity::find_by_id((sub, me, pack.clone())).one(db).await? {
                     crate::ladder::arena_done(db, sub, &run, &pack, run.wins, run.losses).await?;
                 }
-                arena::Entity::delete_by_id((sub, me)).exec(db).await?;
+                arena::Entity::delete_by_id((sub, me, pack.clone())).exec(db).await?;
                 let left_queue = {
                     let mut hub = app.hub();
-                    let q = hub.queue.get(&me).is_some_and(|s| s.mode == Mode::Arena);
+                    let q = hub.queue.get(&me).is_some_and(|s| s.mode == Mode::Arena && s.rules.rules_hash == pack);
                     if q {
                         hub.queue.remove(&me);
                     }
@@ -1199,7 +1218,7 @@ impl Session {
                 if left_queue {
                     presence(&app, me).await;
                 }
-                self.send_arena(me).await
+                self.send_arena(me, &pack).await
             }
             In::Act { action, game } => self.to_game(me, game, |p| game::Ev::Act(p, action)),
             In::Emote { id, game } => self.to_game(me, game, |p| game::Ev::Emote(p, id)),
@@ -1367,8 +1386,8 @@ impl Session {
         })
     }
 
-    async fn send_arena(&self, me: i64) -> R {
-        let v = arena_json(&self.app.db, self.sub, me).await?;
+    async fn send_arena(&self, me: i64, pack: &str) -> R {
+        let v = arena_json(&self.app.db, self.sub, me, pack).await?;
         self.ok(json!({"t": "arena", "state": v}))
     }
 
@@ -1428,9 +1447,23 @@ impl Session {
         }
     }
 
-    /// The account's Arena run: (its game's rules, seed, hero, picks, last draft reply).
-    async fn run_of(&self, me: i64) -> Result<(Arc<GameRules>, i64, i64, Vec<i64>, Value), E> {
-        let run = arena::Entity::find_by_id((self.sub, me)).one(&self.app.db).await?.ok_or_else(|| e("no_arena", "No Arena run: start one"))?;
+    /// The game version of an Arena message's run (`pack`; none, from a client before 0.78: the account's only run,
+    /// else the default game's).
+    async fn run_pack(&self, me: i64, pack: Option<&str>) -> Result<String, E> {
+        if let Some(p) = pack {
+            return Ok(p.to_string());
+        }
+        let runs = arena::Entity::find().filter(arena::Column::Subserver.eq(self.sub)).filter(arena::Column::Account.eq(me)).all(&self.app.db).await?;
+        Ok(match runs.as_slice() {
+            [one] => one.pack.clone(),
+            _ => packs::default_hash(&self.app.db, self.sub).await?,
+        })
+    }
+
+    /// The account's Arena run in a game version: (its game's rules, seed, hero, picks, last draft reply).
+    async fn run_of(&self, me: i64, pack: Option<&str>) -> Result<(Arc<GameRules>, i64, i64, Vec<i64>, Value), E> {
+        let pack = self.run_pack(me, pack).await?;
+        let run = arena::Entity::find_by_id((self.sub, me, pack)).one(&self.app.db).await?.ok_or_else(|| e("no_arena", "No Arena run: start one"))?;
         let rules = packs::rules_for(&self.app, &run.pack)
             .await
             .map_err(|_| e("pack", "The game of this Arena run is no longer on the server: retire it"))?;

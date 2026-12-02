@@ -934,6 +934,36 @@ async fn arena_run_in_a_pack() {
     assert_eq!((g1["arena"]["over"].as_bool(), g1["arena"]["wins"].as_i64()), (Some(true), Some(1)), "one win ends this pack's run");
 }
 
+/// One Arena run per game version (0.78): a run in one version never blocks another's; each message names its run.
+#[tokio::test]
+async fn arena_runs_per_version() {
+    let (addr, app) = server(std_server()).await;
+    let quick = install(&app, &quick_pack(), None).await;
+    let classic = classichs_server::packs::GameRules::classic().rules_hash.clone();
+    let mut c = C::register(addr, "apv").await;
+    c.send(json!({"t": "arena_start", "pack": quick.rules_hash})).await;
+    assert_eq!(c.want("arena").await["state"]["pack"], quick.rules_hash.as_str());
+    c.send(json!({"t": "arena_start", "pack": quick.rules_hash})).await;
+    assert_eq!(c.want("error").await["code"], "arena_active", "one run per version");
+    c.send(json!({"t": "arena_start", "pack": classic})).await;
+    assert_eq!(c.want("arena").await["state"]["pack"], classic.as_str(), "another version's run starts too");
+    // each message acts on its version's run
+    c.send(json!({"t": "arena_hero", "i": 1, "pack": quick.rules_hash})).await;
+    let q = c.want("arena").await["state"].clone();
+    assert_eq!((q["pack"].as_str(), q["hero"].as_str().is_some_and(|h| !h.is_empty())), (Some(quick.rules_hash.as_str()), true));
+    c.send(json!({"t": "me", "pack": classic})).await;
+    let me = c.want("me").await;
+    assert_eq!(me["me"]["arena"]["pack"], classic.as_str(), "{me}");
+    assert_eq!(me["me"]["arena"]["hero"].as_str().unwrap_or(""), "", "Classic's run has no hero yet: {me}");
+    // without a pack (a client before 0.78) and two runs: the default game's
+    c.send(json!({"t": "arena_hero", "i": 0})).await;
+    assert_eq!(c.want("arena").await["state"]["pack"], classic.as_str());
+    c.send(json!({"t": "arena_retire", "pack": quick.rules_hash})).await;
+    assert!(c.want("arena").await["state"].is_null(), "that version's run is gone");
+    c.send(json!({"t": "me", "pack": classic})).await;
+    assert_eq!(c.want("me").await["me"]["arena"]["pack"], classic.as_str(), "the other one stays");
+}
+
 // --- decks kept on the server ---------------------------------------------------------------------
 
 /// deck_save creates and updates, decks lists (per pack too), deck_delete removes; unfinished

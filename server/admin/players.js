@@ -57,14 +57,14 @@ export function ArenaButtons ({ a, run, games, reload, setModal }) {
   const max = g ? g.arena : null
   const edit = () => setModal(html`<${ArenaModal} a=${a} run=${run} max=${max} onClose=${() => setModal(null)} reload=${reload} />`)
   const end = () => ask(setModal, { title: 'End the Arena run of ' + a.user + '?', text: `The run (${run.wins}–${run.losses}) is gone; the player may start a new one.`, button: 'End the run', kind: 'danger' },
-    () => change(a.id, 'arena', { action: 'end' }, reload))
+    () => change(a.id, 'arena', { action: 'end', pack: run.pack }, reload))
   return html`<span class="inline-actions"><button class="btn ghost sm" onClick=${edit}>Edit</button><button class="btn ghost sm" onClick=${end}>End</button></span>`
 }
 
 function ArenaModal ({ a, run, max, onClose, reload }) {
   const [v, setV] = useState({ wins: run.wins, losses: run.losses })
   const n = (k) => (e) => setV({ ...v, [k]: Number(e.target.value) })
-  return html`<${FormModal} title=${'Arena run of ' + a.user} onClose=${onClose} onSubmit=${() => change(a.id, 'arena', { action: 'set', ...v }, reload)}>
+  return html`<${FormModal} title=${'Arena run of ' + a.user} onClose=${onClose} onSubmit=${() => change(a.id, 'arena', { action: 'set', pack: run.pack, ...v }, reload)}>
     <div class="form-row">
       <label>Wins<input type="number" min="0" max=${max ? max.wins - 1 : null} required value=${v.wins} onInput=${n('wins')} autofocus /></label>
       <label>Losses<input type="number" min="0" max=${max ? max.losses - 1 : null} required value=${v.losses} onInput=${n('losses')} /></label>

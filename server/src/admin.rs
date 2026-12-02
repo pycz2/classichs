@@ -712,7 +712,12 @@ async fn account_page_json(app: &AppRef, admin: &Admin, id: i64) -> Result<Optio
         .iter()
         .map(|s| json!({"kind": s.kind, "created": s.created, "last_used": s.last_used, "expires": s.expires}))
         .collect();
-    let run = arena::Entity::find_by_id((sub, id)).one(db).await?;
+    let runs = arena::Entity::find().filter(arena::Column::Subserver.eq(sub)).filter(arena::Column::Account.eq(id)).all(db).await?;
+    let arenas: Vec<Value> = runs
+        .iter()
+        .map(|r| json!({"wins": r.wins, "losses": r.losses, "hero": r.hero, "pack": r.pack,
+                        "picks": serde_json::from_str::<Value>(&r.picks).ok().and_then(|p| p.as_array().map(|a| a.len()))}))
+        .collect();
     let recent: Vec<Value> = event::Entity::find()
         .filter(event::Column::Subserver.eq(sub))
         .filter(Condition::any().add(event::Column::Account.eq(id)).add(event::Column::Other.eq(&t.name)))
@@ -777,8 +782,9 @@ async fn account_page_json(app: &AppRef, admin: &Admin, id: i64) -> Result<Optio
         "messages": messages,
         "sessions": sessions,
         "ranks": ranks,
-        "arena": run.map(|r| json!({"wins": r.wins, "losses": r.losses, "hero": r.hero, "pack": r.pack,
-                                    "picks": serde_json::from_str::<Value>(&r.picks).ok().and_then(|p| p.as_array().map(|a| a.len()))})),
+        // the Arena runs, one per game version (`arena`: the first, for a panel before 0.78)
+        "arenas": arenas,
+        "arena": arenas.first(),
         "events": recent,
         "per_game": per_game,
         "signup_key": key.map(|k| json!({"id": k.id, "key": k.key, "note": k.note, "created_by": k.created_by, "created_by_name": k.created_by_name})),
@@ -1616,13 +1622,21 @@ async fn bots_all(State(app): State<AppRef>, Extension(a): Extension<Admin>, Pat
 async fn settings_get(State(app): State<AppRef>, scope: Scope) -> Response {
     let sub = scope.id;
     let r = async {
-        Ok::<_, sea_orm::DbErr>((settings::autobot_wait_ms(&app, sub).await?, settings::invite_only(&app, sub).await?, settings::chat_keep_days(&app).await?))
+        Ok::<_, sea_orm::DbErr>((
+            settings::autobot_wait_ms(&app, sub).await?,
+            settings::invite_only(&app, sub).await?,
+            settings::chat_keep_days(&app).await?,
+            settings::tour_bot_games(&app).await?,
+        ))
     }
     .await;
     match r {
-        Ok((wait, invite_only, keep)) => {
-            Json(json!({"autobot_wait_ms": wait, "signup_invite_only": invite_only, "chat_keep_days": keep})).into_response()
-        }
+        Ok((wait, invite_only, keep, bot_games)) => Json(json!({
+            "autobot_wait_ms": wait, "signup_invite_only": invite_only, "chat_keep_days": keep,
+            "tour_bot_games": bot_games, "tour_bot_games_default": crate::tournament::default_bot_games(),
+            "cpus": std::thread::available_parallelism().map_or(1, |n| n.get()),
+        }))
+        .into_response(),
         Err(e) => db_err(e),
     }
 }
@@ -1633,6 +1647,8 @@ struct SettingsIn {
     signup_invite_only: Option<bool>,
     /// Days (0 = unlimited); needs `settings.retention`.
     chat_keep_days: Option<u32>,
+    /// Tournament bot games at once (1–256; the host's CPU, shared by every sub-server); needs `limits.edit` (super).
+    tour_bot_games: Option<u32>,
 }
 
 /// Changes the settings given (the others stay); each change is logged (`setting`).
@@ -1646,6 +1662,12 @@ async fn settings_set(State(app): State<AppRef>, Extension(a): Extension<Admin>,
     if f.chat_keep_days.is_some() && !a.can("settings.retention") {
         return err(StatusCode::FORBIDDEN, "Only the super admin changes the keeping time");
     }
+    if f.tour_bot_games.is_some_and(|n| !(1..=256).contains(&n)) {
+        return err(StatusCode::BAD_REQUEST, "Tournament bot games at once: 1 to 256");
+    }
+    if f.tour_bot_games.is_some() && !perm::has(&app, a.me.id, "limits.edit", 0).await {
+        return err(StatusCode::FORBIDDEN, "Only the super admin changes the tournament bot games (the host's CPU is shared)");
+    }
     let mut changes = vec![];
     if let Some(ms) = f.autobot_wait_ms {
         changes.push((settings::AUTOBOT_WAIT_MS, ms.to_string(), format!("the auto-bot wait to {} s", ms as f64 / 1000.0)));
@@ -1658,9 +1680,12 @@ async fn settings_set(State(app): State<AppRef>, Extension(a): Extension<Admin>,
         let text = if d == 0 { "the chats' keeping time to unlimited".to_string() } else { format!("the chats' keeping time to {d} days") };
         changes.push((settings::CHAT_KEEP_DAYS, d.to_string(), text));
     }
+    if let Some(n) = f.tour_bot_games {
+        changes.push((settings::TOUR_BOT_GAMES, n.to_string(), format!("the tournament bot games at once to {n}")));
+    }
     for (key, value, text) in changes {
-        // the keeping time is the whole server's (the super level), stored as main's
-        let sub = if key == settings::CHAT_KEEP_DAYS { 0 } else { a.scope.id };
+        // the keeping time and the bot games are the whole server's (the super level), stored as main's
+        let sub = if key == settings::CHAT_KEEP_DAYS || key == settings::TOUR_BOT_GAMES { 0 } else { a.scope.id };
         let old = settings::get(&app, sub, key).await.ok();
         if old.as_ref() == Some(&value) {
             continue;

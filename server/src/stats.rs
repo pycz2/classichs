@@ -98,7 +98,7 @@ pub async fn brackets(c: &impl ConnectionTrait, sub: i64, mode: Mode, rules: &Ga
     for (p, id) in ids.iter().enumerate() {
         match mode {
             Mode::Ranked => out[p] = rank_bracket(db::standing(c, sub, *id, &rules.ladder_key(), &rules.ladder).await?.rank),
-            Mode::Arena => out[p] = arena_bracket(arena::Entity::find_by_id((sub, *id)).one(c).await?.map_or(0, |r| r.wins)).into(),
+            Mode::Arena => out[p] = arena_bracket(arena::Entity::find_by_id((sub, *id, rules.rules_hash.clone())).one(c).await?.map_or(0, |r| r.wins)).into(),
             _ => {}
         }
     }

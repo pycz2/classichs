@@ -194,8 +194,8 @@ updates live over `/admin/ws`:
   download their replays), duplicates (merge into another report), a note, delete, download it
   as a zip, copy it as Markdown for an AI agent. The menu and the dashboard count the new
   reports and the players' answers.
-- **Settings** (for the whole server, at once): the auto-bots' wait (0–600 s; 0 = at once)
-  and invite-only registration.
+- **Settings** (for the whole server, at once): the auto-bots' wait (0–600 s; 0 = at once),
+  invite-only registration and (the super admin) the tournament bot games at once (1–256).
 
 Light and dark themes (the system's by default; the switch is remembered).
 
@@ -502,10 +502,12 @@ Full details: the design doc.
   format` for a format it does not have); the deck is checked in the format (`error deck`), and
   `match` carries it. Standings: a one-version pack keeps one ladder per pack id (as before 0.73); a
   pack with versions has one per version and format (`<id>/<rules_hash>/<format>`).
-- Arena (one run at a time, in one pack): `arena_start {pack?}`, `arena_hero {i}`,
-  `arena_pick {i}`, `arena_queue`, `arena_retire` → `arena {state}` (`state` = heroes,
-  hero, cards, offer, done, wins, losses, pack (rules_hash), or null). A run whose pack left
-  the server answers `error pack` (retire it).
+- Arena (one run per game version, 0.78; a run in one version never blocks another's):
+  `arena_start {pack?}`, `arena_hero {i, pack?}`, `arena_pick {i, pack?}`, `arena_queue {pack?}`,
+  `arena_retire {pack?}` → `arena {state}` (`state` = heroes, hero, cards, offer, done, wins,
+  losses, pack (rules_hash), or null: no run in that version). `pack` names the version's run
+  (none, as before 0.78: the account's only run, else the default game's); `me {pack}` carries
+  that version's run. A run whose pack left the server answers `error pack` (retire it).
 - Games (the server holds the game; seats are 0 and 1, who goes first is random):
   - S→C `match {game, mode, opponent: {user, tag}, you: 0|1, pack, rejoin?: true}` (`pack`: the game's rules_hash).
   - S→C `state {game, view, events, result}` to both players after the start (the
@@ -574,9 +576,11 @@ human `text` (`server` for a database error).
   seeds, Scheveningen teams, the bracket; joining and leaving end; again `closed` if too few
   are left) → at T `running` → `finished` (places) | `cancelled` (the creator, any time before
   the end; running games play on but no longer count).
-- `t_create {name (3–40), pack (a server pack's rules_hash), format, options, series, best_of,
+- `t_create {name (3–40), pack (a server pack's rules_hash), mode, format, options, series, best_of,
   bans, start_at (now+11 min … now+14 days), max_players (2–128), min_players (2…max, default
-  2), deck_reveal, spectators}` → `tournament`. `format`: `round_robin` (`options.rounds` 1|2),
+  2), deck_reveal, spectators}` → `tournament`. `mode` (0.78): `standard` (Standard decks only),
+  `wild` (any deck of the version), `arena` (no decks: each entrant drafts them, below; Conquest,
+  no bans); a client before 0.78 sends `game_format` instead (the mode follows it). `format`: `round_robin` (`options.rounds` 1|2),
   `swiss` (`rounds` 1–10, null = ceil(log2 n) filled in at seeding; `drop_after` 0 = never,
   1–5 match losses), `elimination` (`losses` 1 single | 2 double: a losers' bracket, then a
   grand final, no reset), `scheveningen` (two random balanced teams, everyone plays everyone of
@@ -585,14 +589,25 @@ human `text` (`server` for a database error).
   Limits: 3 not over (open … running) per creator, 10 created a day per account.
 - Only the creator: `t_edit {id, …}` (name, format, options, bans (not once someone joined),
   max/min players (not below the entrants), deck_reveal, spectators, start_at (later only);
-  `pack`, `series`, `best_of` are fixed) until T−10; `t_reschedule {id, start_at}` (later only,
+  `pack`, `mode`, `series`, `best_of` are fixed) until T−10; `t_reschedule {id, start_at}` (later only,
   ≤ now+14 days) until T−10; `t_cancel {id}`.
 - Players: `t_join {id, decks: [{name, hero, cards}]}` (copied: deleting them later changes
   nothing) and `t_leave {id}` until T−1; `t_decks {id, decks}` until T−10.
   Each of these (and `t_create`) answers with `tournament` and makes the player a watcher.
-- `t_list {tab: "upcoming"|"finished"|"closed"}` → `t_list {tab, list: [summary]}` (100 at
-  most; upcoming = open … running by start, closed = closed and cancelled).
-  summary = `{id, name, creator, pack, pack_name, format, series, best_of, start_at, status,
+- Arena tournaments: `t_join {id}` (no decks), then the entrant drafts `decks_per_entrant` decks
+  (Best of 3: 2, Best of 5: 3; each must win once) by the version's Arena rules, one after
+  another, until T−1: `t_draft {id, hero?: i, pick?: i}` (a hero of the three, then 30 cards of
+  three each; neither: only the state) → `t_draft {tournament, draft}` (`draft` = the deck being
+  drafted: `{deck (0…), of, heroes, hero, cards, offer, done}`, null once all are drafted; only to
+  the player). A finished deck joins the entrant's `decks` (`{name: "Arena n", hero, cards, arena:
+  true}`) and pushes `tournament`; entrants carry `drafted` (decks done); `can.draft` while the
+  player drafts. Drafts not finished at T−1 are finished at random. Bots draft theirs when added,
+  at their level (the Arena bots' picks).
+- `t_list {tab: "upcoming"|"finished"|"closed", pack?}` → `t_list {tab, pack, list: [summary]}` (100 at
+  most; upcoming = open … running by start, closed = closed and cancelled; `pack` (0.78): only that
+  game version's tournaments, a sub-game's list). The list's chat of a version: channel
+  `tournaments/<rules_hash>` (Chats).
+  summary = `{id, name, creator, pack, pack_name, game_format, mode, format, series, best_of, start_at, status,
   entrants (count), max_players, joined}`.
 - `t_get {id}` → `tournament {tournament: full}` and watches it: every change pushes
   `tournament {tournament: full}` (as the watcher sees it) until `t_unwatch {id}`; a player
@@ -631,23 +646,25 @@ human `text` (`server` for a database error).
 - Places: round robin, Swiss, Scheveningen by match points, then game wins − losses, then
   (Swiss) Buchholz; elimination by the stage one went out at (the semi-final losers share 3rd).
   Equal ones share a place.
-- Tournament bots (`src/tournament/bots.rs`): a pool of accounts `TBot_<Level>_1..2` (easy,
-  medium, hard, superhard: 8, made when first needed; the names can't be registered). They never
-  queue and are not the Bots page's or the auto-bots: they play only in tournaments. The creator,
-  while joining is open (until T−1), adds them: `t_add_bots {id, level, count}` (up to
-  `max_players`; fewer free than asked: `error tournament` "Only N bots of this level are free
-  now") and `t_remove_bot {id, name}`; both answer with `tournament`. A bot is busy while it is
+- Tournament bots (`src/tournament/bots.rs`): a pool of accounts `TBot_<Level>_<n>` (easy,
+  medium, hard, superhard; made when needed: the pool grows on demand, 0.78; the names can't be
+  registered). They never queue and are not the Bots page's or the auto-bots: they play only in
+  tournaments. The creator, while joining is open (until T−1), adds any number of any levels up
+  to the places left: `t_add_bots {id, level, count}` (more than the places left: `error
+  tournament` "Only N places are left") and `t_remove_bot {id, name}`; both answer with `tournament`. A bot is busy while it is
   an entrant of a tournament that is not over (open … running), free again when it is finished,
   cancelled or closed. Its decks: the tournament's count, of different classes, at random from
   the game's bot decks (Classic's library, a pack's templates), else starter decks; copied as a
   player's (hidden as a player's). Bots count toward `min_players`. In full: entrants carry
   `bot: true`; `can.add_bots`, `can.remove_bots`, and for the creator while joining is open
-  `bots_free: {easy, medium, hard, superhard}`. The scheduler does a bot's match steps at once
+  `bots_free: {easy, medium, hard, superhard}` (each: the places left). The scheduler does a bot's match steps at once
   (accept; ban: Easy a random deck, the others the opponent's deck with the best mean draft score;
   pick: a random usable deck); a connection of its own in the server (`bots::runtime::tournament`,
   started for every running tournament, also after a restart) plays its games at its level and
-  never concedes. A match with a bot starts when a slot is free: games with a bot at once = half
-  the CPUs, at least 2; the bots think in their own places (half the CPUs, at least 1;
+  never concedes. A match with a bot starts when a slot is free: games with a bot at once = the
+  admin's Settings "Tournament bot games at once" (super admin, `limits.edit`; at once: a lower
+  number lets fewer new games start), by default half the CPUs, at least 2; the bots think in their
+  own places (as many once the setting is set; by default half the CPUs, at least 1;
   `CLASSICHS_TOUR_BOT_CPUS` sets the CPU count used); a bot never loses by a deadline (it waits
   for its slot and connection), its human opponent still has the usual 60 s steps.
 - `t_spectate {match}`: the creator (always) or an eliminated entrant, when `spectators` is on, watches
@@ -657,8 +674,9 @@ human `text` (`server` for a database error).
 
 ### Chats
 
-The tournaments list's common chat (channel `tournaments`) and each tournament's own (`t:<id>`),
-isolated from each other (`src/chat.rs`, table `chat_message`).
+The tournaments list's common chat (channel `tournaments`; a game version's list since 0.78:
+`tournaments/<rules_hash>`) and each tournament's own (`t:<id>`), isolated from each other
+(`src/chat.rs`, table `chat_message`).
 
 - `chat_sub {channel}` → `chat_history {channel, list: [msg] (the last 100, oldest first), open,
   closes (unix s; 0: none known), moderator}`; from then on the channel's pushes until
