@@ -642,6 +642,70 @@ async fn each_version_and_format_has_its_queue_and_ladder() {
     }
 }
 
+/// Standard and Wild decks (0.78): a kept deck has its format, worked out from its cards (a card out of Standard: Wild,
+/// whatever was asked), Make Wild is kept, an update without one keeps the deck's; a deck kept before formats gets
+/// its format once, when the decks are listed.
+#[tokio::test]
+async fn kept_decks_have_their_format() {
+    use classichs_server::entity::{account, deck};
+    use sea_orm::ActiveModelTrait;
+    let (zip, ha, hb) = versions_zip();
+    let (addr, app, _http) = server().await;
+    let f = temp_dir();
+    std::fs::write(&f, &zip).unwrap();
+    packs::add(&app, 0, &f, zip.len() as u64, None, None).await.unwrap();
+    let mut c = C::register(addr, "ann").await;
+    let mage = json!({"name": "T", "hero": classichs_engine::deck::hero("MAGE").unwrap(), "cards": classichs_engine::deck::basic("MAGE")});
+    let empty = json!({"name": "E", "hero": classichs_engine::deck::hero("MAGE").unwrap(), "cards": []});
+    // Version b: Standard is the CORE set (none of the basic cards).
+    let mut asked = mage.clone();
+    asked["format"] = json!("standard");
+    assert_eq!(save_deck(&mut c, asked, None, &hb).await["format"], "wild", "a card out of Standard: Wild");
+    let s = save_deck(&mut c, empty.clone(), None, &hb).await;
+    assert_eq!(s["format"], "standard", "no card out of Standard");
+    let mut wild = empty.clone();
+    wild["format"] = json!("wild");
+    assert_eq!(save_deck(&mut c, wild, Some(&s["id"]), &hb).await["format"], "wild", "made Wild");
+    assert_eq!(save_deck(&mut c, empty.clone(), Some(&s["id"]), &hb).await["format"], "wild", "an older client's update keeps it");
+    let mut back = empty.clone();
+    back["format"] = json!("standard");
+    assert_eq!(save_deck(&mut c, back, Some(&s["id"]), &hb).await["format"], "standard", "Standard again: every card is Standard");
+    // Version a has one format: Standard.
+    assert_eq!(save_deck(&mut c, mage.clone(), None, &ha).await["format"], "standard");
+    // A deck kept before formats.
+    let me = account::Entity::find().filter(account::Column::Name.eq("ann")).one(&app.db).await.unwrap().unwrap();
+    let old = deck::ActiveModel {
+        subserver: Set(0),
+        account: Set(me.id),
+        pack: Set("org.test.versions".into()),
+        version: Set("b".into()),
+        name: Set("old".into()),
+        hero: Set(mage["hero"].as_str().unwrap().into()),
+        cards: Set(mage["cards"].to_string()),
+        created: Set(1),
+        updated: Set(1),
+        ..Default::default()
+    }
+    .insert(&app.db)
+    .await
+    .unwrap();
+    assert_eq!(old.format, "", "made before formats");
+    c.send(json!({"t": "decks"})).await;
+    let list = c.want("decks").await["list"].clone();
+    let listed = list.as_array().unwrap().iter().find(|d| d["id"] == old.id).unwrap().clone();
+    assert_eq!(listed["format"], "wild", "worked out from its cards");
+    assert_eq!(deck::Entity::find_by_id(old.id).one(&app.db).await.unwrap().unwrap().format, "wild", "and kept");
+}
+
+async fn save_deck(c: &mut C, deck: Value, id: Option<&Value>, pack: &str) -> Value {
+    let mut m = json!({"t": "deck_save", "deck": deck, "pack": pack});
+    if let Some(id) = id {
+        m["id"] = id.clone();
+    }
+    c.send(m).await;
+    c.want("deck_saved").await["deck"].clone()
+}
+
 /// A pack with two versions (docs/packs/format.md §13): "a" (the default, Classic's rules, one format) and "b"
 /// (another queue limit; Standard = the CORE set, Wild = every card). Returns the zip and both rules hashes.
 fn versions_zip() -> (Vec<u8>, String, String) {

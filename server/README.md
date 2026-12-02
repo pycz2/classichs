@@ -547,12 +547,16 @@ Full details: the design doc.
 
 A player's decks kept on the server (a game played through the server: its Collection
 works on them; "Copy local decks" copies the device's there), per pack (its manifest `id`, as ranks, so a new version keeps them). A deck is
-`{id, pack, name, hero, cards, created, updated}` (`id`: the server's, a whole number;
-times: unix seconds).
+`{id, pack, version, name, hero, cards, format, created, updated}` (`id`: the server's, a whole number;
+times: unix seconds). `format` (0.78): `standard` | `wild`. A Standard deck has only the game's Standard cards; a
+deck with another card is Wild whatever was asked, a Wild deck stays Wild until the client asks for `standard`
+again (one-way "Make Wild"). A game with one format: `standard`. Decks kept before 0.78 get theirs once, from their
+cards, the first time they are listed (`""` while the server no longer has their game).
 
 - `decks {pack?}` → `decks {list: [deck]}`: all of mine, or one game's (`pack`: a rules_hash,
   as `queue`), oldest first.
-- `deck_save {deck: {name, hero, cards}, id?, pack?, ref?}` → `deck_saved {deck, ref}`:
+- `deck_save {deck: {name, hero, cards, format?}, id?, pack?, ref?}` → `deck_saved {deck, ref}`
+  (`format` left out: a new deck's is worked out from its cards, an update keeps the deck's):
   without `id` a new deck in the game of `pack` (a rules_hash; none: the default game; the
   player's own packs count too), with `id` an update of mine (`error not_found`; of another
   game: `error pack`). `ref` (≤ 64 characters) comes back as given (the client finds which of
