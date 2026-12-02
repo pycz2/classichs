@@ -644,22 +644,28 @@ func framing_entry(cid: String) -> Dictionary:
 	return framing_all().get(cid, {})
 
 
-## Moves and zooms a card's picture in a window (x, y: -1…1, zoom: 0.5…3, as the framing tool keeps them); a
-## window's (0, 0, 1) drops its own framing.
+## Moves and zooms a card's picture in a window (x, y: -1…1, zoom: 0.5…3, as the framing tool keeps them); a window
+## keeps its own framing even at (0, 0, 1) (a deck row without one shows its band, a hero portrait the general one).
 func set_framing(cid: String, x: float, y: float, zoom: float, window := "") -> void:
 	var e := framing_entry(cid).duplicate()
 	x = snappedf(clampf(x, -1, 1), 0.001)
 	y = snappedf(clampf(y, -1, 1), 0.001)
 	zoom = snappedf(clampf(zoom, 0.5, 3), 0.001)
-	var f := {} if is_zero_approx(x) and is_zero_approx(y) and is_equal_approx(zoom, 1) else {"x": x, "y": y, "zoom": zoom}
-	if window == "":
-		for k in ["x", "y", "zoom"]:
-			e.erase(k)
-		e.merge(f)
-	elif f.is_empty():
-		e.erase(window)
-	else:
+	var f := {"x": x, "y": y, "zoom": zoom}
+	if window != "":
 		e[window] = f
+	else:
+		for k in f:
+			e.erase(k)
+		if not (is_zero_approx(x) and is_zero_approx(y) and is_equal_approx(zoom, 1)):
+			e.merge(f)
+	set_framing_entry(cid, e)
+
+
+## Drops a window's own framing (the window takes what it takes without one).
+func drop_framing(cid: String, window: String) -> void:
+	var e := framing_entry(cid).duplicate()
+	e.erase(window)
 	set_framing_entry(cid, e)
 
 

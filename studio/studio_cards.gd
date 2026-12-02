@@ -809,7 +809,7 @@ func _art_tab() -> Control:
 	rm.pressed.connect(remove_art)
 	buttons.add_child(rm)
 	var reset := _btn(tr("Reset"), "ResetFraming")
-	reset.pressed.connect(func(): set_frame(0, 0, 1))
+	reset.pressed.connect(reset_frame)
 	buttons.add_child(reset)
 	box.add_child(buttons)
 	_windows.name = "FramingWindow"
@@ -909,11 +909,21 @@ func remove_art() -> void:
 
 
 ## Where the picture sits in the window framed now (x, y: -1…1 of the side, zoom 0.5…3), as the game's
-## framing.json; a deck row's or a hero's (0, 0, 1) drops its own framing (Reset).
+## framing.json.
 func set_frame(x: float, y: float, zoom: float) -> void:
 	if cid == "":
 		return
 	project.set_framing(cid, x, y, zoom, frame_window)
+	_show_frame(_frame_now())
+	_touch()
+
+
+## Reset: the general framing centred; a deck row or a hero portrait loses its own framing.
+func reset_frame() -> void:
+	if cid == "" or frame_window == "":
+		set_frame(0, 0, 1)
+		return
+	project.drop_framing(cid, frame_window)
 	_show_frame(_frame_now())
 	_touch()
 
