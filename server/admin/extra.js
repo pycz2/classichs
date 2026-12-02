@@ -19,7 +19,7 @@ function Changelog () {
   const [c, error, reload] = useLoad(() => api('changelog'), [])
   if (!c) return html`<${ErrorBox} error=${error} onRetry=${reload} />`
   const blocks = []  // a version, a section, a paragraph or a run of "- " items
-  for (const line of c.text.replace(/^## \[Unreleased\]\s*(?=^## )/m, '').split('\n').slice(1)) {
+  for (const line of c.text.slice(c.text.indexOf('\n## ') + 1).replace(/^## \[Unreleased\]\s*(?=^## )/m, '').split('\n')) {
     const last = blocks[blocks.length - 1]
     if (line.startsWith('- ')) last && last.items ? last.items.push(line.slice(2)) : blocks.push({ items: [line.slice(2)] })
     else if (line.trim()) blocks.push({ line })
