@@ -225,7 +225,7 @@ func _ready() -> void:
 		_mana.append(bar)
 		add_child(bar)
 		var n := Palette.label("", 16)
-		n.position = Vector2(12, 690 if i == 0 else 8)
+		n.position = own_name_at() if i == 0 else Vector2(12, 8)
 		n.size = Vector2(124, 24)  # (a folded chat stands right of it; a wide name ends in "…")
 		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_names.append(n)
@@ -1260,6 +1260,11 @@ func _refresh() -> void:
 		if line != "":
 			show_line(g.opponent(me), line)
 		_try_tutorial_hint()
+
+
+## The player's own name: over the friends and report buttons, which are in the same corner on every screen (Social).
+static func own_name_at() -> Vector2:
+	return Vector2(12, Social.BUTTON.position.y - 28)
 
 
 func _side_name(p: int) -> String:

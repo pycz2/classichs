@@ -373,7 +373,7 @@ impl Hub {
 }
 
 /// Tells the account's friends its status ("online" | "in_game" | "searching" | "offline")
-/// when it changed since the last time: `presence {user, online, status}`.
+/// when it changed since the last time: `presence {user, online, status, last_seen?}` (offline: when, now).
 pub async fn presence(app: &AppRef, account: i64) {
     let friends: Result<Vec<i64>, _> = friend::Entity::find()
         .select_only()
@@ -398,7 +398,10 @@ pub async fn presence(app: &AppRef, account: i64) {
     } else {
         hub.shown.insert(account, status);
     }
-    let m = json!({"t": "presence", "user": name, "online": status != "offline", "status": status});
+    let mut m = json!({"t": "presence", "user": name, "online": status != "offline", "status": status});
+    if status == "offline" {
+        m["last_seen"] = json!(ranked::now()); // (gone now: the account's last_seen was just touched)
+    }
     for f in friends {
         hub.send(f, &m);
     }

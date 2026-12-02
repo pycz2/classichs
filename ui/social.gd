@@ -41,9 +41,9 @@ var enabled := true
 var in_match := false
 ## The screen is the server's lobby: errors show in its status line, not as toasts.
 var on_lobby := false
-## Where the small button goes on a screen whose bottom left is taken (a game, the
-## direct Arena); else it is the wide one in the bottom left corner.
-var corner := Vector2(-1, -1)
+## The friends button (the friends icon and how many are online) is in the bottom left corner of every screen (menus,
+## a game, watching one, a replay), the "Report a problem" button right of it (ReportView.Corner): they never move.
+const BUTTON := Rect2(12, 672, 70, 40)
 ## The screen shown (a game watched over it too).
 var screen: Node
 ## The panel's server's friends, presence, chats and unread counts (each server keeps its own).
@@ -89,6 +89,7 @@ class Server:
 	var link: ServerLink
 	var friends := NO_FRIENDS.duplicate(true)
 	var status := {}
+	var seen := {}  # user -> when they were last online (unix seconds; an older server: only those who left meanwhile)
 	var chats := {}
 	var unread := {}
 	var asked := {}  # user -> true: the history was asked for
@@ -218,8 +219,6 @@ func screen_changed(s: Node) -> void:
 	screen = s
 	in_match = s is MatchView
 	on_lobby = s is ServerView
-	# a replay: the corner right of its table (its bar's Back is where the button sits elsewhere)
-	corner = Vector2(1188, 4) if in_match or s is ReplayView else (Vector2(912, 14) if s is ArenaView else Vector2(-1, -1))
 	if in_match:  # a game starts: the chats fold to their headers, out of its way
 		for k in open_chats:
 			minimized[k] = true
@@ -229,17 +228,14 @@ func screen_changed(s: Node) -> void:
 		_show_invite()
 
 
-## The button: bottom left (the screens keep that corner free), or beside the gear in a game.
+## The button in its corner (the screens keep it free; a game's own name stands over it), the toast over it.
 func _place() -> void:
-	var small := corner.x >= 0
-	button.position = corner if small else Vector2(12, 668)
-	button.size = Vector2(42, 40) if small else Vector2(120, 42)
+	button.position = BUTTON.position
+	button.size = BUTTON.size
 	var font := _toast.get_theme_font("font")
 	var text_h := font.get_multiline_string_size(_toast.text, HORIZONTAL_ALIGNMENT_LEFT, TOAST_W - 24 - TOAST_CLOSE, 18).y
 	_toast.size = Vector2(TOAST_W, maxf(46.0, text_h + 20.0))
-	# beside the gear it hangs down from the corner; bottom left it stands over the friends button (both clear of the
-	# report button: ReportView.Corner)
-	_toast.position = Vector2(minf(corner.x, 1280 - TOAST_W - 12), corner.y + 108) if small else Vector2(12, 612 - _toast.size.y)
+	_toast.position = Vector2(12, 612 - _toast.size.y)  # (clear of the buttons and of a game's name over them)
 	_layout_chats()
 	_update_button()
 
@@ -267,7 +263,7 @@ func _update_button() -> void:
 	var requests := 0
 	for x in logged_in():
 		requests += x.friends.get("requests_in", []).size()
-	button.text = "" if corner.x >= 0 else str(online_count())
+	button.text = str(online_count())
 	button.unread = unread_total() + requests
 	button.queue_redraw()
 
@@ -284,8 +280,39 @@ static func presence(s: Variant, online: Variant = null) -> String:
 	return "online" if online == true else "offline"
 
 
+## The friend's presence in words; offline: when they were last online, when known.
 func status_text(user: String) -> String:
-	return tr(STATUS[status.get(user, "offline")][1])
+	var st: String = status.get(user, "offline")
+	if st == "offline" and _cur and _cur.seen.has(user):
+		return tr("Last online %s") % ago(int(_cur.seen[user]), int(Time.get_unix_time_from_system()))
+	return tr(STATUS[st][1])
+
+
+## How long ago a moment was: "just now", "5 min ago", "3 h ago", "2 d ago", a date after a month.
+static func ago(unix: int, now: int) -> String:
+	var s := maxi(0, now - unix)
+	if s < 60:
+		return TranslationServer.translate("just now")
+	if s < 3600:
+		return TranslationServer.translate("%d min ago") % (s / 60)
+	if s < 86400:
+		return TranslationServer.translate("%d h ago") % (s / 3600)
+	if s < 30 * 86400:
+		return TranslationServer.translate("%d d ago") % (s / 86400)
+	return Time.get_date_string_from_unix_time(unix)
+
+
+## A friend's presence from the server (friends, presence, chats): leaving now is "last online" now when the server
+## does not say when.
+func _set_presence(srv: Server, user: String, f: Dictionary, live := false) -> void:
+	var st := presence(f.get("status"), f.get("online"))
+	srv.status[user] = st
+	if st != "offline":
+		srv.seen.erase(user)
+	elif f.get("last_seen") != null:
+		srv.seen[user] = int(f.last_seen)
+	elif live:
+		srv.seen[user] = int(Time.get_unix_time_from_system())
 
 
 ## A text about a server: with several logged in it says which one.
@@ -301,6 +328,7 @@ func _key(srv: Server, user: String) -> String:
 func _reset(srv: Server) -> void:
 	srv.friends = Server.NO_FRIENDS.duplicate(true)
 	srv.status = {}
+	srv.seen = {}
 	srv.chats = {}
 	srv.unread = {}
 	srv.asked = {}
@@ -424,7 +452,7 @@ func rebuild_panel() -> void:
 	var tag := ServerView._str(me.get("tag"))
 	if tag == "" or _edit_tag:
 		_list.add_child(_note(tr("A tag: 3–16 letters and digits; friends add you by it")))
-		var row := _entry_row("TagEdit", tr("Your tag"), tr("Save"), "TagSave", func(t: String):
+		var row := _entry_row("TagEdit", tr("Your tag"), "tag_save", "Save the tag", "TagSave", func(t: String):
 			_edit_tag = false
 			link.send({"t": "set_tag", "tag": t}))
 		(row.get_child(0) as LineEdit).text = tag
@@ -435,7 +463,7 @@ func rebuild_panel() -> void:
 			_edit_tag = true
 			rebuild_panel())
 		_list.add_child(r)
-	_entry_row("FriendTag", tr("A friend's tag"), tr("Add"), "FriendAdd", func(t: String):
+	_entry_row("FriendTag", tr("A friend's tag"), "friend_add", "Add a friend", "FriendAdd", func(t: String):
 		link.send({"t": "friend_add", "tag": t.substr(t.rfind("#") + 1)})
 		toast(tr("Request sent to %s") % t))
 	var ins: Array = friends.get("requests_in", [])
@@ -506,8 +534,8 @@ func _section(text: String) -> void:
 	_list.add_child(l)
 
 
-## A text field and a button beside it (Enter works too); fn gets the trimmed text.
-func _entry_row(id: String, hint: String, label: String, button_id: String, fn: Callable) -> HBoxContainer:
+## A text field and an icon button beside it (Enter works too); fn gets the trimmed text.
+func _entry_row(id: String, hint: String, icon: String, tip: String, button_id: String, fn: Callable) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	var e := LineEdit.new()
@@ -523,7 +551,12 @@ func _entry_row(id: String, hint: String, label: String, button_id: String, fn: 
 			e.text = ""
 			fn.call(t)
 	e.text_submitted.connect(go)
-	_small(row, label, button_id, go)
+	var b := Icons.button(icon, tip, 40)
+	b.name = button_id
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(Sound.play.bind("click"))
+	b.pressed.connect(go)
+	row.add_child(b)
 	_list.add_child(row)
 	return row
 
@@ -540,8 +573,8 @@ func _small(row: Container, text: String, id: String, fn: Callable) -> Button:
 func _more(who: String, row: Control) -> void:
 	var m := PopupMenu.new()
 	m.name = "FriendMenu"
-	m.add_item(tr("Remove"), 0)
-	m.add_item(tr("Block"), 1)
+	m.add_icon_item(Icons.texture("close", 22), tr("Remove"), 0)
+	m.add_icon_item(Icons.texture("cross", 22), tr("Block"), 1)
 	var l := link
 	m.id_pressed.connect(func(id):
 		l.send({"t": "friend_remove" if id == 0 else "block", "user": who})
@@ -860,16 +893,16 @@ func _on_message(msg: Dictionary, srv: Server) -> void:
 						show_panel(true))
 			srv.friends = msg
 			for f in msg.get("list", []):
-				srv.status[str(f.get("user", ""))] = presence(f.get("status"), f.get("online"))
+				_set_presence(srv, str(f.get("user", "")), f)
 			_changed()
-		"presence":
-			srv.status[str(msg.get("user", ""))] = presence(msg.get("status"), msg.get("online"))
+		"presence":  # (a friend coming or going is no pop-up: the panel and the chats show it)
+			_set_presence(srv, str(msg.get("user", "")), msg, true)
 			_changed()
 		"chats":
 			for c in msg.get("list", []):
 				var who := str(c.get("with", ""))
 				if c.has("status") or c.has("online"):
-					srv.status[who] = presence(c.get("status"), c.get("online"))
+					_set_presence(srv, who, c)
 				if int(c.get("unread", 0)) > 0:
 					srv.unread[who] = int(c.unread)
 			_changed()
@@ -920,6 +953,7 @@ func _changed() -> void:
 	_update_button()
 	rebuild_panel()
 	for w in _windows.values():
+		w.hint()
 		w.queue_redraw()
 
 
@@ -952,7 +986,8 @@ class FriendsButton:
 
 	func _init() -> void:
 		focus_mode = Control.FOCUS_NONE
-		add_theme_font_size_override("font_size", 22)
+		add_theme_font_size_override("font_size", 20)
+		alignment = HORIZONTAL_ALIGNMENT_RIGHT  # (the icon is on the left)
 		tooltip_text = TranslationServer.translate("Friends")
 		pressed.connect(Sound.play.bind("click"))
 		Icons.attach(self, "friends", 30)
@@ -1085,7 +1120,7 @@ class ChatWindow:
 		_lines.add_theme_constant_override("separation", 6)
 		_scroll.add_child(_lines)
 		input.name = "ChatText"
-		input.placeholder_text = TranslationServer.translate("Write a message, Enter sends")
+		hint()
 		input.max_length = 500
 		input.position = Vector2(10, Social.CHAT_SIZE.y - 50)
 		input.size = Vector2(Social.CHAT_SIZE.x - 20, 40)
@@ -1097,6 +1132,12 @@ class ChatWindow:
 		gui_input.connect(func(ev):
 			if ev is InputEventMouseButton and ev.pressed:
 				social.mark_read(user, srv))
+
+	## The empty line says where a message goes (to an offline friend: read when they log in; the server keeps it).
+	func hint() -> void:
+		var off: bool = srv.status.get(user, "offline") == "offline"
+		input.placeholder_text = TranslationServer.translate("Offline: they will read it when they log in") if off \
+			else TranslationServer.translate("Write a message, Enter sends")
 
 	func set_collapsed(on: bool) -> void:
 		_scroll.visible = not on

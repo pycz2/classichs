@@ -115,11 +115,10 @@ func _build_bar() -> void:
 			_scrub.value = k
 			_update_labels(k))
 	bar.add_child(_scrub)
-	var leave := _icon_button("ReplayBack", "", tr("Back"), func(): back.emit())
-	leave.text = tr("Back")
-	leave.custom_minimum_size = Vector2(118, 60)
-	leave.position = Vector2(20, 56)
-	bar.add_child(leave)
+	var leave := _icon_button("ReplayBack", "back", tr("Back"), func(): back.emit())
+	leave.custom_minimum_size = Vector2(48, 48)
+	leave.position = Vector2(31, 6)  # over the players' column (the bar's corner is the friends and report buttons')
+	add_child(leave)
 	_turn_line = Palette.label("", 22, Palette.ATTACK)
 	_turn_line.name = "TurnLine"
 	_turn_line.position = Vector2(150, 54)
