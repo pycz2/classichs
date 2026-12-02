@@ -1,6 +1,7 @@
 //! More of the admin panel, beside admin.rs and behind its guard: how much space the database
 //! and the pack store take, a pack file by its content or rules hash, and the replay player
-//! (the "Replay viewer" web build of the client, ui/replay_app.gd) under /admin/replay/.
+//! (the "Replay viewer" web build of the client, ui/replay_app.gd) under /admin/replay/, and
+//! the changelog the version badge opens.
 
 use crate::entity::pack;
 use crate::AppRef;
@@ -18,6 +19,7 @@ use std::sync::OnceLock;
 pub fn routes() -> Router<AppRef> {
     Router::new()
         .route("/admin/api/storage", crate::admin::need("server.view", get(storage)))
+        .route("/admin/api/changelog", get(|| async { Json(json!({"text": CHANGELOG})) }))
         .route("/admin/api/pack_files/{hash}", crate::admin::need("replays.view", get(pack_file)))
         .route("/admin/replay/{*path}", crate::admin::need("replays.view", get(viewer_file)))
 }
@@ -25,6 +27,9 @@ pub fn routes() -> Router<AppRef> {
 fn err(status: StatusCode, text: &str) -> Response {
     (status, Json(json!({"error": text}))).into_response()
 }
+
+/// The game's change history in English, built in (the server ships without the repository).
+const CHANGELOG: &str = include_str!("../../data/changelog/en.md");
 
 // --- sizes -----------------------------------------------------------------------------
 
