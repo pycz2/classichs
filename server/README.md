@@ -469,15 +469,17 @@ Full details: the design doc.
 - Social: `set_tag {tag}` → `me`; `friends {}` → `friends {list, requests_in,
   requests_out, blocked}` (also pushed after changes); `friend_add {tag}`,
   `friend_accept|friend_decline|friend_remove|block|unblock {user}`;
-  `msg {to, text}` → `msg_sent {to, at}`, the friend gets `msg {from, text, at}`;
+  `msg {to, text}` → `msg_sent {to, at}`, the friend gets `msg {from, text, at}`
+  (an offline friend gets it with `chats` and `history` after logging in: it is kept unread);
   `history {with}` → `history {with, list: [{from, text, at}]}` (oldest first).
   Friend `status` (in `friends` and below): `"online" | "in_game" | "searching" |
-  "offline"`.
-- Presence: `presence {user, online, status}` is pushed to all of a player's
+  "offline"`; `last_seen` (in `friends` and `chats` entries): when the friend last logged in or
+  went offline (unix seconds; an offline friend's "last online").
+- Presence: `presence {user, online, status, last_seen?}` is pushed to all of a player's
   friends when the status changes: log in, log out or disconnect, a game starts or
   ends, searching starts or stops (queue, unqueue, Arena queue, a match). New
-  friends get each other's presence at once.
-- Chats: `chats {}` → `chats {list: [{with, tag, online, status, last: {from, text,
+  friends get each other's presence at once. Going offline carries `last_seen` (now).
+- Chats: `chats {}` → `chats {list: [{with, tag, online, status, last_seen, last: {from, text,
   at} | null, unread}]}`: every friend, the latest conversations first (friends
   without messages after them, by name); `unread` = their messages not yet marked
   read. `read {with}` → `read_ok {with}` marks that friend's messages read (kept in

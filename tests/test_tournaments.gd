@@ -501,6 +501,8 @@ func test_main_menu_and_panel() -> void:
 	m.show_connections()
 	m.server_link.dispatch({"t": "auth", "ok": true, "token": "t", "me": ME})
 	m.enter_game(Packs.active())
+	_press(m.screen, "Play")
+	_press(m.screen, "Multiplayer")
 	_press(m.screen, "Tournaments")
 	check(m.screen is TournamentsView, "the Tournaments screen")
 	m.server_link.dispatch({"t": "t_match", "tournament": 7.0, "name": "Cup", "match": 3.0, "phase": "accept",

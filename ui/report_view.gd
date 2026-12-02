@@ -145,9 +145,8 @@ class Badge:
 		visible = n > 0
 
 
-## "Report a problem" as an icon over every screen, beside the friends button (main owns it, over the friends
-## overlay): over the wide button, under the small one beside the gear (a game, a replay, the Arena), in
-## its place while there are no friends. The window opens over it too.
+## "Report a problem" as an icon over every screen, right of the friends button (main owns it, over the friends
+## overlay), in the same place on every screen, with friends or without. The window opens over it too.
 class Corner:
 	extends CanvasLayer
 	var social: Social
@@ -174,17 +173,10 @@ class Corner:
 		_root.add_child(button)
 		place()
 
-	func _process(_delta: float) -> void:
-		place()
-
+	## Right of the friends button, always there (without friends too: it never moves).
 	func place() -> void:
-		var f := social.button
-		var small := social.corner.x >= 0
-		button.size = Vector2(42, 42)
-		if not (social.visible and f.visible):
-			button.position = f.position
-		else:
-			button.position = f.position + (Vector2(0, f.size.y + 6) if small else Vector2(0, -button.size.y - 6))
+		button.size = Vector2(Social.BUTTON.size.y, Social.BUTTON.size.y)
+		button.position = Vector2(Social.BUTTON.end.x + 6, Social.BUTTON.position.y)
 
 	## A game's report names the server's match and goes through its connection.
 	func open() -> void:

@@ -45,15 +45,19 @@ func test_shown_only_when_logged_in_and_on_every_screen() -> void:
 	_login(m)
 	eq(s.visible, true, "shown after login")
 	eq(s.button.text, "1", "one friend online")
-	eq(s.button.position, Vector2(12, 668), "bottom left")
+	eq(s.button.position, Vector2(12, 672), "bottom left")
+	var report: Button = m.find_child("ReportButton", true, false)
 	m.show_server_home()
 	m.enter_game(Packs.active())
 	for show in [m.show_collection, m.show_settings, m.show_training_setup, m.show_server, m.show_game_menu, m.show_server_home]:
 		show.call()
 		s._process(0.0)
 		check(m.social == s and s.visible, "still there on " + str(m.screen.get_class()))
-	m.start_match({"decks": [{"hero": "HERO_08", "cards": Decks.basic("MAGE")}, {"hero": "HERO_01", "cards": Decks.basic("WARRIOR")}], "seed": 1}, [false, true])
-	eq([s.in_match, s.button.position], [true, Vector2(1188, 4)], "beside the gear in a game")
+		eq([s.button.position, report.position], [Vector2(12, 672), Vector2(88, 672)], "the same place, Report right of Friends")
+	var v: MatchView = m.start_match({"decks": [{"hero": "HERO_08", "cards": Decks.basic("MAGE")}, {"hero": "HERO_01", "cards": Decks.basic("WARRIOR")}], "seed": 1}, [false, true])
+	eq([s.in_match, s.button.position, report.position], [true, Vector2(12, 672), Vector2(88, 672)], "in a game too")
+	var name_r := Rect2(v._names[0].position, v._names[0].size)
+	check(name_r.end.y <= 672.0 and name_r.position.x == 12.0, "the player's name over them: %s" % name_r)
 	m.show_server()
 	eq(s.in_match, false, "back to the corner")
 	m.show_menu()
@@ -145,6 +149,38 @@ func test_presence_pushes_and_older_statuses() -> void:
 	m.free()
 
 
+## A friend is online now or was last online then (the server's `last_seen`; a friend leaving now: just now); coming
+## online or going offline is no pop-up; a message to an offline friend goes as to an online one.
+func test_last_online_no_presence_pop_ups_and_messages_to_offline_friends() -> void:
+	var m := _main()
+	var s: Social = m.social
+	var now := int(Time.get_unix_time_from_system())
+	m.server_link.dispatch({"t": "friends", "list": [{"user": "bob", "tag": "Bob1", "online": true, "status": "online"},
+		{"user": "cid", "tag": "Cid", "online": false, "status": "offline", "last_seen": now - 600},
+		{"user": "dan", "tag": "Dan", "online": false, "status": "offline"}], "requests_in": [], "requests_out": [], "blocked": []})
+	eq(s.status_text("bob"), tr("Online"), "online now")
+	eq(s.status_text("cid"), tr("Last online %s") % (tr("%d min ago") % 10), "when not: when they last were")
+	eq(s.status_text("dan"), tr("Offline"), "an older server says nothing more")
+	s._toast.visible = false  # (the login's friend request)
+	m.server_link.dispatch({"t": "presence", "user": "bob", "online": false, "status": "offline", "last_seen": now})
+	eq(s.status_text("bob"), tr("Last online %s") % tr("just now"), "gone offline")
+	m.server_link.dispatch({"t": "presence", "user": "cid", "online": true, "status": "online"})
+	m.server_link.dispatch({"t": "presence", "user": "dan", "online": false, "status": "offline"})
+	eq(s.status_text("dan"), tr("Last online %s") % tr("just now"), "an older server's push: now")
+	eq(s._toast.visible, false, "no pop-up when friends come and go")
+	check(s.open_chats.is_empty(), "nor a chat")
+	var w := s.open_chat("bob", true)
+	eq(w.input.placeholder_text, tr("Offline: they will read it when they log in"), "the chat says where the message goes")
+	w.input.text_submitted.emit("see you")
+	eq(_sent(m, "msg"), [{"t": "msg", "to": "bob", "text": "see you"}], "sent to the offline friend")
+	m.server_link.dispatch({"t": "presence", "user": "bob", "online": true, "status": "online"})
+	eq(w.input.placeholder_text, tr("Write a message, Enter sends"), "online again")
+	eq([Social.ago(now - 30, now), Social.ago(now - 7200, now), Social.ago(now - 3 * 86400, now)],
+		[tr("just now"), tr("%d h ago") % 2, tr("%d d ago") % 3], "how long ago")
+	eq(Social.ago(now - 90 * 86400, now), Time.get_date_string_from_unix_time(now - 90 * 86400), "a date after a month")
+	m.free()
+
+
 ## A message outside a game opens the chat by itself; in a game it is a badge and a toast.
 func test_unread_badge_and_chats() -> void:
 	var m := _main()
@@ -177,6 +213,18 @@ func test_unread_badge_and_chats() -> void:
 	eq(w.size.y, 40.0, "minimized to its header")
 	s.close_chat("bob")
 	eq(s.open_chats, ["cid"] as Array[String], "closed")
+	m.free()
+
+
+## The server's lobby has the quick way to the Collection, and the Collection's Back comes back to the lobby.
+func test_the_lobby_opens_the_collection_and_comes_back() -> void:
+	var m := _main()
+	m.enter_game(Packs.active())
+	m.show_server()
+	(m.screen.find_child("Collection", true, false) as Button).pressed.emit()
+	check(m.screen is DeckListView, "the Collection")
+	(m.screen as DeckListView).back.emit()
+	check(m.screen is ServerView and (m.screen as ServerView).stage == "lobby", "back in the lobby")
 	m.free()
 
 

@@ -37,15 +37,28 @@ func test_the_menu_tree() -> void:
 	(m.screen as GamesView).activate(Packs.active())
 	check(m.screen is MainMenu and m.screen.pack == Packs.active(), "the game's menu")
 	check(not Packs.shell and Packs.look() == Packs.active(), "in the game's look")
-	var items := _items(m)
-	for n in ["Collection", "Training", "CodePlay", "Tutorial", "Settings", "LeaveTheGame"]:
-		check(items.has(n), n + " in the game's menu")
-	check(not items.has("Play"), "no server Play without a server")
+	eq(_items(m), ["Play", "Collection", "Scoreboard", "Replays", "Settings", "LeaveTheGame"], "the game's menu")
 	check(not (m.screen.find_child("Collection", true, false) as Button).disabled, "collection enabled")
+	var sb := m.screen.find_child("Scoreboard", true, false) as Button
+	eq([sb.disabled, sb.tooltip_text], [true, tr("Only through a game server")], "no scoreboard without a server: it says why")
+	check(m.screen.find_children("*", "Button", true, false).all(func(b): return b.name == "Version" or b.get_children().any(func(c): return c is IconView)),
+		"every item has its icon")
+	_press(m, "Play")
+	eq(_items(m), ["SinglePlayer", "Multiplayer", "Back"], "Play: single player or multiplayer")
+	_press(m, "Multiplayer")
+	eq(_items(m), ["Play", "CodePlay", "Tournaments", "Back"], "Multiplayer: the server's games, code play, tournaments")
+	check((m.screen.find_child("Play", true, false) as Button).disabled and (m.screen.find_child("Tournaments", true, false) as Button).disabled,
+		"the server's ones greyed out without one")
+	_press(m, "Back")
+	_press(m, "SinglePlayer")
+	eq(_items(m), ["Training", "Tutorial", "Back"], "Single player: training, the tutorial")
 	_press(m, "Training")
 	check(m.screen is TrainingSetup, "training")
 	(m.screen as TrainingSetup).back.emit()
 	check(m.screen is MainMenu and m.screen.pack != null, "back to the game's menu")
+	eq(_items(m), ["Training", "Tutorial", "Back"], "where training was chosen")
+	_press(m, "Back")
+	_press(m, "Back")
 	_press(m, "LeaveTheGame")
 	check(m.screen is GamesView, "leaving the game: the library")
 	(m.screen as GamesView).back.emit()
@@ -57,13 +70,15 @@ func test_the_menu_tree() -> void:
 func test_tutorial_only_when_the_pack_has_one() -> void:
 	var menu := MainMenu.new()
 	menu.pack = Packs.active()
+	menu.level = "single"
 	root().add_child(menu)
 	check(menu.find_child("Tutorial", true, false) != null, "Classic has a tutorial")
 	menu.free()
 	for p: Pack in Packs.all():
-		if not p.has_tutorial():
+		if not p.tutorial_pack():
 			menu = MainMenu.new()
 			menu.pack = p
+			menu.level = "single"
 			root().add_child(menu)
 			check(menu.find_child("Tutorial", true, false) == null, p.id() + ": no tutorial")
 			menu.free()
@@ -306,6 +321,7 @@ func test_online_without_webrtc_offers_the_server() -> void:
 	_press(m, "Play")
 	check(not (m.screen.find_child("Server", true, false) as Button).disabled, "through a server everywhere")
 	m.enter_game(Packs.active())
+	m.show_game_menu("multi")
 	var codes := m.screen.find_child("CodePlay", true, false) as Button
 	eq(codes.disabled, not WebRtcTransport.available(), "code play needs WebRTC (the browser)")
 	m.free()
@@ -325,4 +341,22 @@ func test_marquee_slides_a_long_line_only() -> void:
 	check(m.label.position.x < 0.0, "then slides")
 	m._process(1000.0 * (m.overflow() / Marquee.SPEED + Marquee.PAUSE))  # (whole turns)
 	check(m.label.position.x >= -m.overflow() and m.label.position.x <= 0.0, "never past its ends")
+	m.free()
+
+
+## Wherever a deck is chosen to play (training, code play; the server's lobby: test_social), a button opens the
+## Collection to create or import one, and its Back comes back there.
+func test_the_collection_from_a_deck_choice_comes_back() -> void:
+	var m := _main()
+	m.enter_game(Packs.active())
+	m.show_training_setup()
+	_press(m, "EditDecks")
+	check(m.screen is DeckListView, "training: the Collection")
+	(m.screen as DeckListView).back.emit()
+	check(m.screen is TrainingSetup, "and back to training")
+	m.show_online()
+	(m.screen as OnlineView).edit_decks.emit()
+	check(m.screen is DeckListView, "code play: the Collection")
+	(m.screen as DeckListView).back.emit()
+	check(m.screen is OnlineView, "and back to code play")
 	m.free()

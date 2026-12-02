@@ -1490,7 +1490,7 @@
 "done": "minęło",
 "in %s": "za %s",
 "Opponent's deck": "Talia przeciwnika",
-"Scoreboard": "Tablica wyników",
+"Scoreboard": "Tabela wyników",
 "To the top": "Na górę",
 "Legend ends here: the ranks follow": "Tu kończy się Legenda, dalej rangi",
 "Legend!": "Legenda!",
@@ -1499,5 +1499,16 @@
 "A star won": "Zdobyta gwiazdka",
 "A star lost": "Stracona gwiazdka",
 "Your rank stays": "Ranga bez zmian",
-"Click or tap to continue": "Kliknij lub dotknij, aby kontynuować"
+"Click or tap to continue": "Kliknij lub dotknij, aby kontynuować",
+"Only through a game server": "Tylko przez serwer gry",
+"Single player": "Gra jednoosobowa",
+"Multiplayer": "Gra wieloosobowa",
+"Collection: create or import a deck": "Kolekcja: utwórz lub zaimportuj talię",
+"Add a server": "Dodaj serwer",
+"Last online %s": "Ostatnio online: %s",
+"just now": "przed chwilą",
+"%d min ago": "%d min temu",
+"%d h ago": "%d godz. temu",
+"%d d ago": "%d dni temu",
+"Offline: they will read it when they log in": "Offline: przeczyta po zalogowaniu"
 }

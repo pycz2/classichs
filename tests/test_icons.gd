@@ -84,3 +84,19 @@ func test_unknown_kind_is_a_placeholder() -> void:
 func test_set_icon_texture() -> void:
 	var t := Icons.texture("set:NO_SUCH_SET", 24)
 	check(t != null, "a placeholder for a set without a mark")
+
+
+## Found in 0.78 (the servers screen's Back): an icon button placed by its position, outside a container, has its
+## icon in its middle too (its size comes outside the tree, without `resized`); a text set later moves it left.
+func test_an_icon_stays_in_the_middle_of_a_button_placed_by_hand() -> void:
+	var c := Control.new()
+	root().add_child(c)
+	var b := Icons.button("back", "Back", 52)
+	b.position = Vector2(100, 100)
+	c.add_child(b)
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	var v: Control = b.find_child("Icon", false, false)
+	eq(v.position + v.size / 2.0, b.size / 2.0, "in the middle")
+	b.text = "Back"
+	eq(v.position.x, 8.0, "left of a text")
+	c.free()

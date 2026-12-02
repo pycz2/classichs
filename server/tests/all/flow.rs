@@ -685,9 +685,19 @@ async fn presence_chats_and_read() {
     assert_eq!(b.want("presence").await["status"], "searching");
     a.send(json!({"t": "unqueue"})).await;
     assert_eq!(b.want("presence").await["status"], "online");
+    let before = classichs_server::ranked::now();
     drop(a);
     let p = b.want("presence").await;
     assert_eq!((p["user"].as_str(), p["online"].as_bool(), p["status"].as_str()), (Some("uma"), Some(false), Some("offline")));
+    assert!(p["last_seen"].as_i64().is_some_and(|t| t >= before), "when she left: {p}");
+    b.send(json!({"t": "friends"})).await;
+    let f = b.want("friends").await;
+    assert!(f["list"][0]["last_seen"].as_i64().is_some_and(|t| t >= before), "the friends list says when: {f}");
+    b.send(json!({"t": "chats"})).await;
+    assert!(b.want("chats").await["list"][0]["last_seen"].as_i64().is_some_and(|t| t >= before), "and the chats");
+    // A message to an offline friend waits for her.
+    b.send(json!({"t": "msg", "to": "uma", "text": "while you were away"})).await;
+    b.want("msg_sent").await;
 
     // The token is renewed on use: 30 days from now again.
     use classichs_server::entity::session;
@@ -699,6 +709,12 @@ async fn presence_chats_and_read() {
     assert_eq!(b.want("presence").await["status"], "online");
     let s = session::Entity::find().filter(session::Column::Account.eq(1)).one(&app.db).await.unwrap().unwrap();
     assert!(s.expires > soon + 29 * 86400, "renewed: {}", s.expires);
+    // Back: the message that came meanwhile is unread, in its history.
+    a.send(json!({"t": "chats"})).await;
+    let c = a.want("chats").await;
+    assert_eq!((c["list"][0]["unread"].as_i64(), c["list"][0]["last"]["text"].as_str()), (Some(2), Some("while you were away")), "{c}");
+    a.send(json!({"t": "history", "with": "Vic"})).await;
+    assert_eq!(a.want("history").await["list"].as_array().unwrap().last().unwrap()["text"], "while you were away");
 }
 
 #[tokio::test]

@@ -470,7 +470,8 @@ async fn friends_json(app: &AppRef, me: i64) -> Result<Value, E> {
         .iter()
         .map(|a| {
             let game = hub.in_game.get(&a.id).and_then(|(g, _)| Some(json!({"game": g, "mode": hub.games.get(g)?.mode})));
-            json!({"user": db::tag(a), "tag": db::tag(a), "online": hub.conns.contains_key(&a.id), "status": hub.status(a.id), "in_game": game})
+            json!({"user": db::tag(a), "tag": db::tag(a), "online": hub.conns.contains_key(&a.id), "status": hub.status(a.id), "in_game": game,
+                   "last_seen": a.last_seen})
         })
         .collect();
     Ok(json!({"t": "friends", "list": list, "requests_in": plain(&ins), "requests_out": plain(&outs), "blocked": plain(&blocks)}))
@@ -519,7 +520,7 @@ async fn chats_json(app: &AppRef, sub: i64, me: i64) -> Result<Value, E> {
             let l = last.get(&a.id);
             let lj = l.map(|m| json!({"from": if m.src == me { my_tag.clone() } else { db::tag(a) }, "text": m.text, "at": m.at}));
             (l.map_or(-1, |m| m.id), json!({"with": db::tag(a), "tag": db::tag(a), "online": hub.conns.contains_key(&a.id),
-                   "status": hub.status(a.id), "last": lj, "unread": unread.get(&a.id).copied().unwrap_or(0)}))
+                   "status": hub.status(a.id), "last_seen": a.last_seen, "last": lj, "unread": unread.get(&a.id).copied().unwrap_or(0)}))
         })
         .collect();
     drop(hub);

@@ -3,9 +3,10 @@ extends Control
 ## The client's main menu (pack null; no game styles it, Packs.shell): Play (a submenu:
 ## Direct, without a server, or Server, through one), Settings, Exit (not on the web).
 ## A game's menu (pack set: main made it the active pack, so the screen has its look, menu
-## music, pictures and logo): Collection, Training, Code play (Direct) or Play (Server: the
-## server's ranked, casual and Arena games), Tutorial (when the pack has one), Replays, Settings (with
-## the debug tools of this game), Leave the game. Through a server also Tournaments and the Ladder.
+## music, pictures and logo), the same locally and through a server: Play (Single player: Training, Tutorial;
+## Multiplayer: Play, the server's ranked, casual and Arena games, Code play, Tournaments), Collection, Scoreboard,
+## Replays, Settings (with the debug tools of this game), Leave the game. Every item has its icon; what needs a
+## server is greyed out without one.
 
 signal direct
 signal server
@@ -23,13 +24,21 @@ signal leave
 
 ## Button labels (English keys); the translation tool reads this list.
 const ITEMS := ["Play", "Direct", "Server", "Back", "Settings", "Exit", "Collection", "Training", "Code play",
-	"Tutorial", "Tournaments", "Ladder", "Replays", "Leave the game", "Without a server: the games on this device, training, code play",
+	"Tutorial", "Tournaments", "Scoreboard", "Replays", "Leave the game", "Single player", "Multiplayer",
+	"Without a server: the games on this device, training, code play",
 	"Through a server: an account, ranked games, the Arena, friends"]
+## Each item's icon (Icons).
+const ICONS := {"Play": "play", "Direct": "single_player", "Server": "server_open", "Back": "back", "Settings": "settings",
+	"Exit": "leave", "Collection": "collection", "Training": "training", "Code play": "code_play", "Tutorial": "tutorial",
+	"Tournaments": "tournament", "Scoreboard": "scoreboard", "Replays": "replays", "Leave the game": "leave",
+	"Single player": "single_player", "Multiplayer": "multiplayer"}
 
 ## The game whose menu this is (null: the client's main menu).
 var pack: Pack
 ## The game is played through a server (Play opens its lobby).
 var through_server := false
+## The level of a game's menu shown: "" (the first), "play", "single" (Single player) or "multi" (Multiplayer).
+var level := ""
 var _box: VBoxContainer
 ## Parallax: [node, its place at rest, depth in pixels]; a positive depth moves against the look
 ## (far away), a negative one with it (near). The look comes from the mouse, the phone's tilt or
@@ -199,17 +208,33 @@ func show_play() -> void:
 		_box.move_child(l, b.get_index() + 1)
 
 
-## A game's menu: what can be done in it (a pack this rules engine can't play: its games can't start).
+## A game's menu at its level: what can be done in it (a pack this rules engine can't play: its games can't start).
 func _show_game() -> void:
 	var why := Rules.can_play(pack)
 	var ok := why == ""
-	var items := [["Play", play, ok], ["Tournaments", tournaments, ok], ["Ladder", ladder, true]] if through_server else []
-	items += [["Collection", collection, true], ["Training", training, ok]]
-	if not through_server:  # WebRTC: the browser, or the webrtc-native plugin
-		items.append(["Code play", code_play, ok and WebRtcTransport.available()])
-	if pack.has_tutorial():
-		items.append(["Tutorial", tutorial, ok])
-	_fill(items + [["Replays", replays, true], ["Settings", settings, true], ["Leave the game", leave, true]])
+	var items: Array
+	match level:
+		"play":
+			items = [["Single player", show_level.bind("single"), true], ["Multiplayer", show_level.bind("multi"), true],
+				["Back", show_level.bind(""), true]]
+		"single":
+			items = [["Training", training, ok]]
+			if pack.tutorial_pack():
+				items.append(["Tutorial", tutorial, ok])
+			items.append(["Back", show_level.bind("play"), true])
+		"multi":  # code play: WebRTC (the browser, or the webrtc-native plugin)
+			items = [["Play", play, ok and through_server], ["Code play", code_play, ok and WebRtcTransport.available()],
+				["Tournaments", tournaments, ok and through_server], ["Back", show_level.bind("play"), true]]
+		_:
+			items = [["Play", show_level.bind("play"), true], ["Collection", collection, true],
+				["Scoreboard", ladder, through_server], ["Replays", replays, true], ["Settings", settings, true],
+				["Leave the game", leave, true]]
+	_fill(items)
+	if not through_server:
+		for n in ["Play", "Tournaments", "Scoreboard"]:
+			var b := _box.find_child(n, false, false) as Button
+			if b and b.disabled:
+				b.tooltip_text = tr("Only through a game server")
 	var codes := _box.find_child("CodePlay", false, false) as Button
 	if codes and ok and codes.disabled:
 		codes.tooltip_text = tr("Code play needs WebRTC, which this build does not have")
@@ -218,6 +243,12 @@ func _show_game() -> void:
 		note.name = "CannotPlay"
 		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_box.add_child(note)
+
+
+## Shows a level of the game's menu ("" the first, "play", "single", "multi").
+func show_level(l: String) -> void:
+	level = l
+	_show_game()
 
 
 func _fill(items: Array) -> void:
@@ -239,6 +270,7 @@ func _fill(items: Array) -> void:
 		_box.add_child(b)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.custom_minimum_size = Vector2(300, h)
+		Icons.attach(b, ICONS.get(it[0], "play"), 30)
 		_animate_button(b, _box.get_child_count() - 2)
 		if it[0] == "Leave the game":
 			b.modulate = Color(1, 1, 1, 0.85)

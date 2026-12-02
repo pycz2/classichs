@@ -1490,7 +1490,7 @@
 "done": "hecho",
 "in %s": "en %s",
 "Opponent's deck": "Mazo del rival",
-"Scoreboard": "Marcador",
+"Scoreboard": "Clasificación",
 "To the top": "Al principio",
 "Legend ends here: the ranks follow": "Aquí termina Leyenda: siguen los rangos",
 "Legend!": "¡Leyenda!",
@@ -1499,5 +1499,16 @@
 "A star won": "Ganas una estrella",
 "A star lost": "Pierdes una estrella",
 "Your rank stays": "Tu rango no cambia",
-"Click or tap to continue": "Haz clic o toca para continuar"
+"Click or tap to continue": "Haz clic o toca para continuar",
+"Only through a game server": "Solo a través de un servidor de juego",
+"Single player": "Un jugador",
+"Multiplayer": "Multijugador",
+"Collection: create or import a deck": "Colección: crear o importar un mazo",
+"Add a server": "Añadir un servidor",
+"Last online %s": "Última conexión: %s",
+"just now": "ahora mismo",
+"%d min ago": "hace %d min",
+"%d h ago": "hace %d h",
+"%d d ago": "hace %d d",
+"Offline: they will read it when they log in": "Desconectado: lo leerá al entrar"
 }

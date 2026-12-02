@@ -112,24 +112,24 @@ func test_the_icon_button_is_on_every_screen_beside_the_friends_button() -> void
 	var b := _report(m)
 	check(b.text == "" and b.find_children("*", "IconView", false, false).size() == 1 and b.tooltip_text == tr("Report a problem"), "an icon with a tooltip")
 	_clear(m, "the main menu")
-	eq(b.position, Vector2(12, 668), "no friends: in the friends button's corner")
+	eq(b.position, Vector2(88, 672), "bottom left, right of the friends button's place")
 	m.show_library()
 	_clear(m, "the library")
 	_match(m)
 	_clear(m, "a game")
-	eq(b.position, Vector2(1188, 4), "no friends: beside the gear")
+	eq(b.position, Vector2(88, 672), "no friends: in a game in the same place")
 	_login(m)
 	for show in [m.show_server_home, m.show_server, m.show_settings]:
 		show.call()
 		_clear(m, m.screen.get_script().get_global_name())
-	eq(b.position, Vector2(12, 620), "over the friends button")
+	eq(b.position, m.social.button.position + Vector2(m.social.button.size.x + 6, 0), "right of the friends button")
 	m.enter_game(Packs.active())
 	for show in [m.show_game_menu, m.show_collection, m.show_training_setup, m.show_replays]:
 		show.call()
 		_clear(m, m.screen.get_script().get_global_name())
 	_match(m)
 	_clear(m, "a game, logged in")
-	eq(b.position, m.social.button.position + Vector2(0, m.social.button.size.y + 6), "under the friends button in a game")
+	eq(b.position, Vector2(88, 672), "in a game the same place, right of the friends button")
 	m.free()
 
 

@@ -29,6 +29,38 @@ func test_classic_tutorial_comes_from_its_pack() -> void:
 	Locale.set_language("en")
 
 
+## Every version of Classic (the megapack, built in) has the tutorial: its own, or Classic's with Classic's cards (the
+## versions whose base is the 2014 pack carry it); it plays in that version and the chosen one comes back after it.
+func test_every_version_plays_classics_tutorial() -> void:
+	var eras := _pack("hs-eras")
+	check(eras != null, "Classic is built in")
+	if eras == null:
+		return
+	eq(eras.version_view("4944").tutorial_pack().version_id, "4944", "a version with its own: its own")
+	var late := eras.version_view("31761")
+	check(not late.has_tutorial(), "Rise of Shadows has none of its own")
+	eq(late.tutorial_pack().version_id, "5314", "it plays the latest Classic one before it")
+	eq(late.tutorial_pack().tutorial().missions.size(), 6, "the six missions")
+	var naxx := _pack("naxx-2014")
+	check(naxx != null and naxx.tutorial_pack() == null, "a pack without versions and without one: none")
+	var m: Node = load("res://ui/main.tscn").instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(m)
+	m.enter_game(late)
+	m.show_game_menu("single")
+	var b := m.screen.find_child("Tutorial", true, false) as Button
+	check(b != null and not b.disabled, "Tutorial in Single player")
+	b.pressed.emit()
+	check(m.screen is TutorialView and m.screen.find_child("Mission6", true, false) != null, "Classic's missions")
+	eq(Packs.active().version_id, "5314", "played in Classic's version")
+	var v: MatchView = m.start_tutorial(1)
+	eq(v.controller.game.hero(1).card_id, Missions.get_mission(1).boss, "mission 1 with its boss")
+	m.show_tutorial()
+	(m.screen as TutorialView).back.emit()
+	eq([Packs.active().version_id, (m.screen as MainMenu).level], ["31761", "single"], "Back: the chosen version again, in Single player")
+	m.free()
+	Packs.set_active(_pack(Packs.CLASSIC))
+
+
 func test_note_arrows_stop_at_the_card_parts() -> void:
 	var intro := TutorialIntro.make(1)
 	var note: Dictionary = intro.panels()[0].items[1]  # "Mana cost" -> the cost gem of the card at (520, 150), scale 2

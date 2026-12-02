@@ -407,6 +407,23 @@ func has_tutorial() -> bool:
 	return not tutorial().get("missions", []).is_empty()
 
 
+## The pack whose tutorial this one plays: its own; a version without one its game's (the newest earlier version that
+## has one, else the first later one: Classic's, with Classic's cards); null when there is none.
+func tutorial_pack() -> Pack:
+	if has_tutorial():
+		return self
+	var ids: Array = versions().map(func(v): return str(v.get("id", "")) if v is Dictionary else "")
+	var at := ids.find(version_id)
+	if at < 0:
+		return null
+	for i in range(at - 1, -1, -1) + range(at + 1, ids.size()):
+		if whole()._files.has("versions/%s/tutorial.json" % ids[i]):
+			var v := version_view(ids[i])
+			if v.has_tutorial():
+				return v
+	return null
+
+
 ## A {lang: text} of the manifest in a language (the default language, then any).
 func text_of(by_lang: Variant, lang := "") -> String:
 	if not by_lang is Dictionary or by_lang.is_empty():

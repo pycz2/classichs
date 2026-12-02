@@ -1499,5 +1499,16 @@
 "A star won": "Звезда получена",
 "A star lost": "Звезда потеряна",
 "Your rank stays": "Ранг не изменился",
-"Click or tap to continue": "Нажмите, чтобы продолжить"
+"Click or tap to continue": "Нажмите, чтобы продолжить",
+"Only through a game server": "Только через игровой сервер",
+"Single player": "Одиночная игра",
+"Multiplayer": "Сетевая игра",
+"Collection: create or import a deck": "Коллекция: создать или импортировать колоду",
+"Add a server": "Добавить сервер",
+"Last online %s": "В сети %s",
+"just now": "только что",
+"%d min ago": "%d мин назад",
+"%d h ago": "%d ч назад",
+"%d d ago": "%d дн назад",
+"Offline: they will read it when they log in": "Не в сети: прочитает, когда зайдёт"
 }

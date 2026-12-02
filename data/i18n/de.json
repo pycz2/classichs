@@ -1499,5 +1499,16 @@
 "A star won": "Ein Stern gewonnen",
 "A star lost": "Ein Stern verloren",
 "Your rank stays": "Dein Rang bleibt",
-"Click or tap to continue": "Klicken oder tippen, um fortzufahren"
+"Click or tap to continue": "Klicken oder tippen, um fortzufahren",
+"Only through a game server": "Nur über einen Spielserver",
+"Single player": "Einzelspieler",
+"Multiplayer": "Mehrspieler",
+"Collection: create or import a deck": "Sammlung: ein Deck erstellen oder importieren",
+"Add a server": "Server hinzufügen",
+"Last online %s": "Zuletzt online: %s",
+"just now": "gerade eben",
+"%d min ago": "vor %d Min.",
+"%d h ago": "vor %d Std.",
+"%d d ago": "vor %d T.",
+"Offline: they will read it when they log in": "Offline: liest es beim nächsten Anmelden"
 }
