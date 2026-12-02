@@ -1135,8 +1135,38 @@ impl Game {
         let i = self.rng.randi_range(0, n) as usize;
         self.players[p].deck.insert(i, e);
         // an event hooks may hear ("whenever you shuffle a card into a deck": Augmented Elekk; no older pack listens)
-        self.emit(obj!{"type": "add_to_deck", "player": p, "entity": e, "card": self.e(e).card_id});
+        let mut ev = obj!{"type": "add_to_deck", "player": p, "entity": e, "card": self.e(e).card_id};
+        if self.shuffle_seen(card_id) {
+            ev.insert("seen", V::Json(serde_json::json!([0, 1])));
+        }
+        self.emit(ev);
         e
+    }
+
+    /// Whether both players know a card shuffled into a deck by `add_to_deck` (the events keep its name for them:
+    /// `seen`): a token the effect names (not collectible: a Bomb, a Map), a copy of the card whose effect it is
+    /// (Malorne) or of a card both see, on the board or just taken off it (Recycle, Gang Up). A random collectible
+    /// card stays hidden.
+    // ponytail: a random pick that happens to match a minion in sight shows; a `from` argument per script if that matters.
+    fn shuffle_seen(&self, card_id: &str) -> bool {
+        let rs = self.rs;
+        rs.cards.get(card_id).is_some_and(|c| !c.collectible)
+            || (self.source_id != NONE && self.e(self.source_id).card_id == card_id)
+            || self.entities.iter().any(|x| x.card_id == card_id && (x.zone == "PLAY" || (x.zone == "SETASIDE" && !x.created)))
+    }
+
+    /// Who sees entity e where it is now ([0, 1], [its player] or none): a card it shuffles into a deck stays named
+    /// for them (`seen`).
+    fn seen_by(&self, e: Id) -> Vec<i64> {
+        let x = self.e(e);
+        let c = x.controller as i64;
+        match x.zone {
+            "DECK" => vec![],
+            "HAND" => vec![c],
+            "SETASIDE" if x.created => vec![c],
+            z if z == self.n().trap && !x.card.task => vec![c],
+            _ => vec![0, 1],
+        }
     }
 
     /// Shuffles a card that is not in play (a weapon that died, a card in a hand or a deck) into p's deck at a random
@@ -1152,6 +1182,7 @@ impl Game {
         if self.e(e).zone == "PLAY" {
             return NONE;
         }
+        let seen = self.seen_by(e);
         let c = self.ctrl(e);
         let pl = &mut self.players[c];
         pl.hand.retain(|&x| x != e);
@@ -1182,7 +1213,11 @@ impl Game {
             None => self.rng.randi_range(0, len) as usize,
         };
         self.players[p].deck.insert(i, e);
-        self.emit(obj!{"type": "to_deck", "player": p, "entity": e, "card": self.e(e).card_id});
+        let mut ev = obj!{"type": "to_deck", "player": p, "entity": e, "card": self.e(e).card_id};
+        if !seen.is_empty() {
+            ev.insert("seen", V::Json(serde_json::json!(seen)));
+        }
+        self.emit(ev);
         e
     }
 

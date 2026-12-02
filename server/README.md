@@ -510,7 +510,8 @@ Full details: the design doc.
   - S→C `match {game, mode, opponent: {user, tag}, you: 0|1, pack, rejoin?: true}` (`pack`: the game's rules_hash).
   - S→C `state {game, view, events, result}` to both players after the start (the
     opening draws) and after every applied action: `view` = the engine's `snapshot`
-    for that player, `events` = that action's engine events for that player,
+    for that player, `events` = that action's engine events for that player (a card shuffled into a deck keeps
+    its `card` for the players in its optional `seen` list: they saw it),
     `result = {over, winner, turn, current, phase, deadline}` (`deadline`: whole
     seconds left to move; 0 when over). A turn that starts with a `turn_seconds` minion
     in play (Nozdormu; the snapshot's `turn_seconds`) lasts that long; when it leaves
