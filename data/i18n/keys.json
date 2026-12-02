@@ -1127,5 +1127,7 @@
   "Pictures and sounds",
   "Pictures and sounds for %s",
   "Its game is not on this device: %s",
-  "This server does not have the game for these pictures and sounds: upload the game first"
+  "This server does not have the game for these pictures and sounds: upload the game first",
+  "Older versions",
+  "Newer versions"
 ]

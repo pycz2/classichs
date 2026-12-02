@@ -91,6 +91,19 @@ async fn version_and_storage_sizes() {
 }
 
 #[tokio::test]
+async fn the_version_badge_opens_the_changelog() {
+    let dir = tmp("changelog");
+    let (_state, app, cookie) = setup(&dir).await;
+    let r = call(&app, get("/admin/api/changelog", &cookie)).await;
+    assert_eq!(r.status, StatusCode::OK);
+    let want = std::fs::read_to_string("../data/changelog/en.md").unwrap();
+    assert_eq!(r.json()["text"], want, "the English changelog, built into the binary");
+    assert!(want.contains("## [0.1.0]"), "the whole history");
+    assert_eq!(call(&app, get("/admin/api/changelog", "")).await.status, StatusCode::UNAUTHORIZED);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
 async fn pack_file_by_content_or_rules_hash() {
     let dir = tmp("pack");
     let (state, app, cookie) = setup(&dir).await;

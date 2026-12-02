@@ -9,6 +9,7 @@
 FROM rust:1.99-slim-trixie AS build
 WORKDIR /src
 COPY data/cards.json data/cards.json
+COPY data/changelog/en.md data/changelog/en.md
 COPY docs/packs/schema/keywords.json docs/packs/schema/keywords.json
 COPY packs/classic packs/classic
 COPY rust/script rust/script

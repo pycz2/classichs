@@ -151,7 +151,8 @@ updates live over `/admin/ws`:
 - **Dashboard**: online now, searching per mode, live games, today's games,
   registrations, logins, messages and errors, a 24-hour activity chart, game actions
   per hour, the queues, who is online, the latest events, and the storage: the SQLite file
-  and its WAL, the pack store. The server's version is in the top right corner of every page.
+  and its WAL, the pack store. The server's version is in the top right corner of every
+  page; a click opens the game's changelog.
 - **Event log**: everything the server does (below), filtered by kind, user, game,
   time and text, sorted, paged, with a live tail; a row opens its details.
 - **Matches**: live and finished games; a game's page is its timeline (every action,
@@ -211,6 +212,7 @@ also needs the `X-CSRF-Token` header with the token from `login`/`me`):
 |---|---|
 | `POST login {user, password}` | sets the cookie → `{id, user, role, csrf}` |
 | `GET me` · `POST logout` | the admin, the CSRF token and the server's `version` (the release's, e.g. `0.62.0`) · end the session |
+| `GET changelog` | `{text}`: the game's change history in English (Markdown, built into the binary from `data/changelog/en.md`); the version badge in the corner opens it |
 | `GET storage` | `{db: {path, file, wal, total}, packs: {bytes, files, what}}` (bytes) |
 | `GET pack_files/{hash}` | the newest stored `.cardpack` with this content hash or rules hash (any owner, enabled or not) |
 | `GET dashboard?day=<local midnight, ms>` | `{today: {kind: n}, totals, chart: {start, series}, recent, live}` |

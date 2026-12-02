@@ -638,7 +638,14 @@ td.nowrap { white-space: nowrap; }
 
 /* extra.js: the version, the replay player */
 .version-tag { position: fixed; top: 6px; right: 10px; z-index: 30; font-size: 11px; color: var(--muted); background: var(--surface-2);
-  border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; pointer-events: none; font-variant-numeric: tabular-nums; }
+  border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; font: inherit; font-size: 11px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.version-tag:hover { color: var(--text); border-color: var(--border-strong); }
+.changelog { max-height: 70vh; overflow-y: auto; padding-right: 6px; line-height: 1.45; }
+.changelog h3 { margin: 18px 0 4px; font-size: 16px; }
+.changelog h3:first-child { margin-top: 0; }
+.changelog h4 { margin: 10px 0 2px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.changelog ul { margin: 0; padding-left: 20px; }
+.changelog li { margin: 3px 0; }
 .replay-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; height: min(62vh, calc(56.25vw + 36px)); display: flex; flex-direction: column;
   background: var(--surface); border-top: 1px solid var(--border-strong); box-shadow: 0 -8px 24px rgba(0, 0, 0, .25); }
 .replay-dock header { display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 14px; }
