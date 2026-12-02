@@ -173,6 +173,10 @@ const TEXTURES_KEPT := 256
 ## Where each loaded picture sits in its window: card id -> Vector3(x, y, zoom) from framing.json of the
 ## set the picture came from (docs/packs/format.md §7); a card not here is centred.
 static var _framing := {}
+## A window's own framing (framing.json's per-window entries, WINDOWS): card id -> {window: Vector3(x, y, zoom)}.
+static var _window_framing := {}
+## The windows a picture may be framed for on its own: a row of a deck list (DeckTiles.strip), a hero's portrait.
+const WINDOWS := ["deck_row", "hero"]
 ## framing.json of the player's folders, by folder.
 static var _folder_framing := {}
 ## Picture sets: the active pack's art sets (art/<set>/<card id>.jpg|png|webp in the
@@ -395,11 +399,20 @@ static func texture(card_id: String) -> Texture2D:
 		if tex == null and p and set_id != "":
 			var f := p.find("art/" + set_id, card_id, EXTENSIONS)
 			tex = p.texture(f) if f != "" else null
-			var all = p.json("art/%s/framing.json" % set_id) if tex else null
+			var at := p._from(f) if tex else []  # the framing of the pack the picture comes from (a media extension's)
+			var fj := "art/%s/framing.json" % set_id
+			var all = at[0].json(fj) if not at.is_empty() and at[0]._files.has(fj) else null
 			framing = all.get(card_id) if all is Dictionary else null
 	_framing.erase(card_id)
+	_window_framing.erase(card_id)
 	if framing is Dictionary:
-		_framing[card_id] = Vector3(float(framing.get("x", 0)), float(framing.get("y", 0)), float(framing.get("zoom", 1)))
+		_framing[card_id] = _xyz(framing)
+		var own := {}
+		for w in WINDOWS:
+			if framing.get(w) is Dictionary:
+				own[w] = _xyz(framing[w])
+		if not own.is_empty():
+			_window_framing[card_id] = own
 	Lru.put(_textures, card_id, tex, TEXTURES_KEPT)
 	return tex
 
@@ -416,6 +429,15 @@ static func _load(path: String, ext: String) -> Texture2D:
 	if path.begins_with("res://") and ResourceLoader.exists(path):
 		return load(path) as Texture2D
 	return null
+
+
+static func _xyz(f: Dictionary) -> Vector3:
+	return Vector3(float(f.get("x", 0)), float(f.get("y", 0)), float(f.get("zoom", 1)))
+
+
+## Whether a loaded picture has a framing of its own for a window (WINDOWS).
+static func framed(card_id: String, window: String) -> bool:
+	return _window_framing.get(card_id, {}).has(window)
 
 
 ## framing.json of a player's folder ({} when it has none).
@@ -463,6 +485,7 @@ static func _has_pack_cards(dir: String) -> bool:
 static func reset() -> void:
 	_textures = {}
 	_framing = {}
+	_window_framing = {}
 	_folder_framing = {}
 	_sets = []
 
@@ -498,14 +521,15 @@ static func outline(shape: String, rect: Rect2, n := 32) -> PackedVector2Array:
 	return pts
 
 
-## Draws the illustration (or the drawn art) filling a shape inside rect.
-static func paint_in(ci: CanvasItem, rect: Rect2, card_id: String, shape := "rect") -> void:
+## Draws the illustration (or the drawn art) filling a shape inside rect, framed for a window (WINDOWS; "": the
+## card's general framing, which a window without its own takes too).
+static func paint_in(ci: CanvasItem, rect: Rect2, card_id: String, shape := "rect", window := "") -> void:
 	var tex := texture(card_id)
 	if tex == null:
 		paint(ci, rect, card_id)
 		return
 	var pts := outline(shape, rect)
-	var uv_rect := square(rect, card_id)
+	var uv_rect := square(rect, card_id, window)
 	var uvs := PackedVector2Array()
 	for p in pts:
 		uvs.append((p - uv_rect.position) / uv_rect.size)
@@ -513,10 +537,11 @@ static func paint_in(ci: CanvasItem, rect: Rect2, card_id: String, shape := "rec
 
 
 ## Where the card's (square) picture lies for a window rect: covering its longer side, centred, unless
-## framing.json moves it (x, y: by that part of the side, right and down) or zooms it (the side times zoom).
-static func square(rect: Rect2, card_id: String) -> Rect2:
+## framing.json moves it (x, y: by that part of the side, right and down) or zooms it (the side times zoom): the
+## window's own entry (WINDOWS), else the card's general one.
+static func square(rect: Rect2, card_id: String, window := "") -> Rect2:
 	var side := maxf(rect.size.x, rect.size.y)
-	var f: Vector3 = _framing.get(card_id, Vector3(0, 0, 1))
+	var f: Vector3 = _window_framing.get(card_id, {}).get(window, _framing.get(card_id, Vector3(0, 0, 1)))
 	var size := Vector2(side, side) * f.z
 	return Rect2(rect.get_center() + Vector2(f.x, f.y) * side - size / 2.0, size)
 

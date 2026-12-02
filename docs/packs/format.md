@@ -285,8 +285,15 @@ Audio files are `.opus` (preferred: Ogg Opus at 48 kHz), `.ogg` (Ogg Vorbis), `.
   square picture covers the window, its side the window's longer side (`side`), centred; `zoom` (0.5–3, default
   1) multiplies that side, `x` and `y` (−1…1, default 0) move the picture's centre by that part of `side`, right
   and down (of the side before the zoom, so the same numbers fit every window's shape). Where the picture does not
-  reach the window's edge, its edge pixels are stretched. Only the cards whose picture is moved are in it; it is
-  not a rules file (`rules_hash` stays). A player's own folder (`art/<folder>/`, the client's picture sets) may
+  reach the window's edge, its edge pixels are stretched. Two windows may have a framing of their own, an object
+  of the same `x`, `y`, `zoom` in the card's entry: `deck_row` (the card's row in a deck list: the deck editor,
+  the deck tracker, the arena draft; a hero's row in the list of decks and the hero choice) and `hero` (the
+  hero's portrait on the board and in the lobby): `{"HERO_08": {"zoom": 1.2, "deck_row": {"y": 0.15}, "hero":
+  {"y": -0.1, "zoom": 1.4}}}`. A window without its entry takes the card's general values; a deck row without
+  one shows the band it always showed (the whole width of the picture at 45 % of its height, a hero's at 30 %).
+  It lives in the pack that carries the pictures (a media extension's `art/<set>/framing.json` for its own
+  pictures), and the client reads it from the pack the picture comes from. Only the cards whose picture is moved
+  are in it; it is not a rules file (`rules_hash` stays). A player's own folder (`art/<folder>/`, the client's picture sets) may
   have one too. `tools/pack.py` takes a folder's `framing.json` along with its pictures (a `copy` step to `art/`,
   a base pack's own `art/<set>/`, an `--art-set`), several folders of one set add up (a later one wins for a
   card). The owner frames the pictures in a local page (`~/ClassicHS-local/art-framing/`), and

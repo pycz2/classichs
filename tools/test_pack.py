@@ -381,6 +381,11 @@ class Framing(unittest.TestCase):
         self.assertTrue(any("framing.json" in e for e in errors(s)))
         s["art/pics/framing.json"] = {"M2": {"x": 0.1}}  # no picture of M2 in the set
         self.assertTrue(any("framing.json" in w for w in pack.check_files(as_files(s)).warnings))
+        s["art/pics/framing.json"] = {"M1": {"x": 0.1, "deck_row": {"y": 0.2, "zoom": 1.2}, "hero": {"x": -0.1}}}
+        self.assertEqual(errors(s), [])  # the windows' own framing (deck rows, heroes)
+        for bad in ({"deck_row": {"zoom": 9}}, {"hero": {"w": 1}}, {"hand": {"x": 0}}, {"hero": 1}):
+            s["art/pics/framing.json"] = {"M1": bad}
+            self.assertTrue(any("framing.json" in e for e in errors(s)), bad)
         del s["art/pics/framing.json"]
         s["art/pics/other.json"] = {}
         self.assertTrue(any("framing.json" in e for e in errors(s)))
@@ -390,10 +395,12 @@ class Framing(unittest.TestCase):
             t = Chain().three(t)  # a copies art/pics; b and c are built on it
             Chain().write(t, "art/pics/framing.json", {"M1": {"x": 0.5}})
             Chain().write(t, "b/art/pics/M2.png", b"png")
-            Chain().write(t, "b/art/pics/framing.json", {"M2": {"zoom": 2}})
+            Chain().write(t, "b/art/pics/framing.json", {"M2": {"zoom": 2, "deck_row": {"y": 0.1}, "hero": {"zoom": 1.5}}})
             files, r = pack.build(t / "b")
             self.assertEqual(r.errors, [])
-            self.assertEqual(json.loads(files["art/pics/framing.json"]), {"M1": {"x": 0.5}, "M2": {"zoom": 2}})
+            self.assertEqual(json.loads(files["art/pics/framing.json"]),
+                             {"M1": {"x": 0.5}, "M2": {"zoom": 2, "deck_row": {"y": 0.1}, "hero": {"zoom": 1.5}}})
+            Chain().write(t, "b/art/pics/framing.json", {"M2": {"zoom": 2}})
             files, _ = pack.build(t / "c")  # c skips a's copies; b's own pictures come along with their framing
             self.assertEqual(json.loads(files["art/pics/framing.json"]), {"M2": {"zoom": 2}})
             for level, fr in (("one", {"M1": {"x": 0.1}, "M2": {"y": 0.2}}), ("two", {"M1": {"x": -0.3}})):
