@@ -410,4 +410,4 @@ class Portrait:
 		draw_circle(c, rad, Color("f2c94c") if won else Color("8a7240"))
 		draw_circle(c, rad - 3.0, Color("1b140f"))
 		if hero != "":
-			Art.paint_in(self, Rect2(c - Vector2(rad - 5, rad - 5), Vector2(rad - 5, rad - 5) * 2.0), hero, "circle")
+			Art.paint_in(self, Rect2(c - Vector2(rad - 5, rad - 5), Vector2(rad - 5, rad - 5) * 2.0), hero, "circle", "hero")

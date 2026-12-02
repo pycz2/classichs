@@ -157,7 +157,7 @@ func _draw_marks(items: Array) -> void:
 			var r := Rect2(it.at - Vector2(90, 110), Vector2(180, 220))
 			var oval := Art.outline("oval", r)
 			_marks.draw_colored_polygon(Art.outline("oval", r.grow(6)), Frames.GOLD.darkened(0.35))
-			Art.paint_in(_marks, r, it.hero, "oval")
+			Art.paint_in(_marks, r, it.hero, "oval", "hero")
 			Frames.ring(_marks, oval, Frames.GOLD, 4)
 			Frames.health(_marks, r.end - Vector2(18, 26), it.health, 26)
 		elif it.has("note") and it.to != null:

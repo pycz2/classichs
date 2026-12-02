@@ -1054,7 +1054,7 @@ static func portrait(ci: CanvasItem, r: Rect2, hero: String) -> void:
 	ci.draw_colored_polygon(Art.outline("arch", r.grow(6)), Frames.GOLD.darkened(0.25))
 	ci.draw_colored_polygon(Art.outline("arch", r.grow(2)), Palette.of_class(cls).darkened(0.35))
 	if hero != "":
-		Art.paint_in(ci, r, hero, "arch")
+		Art.paint_in(ci, r, hero, "arch", "hero")
 	Frames.ring(ci, Art.outline("arch", r), Frames.GOLD, 3)
 	Frames.crest(ci, Vector2(r.get_center().x, r.position.y + 6), r.size.x * 0.62)
 
