@@ -114,10 +114,12 @@ func to_dict() -> Dictionary:
 	return d
 
 
-## The deck as a server takes it to play (queue, invite): no notes of this device (servers).
+## The deck as a server takes it to play (queue, invite): no notes of this device (servers), no format (the game's
+## format decides; deck_save sends it).
 func to_message() -> Dictionary:
 	var d := to_dict()
 	d.erase("servers")
+	d.erase("format")
 	return d
 
 

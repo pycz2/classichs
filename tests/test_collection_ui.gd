@@ -369,6 +369,7 @@ func test_filters_combine() -> void:
 	eq(c.type_filter, [], "a second tick takes the type off")
 	var types := (c.find_child("TypeFilter", true, false) as MenuButton).get_popup()
 	types.id_pressed.emit(3)  # Weapons
+	c.set_tab("WARRIOR")  # (no neutral weapon in Classic)
 	(c.find_child("Cost-1", true, false) as Button).pressed.emit()
 	c.toggle("rarity", "RARE")
 	check(not c.filtered().is_empty() and c.filtered().all(func(id): return CardDb.card(id).type == "WEAPON"), "weapons only")
