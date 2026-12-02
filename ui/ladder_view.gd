@@ -1,10 +1,12 @@
 class_name LadderView
 extends Control
-## The server's public ladder of the active game (`ladder {pack, format, mode, offset}`, server/README.md):
-## the tabs Ranked and Arena (Ranked: Standard or Wild in a version with both, as the queue), the player's
-## own place on top, a page of 50 rows (the page around the player first; Previous and Next page through)
-## with his row lit, and the Top 100 (Ranked: the Top 100 Legend). Everyone appears by his tag. The Arena's
-## rows with fewer than min_runs finished runs have no place yet: they come last, under their own heading.
+## The Scoreboard: the server's public ladder of the active game (`ladder {pack, format, mode, offset}`,
+## server/README.md). Tabs Ranked and Arena; under Ranked, Standard and Wild in a version with both (as the
+## queue). The player's own place on top, a page of 50 rows (the page around the player first; Previous, Next,
+## To the top and My place page through) with his row lit. Ranked is one list: the Legend players first under
+## their heading, a marker where Legend ends, then the ranks (emblem, number, stars). Everyone appears by his
+## tag. The Arena's rows with fewer than min_runs finished runs have no place yet: they come last, under their
+## own heading.
 
 signal back
 
@@ -13,7 +15,6 @@ const ROW_W := 1020.0
 
 var link: ServerLink
 var mode := "ranked"  # "ranked" or "arena"
-var view := "page"  # "page" (the ladder, a page at a time) or "top" (the Top 100)
 var data := {}  # the last `ladder` answer of this mode ({} while it comes)
 var error := ""  # the server's refusal (a version without ranked, say)
 var _body := Control.new()
@@ -68,7 +69,7 @@ func _build() -> void:
 	for c in _body.get_children():  # freed later: a pressed button may still be in its signal
 		_body.remove_child(c)
 		c.queue_free()
-	var t := Palette.label(tr("Ladder"), 40, Palette.ATTACK)
+	var t := Palette.label(tr("Scoreboard"), 40, Palette.ATTACK)
 	t.position = Vector2(120, 16)
 	_body.add_child(t)
 	var p := Packs.active()
@@ -77,45 +78,49 @@ func _build() -> void:
 		sub.append(tr("Season %s") % str(data.season))
 	var s := Palette.label("  ·  ".join(sub.filter(func(x): return x != "")), 18, Palette.MUTED)
 	s.name = "Game"
-	s.position = Vector2(122, 68)
+	s.position = Vector2(122, 66)
 	s.size = Vector2(1040, 26)
 	s.clip_text = true
 	_body.add_child(s)
 	var row := HBoxContainer.new()
-	row.position = Vector2(120, 100)
+	row.position = Vector2(120, 96)
 	row.add_theme_constant_override("separation", 8)
 	_body.add_child(row)
 	for spec in MODES:
-		_toggle(row, tr(spec[1]), "Tab_" + spec[0], spec[0] == mode, show_mode.bind(spec[0]))
+		_toggle(row, tr(spec[1]), spec[0], "Tab_" + spec[0], spec[0] == mode, show_mode.bind(spec[0]), Vector2(190, 48))
 	var formats := CardDb.formats()
-	if mode == "ranked" and formats.size() > 1:
-		row.add_child(Control.new())  # (a gap)
+	if mode == "ranked" and formats.size() > 1:  # under Ranked
+		var under := HBoxContainer.new()
+		under.position = Vector2(134, 148)
+		under.add_theme_constant_override("separation", 6)
+		_body.add_child(under)
 		var now := ServerView.queue_format(formats, str(link.saved().get("format", "")))
 		for f in formats:
-			_toggle(row, tr("Standard") if f == "standard" else tr("Wild"), "Format_" + f, f == now, func():
+			_toggle(under, tr("Standard") if f == "standard" else tr("Wild"), f, "Format_" + f, f == now, func():
 				link.remember({"format": f})  # (the lobby's choice too)
-				ask())
-	var views := HBoxContainer.new()
-	views.position = Vector2(760, 100)
-	views.size = Vector2(400, 46)
-	views.alignment = BoxContainer.ALIGNMENT_END
-	views.add_theme_constant_override("separation", 8)
-	_body.add_child(views)
-	_toggle(views, tr("Ladder"), "View_page", view == "page", func():
-		view = "page"
-		_build())
-	_toggle(views, tr("Top 100 Legend") if mode == "ranked" else tr("Top 100"), "View_top", view == "top", func():
-		view = "top"
-		_build())
+				ask(), Vector2(156, 38))
 	var me_l := Palette.label(my_place_text(), 22, Palette.SELECTED)
 	me_l.name = "MyPlace"
-	me_l.position = Vector2(122, 154)
-	me_l.size = Vector2(1040, 30)
+	me_l.position = Vector2(560, 100)
+	me_l.size = Vector2(600, 40)
+	me_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	me_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	me_l.clip_text = true
+	me_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_body.add_child(me_l)
+	var me = data.get("me")
+	if mode == "ranked" and me is Dictionary:  # the own rank under the own place
+		var b := RankBadge.new()
+		b.name = "MyRank"
+		b.rank = me
+		b.with_name = true
+		b.color = Palette.SELECTED
+		b.custom_minimum_size.y = 34
+		_body.add_child(b)
+		b.position = Vector2(1160 - b.size.x, 148)
 	var panel := Panel.new()
-	panel.position = Vector2(110, 190)
-	panel.size = Vector2(1060, 456)
+	panel.position = Vector2(110, 192)
+	panel.size = Vector2(1060, 454)
 	panel.add_theme_stylebox_override("panel", Palette.frame())
 	_body.add_child(panel)
 	_body.add_child(_header())
@@ -135,18 +140,21 @@ func _build() -> void:
 		get_tree().process_frame.connect(func():
 			if is_instance_valid(scroll) and is_instance_valid(mine[0]):
 				scroll.ensure_control_visible(mine[0]), CONNECT_ONE_SHOT)
-	var bk := Palette.button(tr("Back"), "Back")
+	var bk := Icons.button("back", "Back", 52)
+	bk.name = "Back"
 	bk.position = Vector2(150, 656)  # (right of the friends button, bottom left)
-	bk.custom_minimum_size = Vector2(200, 52)
 	bk.pressed.connect(func(): back.emit())
 	_body.add_child(bk)
-	if view == "page" and not data.is_empty():
-		_paging()
+	_paging()
 
 
-func _toggle(parent: Control, text: String, node_name: String, on: bool, fn: Callable) -> void:
+## A tab: its icon and its word, lit when chosen.
+func _toggle(parent: Control, text: String, icon: String, node_name: String, on: bool, fn: Callable, sz: Vector2) -> void:
 	var b := Palette.button(text, node_name)
-	b.custom_minimum_size = Vector2(150, 46)
+	b.icon = Icons.texture(icon, int(sz.y * 0.62))
+	b.custom_minimum_size = sz
+	b.toggle_mode = true
+	b.button_pressed = on
 	b.modulate = Color.WHITE if on else Color(0.65, 0.65, 0.65)
 	if on:
 		b.add_theme_color_override("font_color", Palette.ATTACK)
@@ -154,7 +162,7 @@ func _toggle(parent: Control, text: String, node_name: String, on: bool, fn: Cal
 	parent.add_child(b)
 
 
-## The player's own place: his row's, or why he has none yet.
+## The player's own place: his row's, or why he has none yet (ranked: his rank is drawn beside it).
 func my_place_text() -> String:
 	if data.is_empty():
 		return ""
@@ -165,7 +173,7 @@ func my_place_text() -> String:
 		return tr("Not ranked yet: %d more runs to rank") % maxi(1, int(data.get("min_runs", 5)) - int(me.get("runs", 0)))
 	var place := tr("Your place: %d") % int(me.place)
 	if mode == "ranked":
-		return place + "  ·  " + ServerView.rank_text(me)
+		return place
 	return place + "  ·  " + tr("Average wins") + " " + _avg(me.get("avg"))
 
 
@@ -188,6 +196,10 @@ func _header() -> Control:
 	return h
 
 
+static func _legend(r: Dictionary) -> bool:
+	return int(r.get("rank", 25)) == 0
+
+
 func _fill(list: VBoxContainer) -> void:
 	if error != "":
 		_note(list, error, "Error")
@@ -195,12 +207,16 @@ func _fill(list: VBoxContainer) -> void:
 	if data.is_empty():
 		_note(list, tr("Loading…"), "Loading")
 		return
-	var rows: Array = data.get("top", []) if view == "top" else data.get("list", [])
-	rows = rows.filter(func(r): return r is Dictionary)
+	var rows: Array = data.get("list", []).filter(func(r): return r is Dictionary)
 	if rows.is_empty():
-		_note(list, tr("No Legend players yet") if view == "top" and mode == "ranked" else tr("No one on this ladder yet"), "Empty")
+		_note(list, tr("No one on this ladder yet"), "Empty")
 	var unranked := false
-	for r: Dictionary in rows:
+	for i in rows.size():
+		var r: Dictionary = rows[i]
+		if mode == "ranked" and _legend(r) and (i == 0 or not _legend(rows[i - 1])):
+			_band(list, tr("Legend"), "LegendHead", Color("ff9f1a"))
+		if mode == "ranked" and not _legend(r) and i > 0 and _legend(rows[i - 1]):
+			_band(list, tr("Legend ends here: the ranks follow"), "LegendEnd", Palette.MUTED)
 		if r.get("place") == null and not unranked:
 			unranked = true
 			var n := _note(list, tr("Not ranked yet: fewer than %d finished runs") % int(data.get("min_runs", 5)), "NotRanked")
@@ -217,16 +233,29 @@ func _note(list: Control, text: String, node_name: String) -> Label:
 	return l
 
 
-## One player: his place, tag and rank (ranked: the emblem, "Legend 12" or "Rank 5 · stars 2 of 4"), or his
-## Arena numbers; the player's own row is lit.
+## A heading across the list: a line in the colour with the words in its middle (where Legend begins and ends).
+func _band(list: Control, text: String, node_name: String, col: Color) -> void:
+	var l := _note(list, text, node_name)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_font_size_override("font_size", 20)
+	l.draw.connect(func():
+		var w := l.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 40
+		var y := l.size.y / 2.0
+		l.draw_line(Vector2(20, y), Vector2((l.size.x - w) / 2.0, y), col, 2)
+		l.draw_line(Vector2((l.size.x + w) / 2.0, y), Vector2(l.size.x - 20, y), col, 2))
+
+
+## One player: his place, tag and rank (ranked: the emblem, the number or Legend's place, the stars), or his
+## Arena numbers; the player's own row is lit, a Legend's has an orange edge.
 func _row(r: Dictionary) -> Control:
 	var tag := str(r.get("tag", ""))
 	var mine := tag == link.my_tag()
 	var row := PanelContainer.new()
 	row.name = "Row_" + tag.validate_node_name()
 	row.set_meta("mine", mine)
-	var st := Palette.box(Color(0.35, 0.24, 0.06, 0.92) if mine else Color(0.09, 0.06, 0.04, 0.85), 8,
-		Palette.SELECTED if mine else Color("6b5320", 0.6), 2 if mine else 1)
+	var edge := Palette.SELECTED if mine else (Color("ff9f1a", 0.7) if mode == "ranked" and _legend(r) else Color("6b5320", 0.6))
+	var st := Palette.box(Color(0.35, 0.24, 0.06, 0.92) if mine else Color(0.09, 0.06, 0.04, 0.85), 8, edge, 2 if mine else 1)
 	st.content_margin_left = 12
 	st.content_margin_top = 2
 	st.content_margin_bottom = 2
@@ -247,20 +276,13 @@ func _row(r: Dictionary) -> Control:
 		l.clip_text = true
 		h.add_child(l)
 	if mode == "ranked":
-		var e := ServerView.RankEmblem.new()
-		e.rank = r
-		e.custom_minimum_size = Vector2(44, 44)
-		h.add_child(e)
-		var gap := Control.new()
-		gap.custom_minimum_size.x = 8
-		h.add_child(gap)
-		var l := Palette.label(ServerView.rank_text(r), 18, Palette.SELECTED if mine else Palette.TEXT)
-		l.name = "Rank"
-		l.custom_minimum_size = Vector2(cols[2][1] - 60, 44)
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.clip_text = true
-		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		h.add_child(l)
+		var b := RankBadge.new()
+		b.name = "Rank"
+		b.rank = r
+		b.color = Palette.SELECTED if mine else Palette.TEXT
+		b.custom_minimum_size.y = 40
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(b)
 	return row
 
 
@@ -268,7 +290,8 @@ static func _avg(v: Variant) -> String:
 	return "%.2f" % float(v) if v is float or v is int else "—"
 
 
-## Previous and Next page (50 rows a page), the rows shown, and back to the player's own page.
+## Previous and Next page (50 rows a page) and the rows shown, To the top (ranked: the Legend players) and
+## back to the player's own page.
 func _paging() -> void:
 	var total := int(data.get("total", 0))
 	var per := maxi(1, int(data.get("page", 50)))
@@ -277,23 +300,30 @@ func _paging() -> void:
 	row.position = Vector2(380, 656)
 	row.add_theme_constant_override("separation", 10)
 	_body.add_child(row)
-	var prev := Palette.button(tr("Previous page"), "Prev")
-	prev.disabled = at <= 0
+	var prev := Icons.button("prev", "Previous page", 52)
+	prev.name = "Prev"
+	prev.disabled = data.is_empty() or at <= 0
 	prev.pressed.connect(func(): ask(maxi(0, at - per)))
 	row.add_child(prev)
 	var shown := Palette.label(tr("Rows %d–%d of %d") % [mini(at + 1, total), mini(at + per, total), total] if total > 0 else "", 18)
 	shown.name = "Shown"
-	shown.custom_minimum_size = Vector2(200, 52)
+	shown.custom_minimum_size = Vector2(220, 52)
 	shown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	shown.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(shown)
-	var next := Palette.button(tr("Next page"), "Next")
-	next.disabled = at + per >= total
+	var next := Icons.button("next", "Next page", 52)
+	next.name = "Next"
+	next.disabled = data.is_empty() or at + per >= total
 	next.pressed.connect(func(): ask(at + per))
 	row.add_child(next)
-	var mine := Palette.button(tr("My place"), "MyPage")
+	row.add_child(Control.new())  # (a gap)
+	var top := Icons.button("to_start", "To the top", 52)
+	top.name = "ToTop"
+	top.disabled = data.is_empty() or at <= 0
+	top.pressed.connect(func(): ask(0))
+	row.add_child(top)
+	var mine := Icons.button("my_place", "My place", 52)
+	mine.name = "MyPage"
 	mine.disabled = not data.get("me") is Dictionary
 	mine.pressed.connect(func(): ask())
 	row.add_child(mine)
-	for b in [prev, next, mine]:
-		b.custom_minimum_size = Vector2(170, 52)

@@ -1454,5 +1454,15 @@
 "This deck has Wild cards: take them out to make it Standard": "Dieses Deck enthält Wild-Karten: Nehmt sie heraus, um es zum Standard-Deck zu machen",
 "Make \"%s\" Wild?": "„%s“ zum Wild-Deck machen?",
 "A Wild deck takes every card, but it can't be played in Standard.": "Ein Wild-Deck nimmt jede Karte, kann aber im Standardformat nicht gespielt werden.",
-"Make Wild": "Zum Wild-Deck machen"
+"Make Wild": "Zum Wild-Deck machen",
+"Scoreboard": "Bestenliste",
+"To the top": "Zum Anfang",
+"Legend ends here: the ranks follow": "Hier endet Legende, es folgen die Ränge",
+"Legend!": "Legende!",
+"Rank up!": "Rang aufgestiegen!",
+"Rank lost": "Rang verloren",
+"A star won": "Ein Stern gewonnen",
+"A star lost": "Ein Stern verloren",
+"Your rank stays": "Dein Rang bleibt",
+"Click or tap to continue": "Klicken oder tippen, um fortzufahren"
 }

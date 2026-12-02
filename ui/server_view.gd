@@ -405,15 +405,21 @@ func _build_lobby() -> void:
 	_body.add_child(games)
 	var me := link.me
 	var nx := gx + games.size.x + 12
-	for spec in [["PlayerName", player_label(me), 22, Palette.ATTACK, 4], ["RankLine", rank_text(me.get("rank", {})), 15, Color("c9b48a"), 32]]:
-		var l := Palette.label(spec[1], spec[2], spec[3])
-		l.name = spec[0]
-		l.position = Vector2(nx, spec[4])
-		l.size = Vector2(1000 - nx, 28)
-		l.clip_text = true
-		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_body.add_child(l)
+	var l := Palette.label(player_label(me), 22, Palette.ATTACK)
+	l.name = "PlayerName"
+	l.position = Vector2(nx, 4)
+	l.size = Vector2(1000 - nx, 28)
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_body.add_child(l)
+	var rb := RankBadge.new()  # under the tag: the emblem, the number and the stars
+	rb.name = "RankLine"
+	rb.rank = me.get("rank", {}) if me.get("rank") is Dictionary else {}
+	rb.color = Color("e0d2b4")
+	rb.custom_minimum_size.y = 24
+	_body.add_child(rb)
+	rb.position = Vector2(1000 - rb.size.x, 33)
 	var lad := Palette.button(tr("Ladder"), "Ladder")
 	lad.position = Vector2(1000, 10)
 	lad.custom_minimum_size = Vector2(128, 42)
@@ -562,12 +568,13 @@ func _build_play() -> void:
 	info.size = Vector2(408, 88)
 	_body.add_child(info)
 	if queued != "":
-		var t := _centered("", 22, Vector2(0, 26), 408, Palette.SELECTED, info)
+		_reel(info, Rect2(44, 0, 320, 46))
+		var t := _centered("", 17, Vector2(0, 48), 408, Palette.SELECTED, info)
 		t.name = "QueueTime"
 		t.text = tr("Searching for an opponent… %s") % _mmss(waited)
 		var what := _choice_text()
 		if what != "":
-			_centered(what, 16, Vector2(0, 58), 408, Color("e0d2b4"), info).name = "QueueGame"
+			_centered(what, 14, Vector2(0, 70), 408, Color("e0d2b4"), info).name = "QueueGame"
 	elif mode == "ranked":
 		var r := RankInfo.new()
 		r.name = "RankInfo"
@@ -671,6 +678,34 @@ func _choice_text() -> String:
 	if f != "":
 		parts.append(tr("Standard") if f == "standard" else tr("Wild"))
 	return "  ·  ".join(parts)
+
+
+## The roulette of made-up names while searching (it goes on where it was when the lobby is rebuilt).
+func _reel(parent: Control, r: Rect2) -> void:
+	var reel := SearchFx.Reel.new()
+	reel.position = r.position
+	reel.size = r.size
+	reel.pos = waited * SearchFx.Reel.SPEED
+	parent.add_child(reel)
+
+
+## An opponent found: the roulette stops on his tag and the portal closes in. Returns the seconds until it has
+## (main waits for it before the game's screen); 0 without a search on the screen.
+func found(opponent: String) -> float:
+	var reel := find_child("NameReel", true, false) as SearchFx.Reel
+	if reel == null or reel.target >= 0:
+		return search_left()
+	var s := reel.stop_on(opponent)
+	var fx := find_child("SearchFx", true, false) as SearchFx
+	if fx:
+		fx.found(s)
+	return s
+
+
+## Seconds until the roulette has stopped on the opponent's name.
+func search_left() -> float:
+	var reel := find_child("NameReel", true, false) as SearchFx.Reel
+	return reel.left if reel and reel.target >= 0 else 0.0
 
 
 func unqueue() -> void:
@@ -820,6 +855,7 @@ func _build_run() -> void:
 	go.position = Vector2(450, 470)
 	go.size = Vector2(490, 116)
 	if queued == "arena":
+		_reel(_body, Rect2(70, 420, 320, 46))
 		var t := _centered(tr("Searching for an opponent… %s") % _mmss(waited), 22, Vector2(450, 426), 490, Palette.SELECTED)
 		t.name = "QueueTime"
 		go.name = "Unqueue"
@@ -969,10 +1005,14 @@ func _on_message(msg: Dictionary) -> void:
 			if stage == "lobby" and tab == "Arena":
 				_go("lobby")
 		"match":
-			queued = ""  # main starts the game
+			queued = ""  # main starts the game (once the roulette has stopped on the opponent's name)
 			say(tr("Opponent found!"))
+			if not msg.get("rejoin", false):
+				found(player_label(msg.get("opponent", {}) if msg.get("opponent") is Dictionary else {}))
 		"game_over":
 			say(_result_text(msg))
+			if msg.get("rank") is Dictionary and not msg.rank.is_empty():
+				RankResult.open(self, msg)  # a ranked game: the big rank screen (after the match's result screen)
 			var a = msg.get("arena")
 			if a is Dictionary:
 				if a.get("over", false):
@@ -1107,33 +1147,29 @@ class DeckBox:
 
 
 ## The chosen deck's hero, big: a frame, the arched portrait and a ribbon with
-## the deck's name. While searching, gold arcs turn around it.
+## the deck's name. While searching, a golden portal turns around it (SearchFx).
 class HeroPlate:
 	extends Control
 	var deck: Deck
 	var searching := false
-	var _t := 0.0
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		set_process(searching and not Anim.instant)
+		if searching:
+			var fx := SearchFx.new()
+			fx.size = size
+			fx.around(_portrait().get_center(), _portrait().size / 2.0)
+			add_child(fx)
 
-	func _process(d: float) -> void:
-		_t += d
-		queue_redraw()
+	func _portrait() -> Rect2:
+		return Rect2(Vector2(size.x / 2.0 - 105, 44), Vector2(210, 226))
 
 	func _draw() -> void:
 		draw_style_box(Palette.frame(), Rect2(Vector2.ZERO, size))
-		var pr := Rect2(Vector2(size.x / 2.0 - 105, 44), Vector2(210, 226))
+		var pr := _portrait()
 		ServerView.portrait(self, pr, deck.hero if deck else "")
 		if deck == null:
 			ServerView.ctext(self, size.x / 2.0, pr.get_center().y, "?", 64, Palette.ATTACK)
-		if searching:
-			var c := pr.get_center()
-			for i in 3:
-				var a := _t * 2.4 + TAU * i / 3.0
-				draw_arc(c, 150, a, a + 1.2, 24, Color(1, 0.84, 0.35, 0.85), 6, true)
-				draw_arc(c, 162, -a * 0.7, -a * 0.7 + 0.8, 16, Color(1, 0.6, 0.2, 0.5), 3, true)
 		var rib := Rect2(Vector2(24, size.y - 54), Vector2(size.x - 48, 40))
 		var col := Palette.of_class(deck.card_class() if deck else "NEUTRAL").darkened(0.35)
 		var k := 14.0
@@ -1181,6 +1217,7 @@ class RankInfo:
 class RankEmblem:
 	extends Control
 	var rank := {}
+	var number := true  # the rank's number on it (off where the number is written beside it)
 	var _tex: Texture2D
 	var _tex_of := ""
 
@@ -1214,6 +1251,8 @@ class RankEmblem:
 		else:  # no emblem: the crest
 			draw_circle(c, r, Color("7a4a1c"))
 			Sprites.draw(self, "class_NEUTRAL", c, r * 1.4)
+		if not number:
+			return
 		var f := get_theme_default_font()
 		var fs := int(size.y * 0.34)
 		draw_string_outline(f, Vector2(0, size.y - 4), str(n), HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, 6, Color.BLACK)

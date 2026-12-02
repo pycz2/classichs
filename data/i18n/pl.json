@@ -1454,5 +1454,15 @@
 "This deck has Wild cards: take them out to make it Standard": "Ta talia ma karty Dzikie: usuń je, aby zmienić ją na Standardową",
 "Make \"%s\" Wild?": "Zmienić „%s” na Dziką?",
 "A Wild deck takes every card, but it can't be played in Standard.": "Talia Dzika przyjmuje każdą kartę, ale nie można nią grać w formacie Standardowym.",
-"Make Wild": "Zmień na Dziką"
+"Make Wild": "Zmień na Dziką",
+"Scoreboard": "Tablica wyników",
+"To the top": "Na górę",
+"Legend ends here: the ranks follow": "Tu kończy się Legenda, dalej rangi",
+"Legend!": "Legenda!",
+"Rank up!": "Awans!",
+"Rank lost": "Spadek rangi",
+"A star won": "Zdobyta gwiazdka",
+"A star lost": "Stracona gwiazdka",
+"Your rank stays": "Ranga bez zmian",
+"Click or tap to continue": "Kliknij lub dotknij, aby kontynuować"
 }

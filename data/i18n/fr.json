@@ -1454,5 +1454,15 @@
 "This deck has Wild cards: take them out to make it Standard": "Ce deck contient des cartes Libres : retirez-les pour le repasser en Standard",
 "Make \"%s\" Wild?": "Passer « %s » en Libre ?",
 "A Wild deck takes every card, but it can't be played in Standard.": "Un deck Libre accepte toutes les cartes, mais il ne peut pas être joué en Standard.",
-"Make Wild": "Passer en Libre"
+"Make Wild": "Passer en Libre",
+"Scoreboard": "Tableau des scores",
+"To the top": "Tout en haut",
+"Legend ends here: the ranks follow": "Fin de la Légende : les rangs suivent",
+"Legend!": "Légende !",
+"Rank up!": "Rang supérieur !",
+"Rank lost": "Rang perdu",
+"A star won": "Une étoile gagnée",
+"A star lost": "Une étoile perdue",
+"Your rank stays": "Votre rang ne change pas",
+"Click or tap to continue": "Cliquez ou touchez pour continuer"
 }

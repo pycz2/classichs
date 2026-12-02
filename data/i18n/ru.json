@@ -1454,5 +1454,15 @@
 "This deck has Wild cards: take them out to make it Standard": "В колоде есть карты вольного формата: уберите их, чтобы сделать её стандартной",
 "Make \"%s\" Wild?": "Сделать «%s» вольной?",
 "A Wild deck takes every card, but it can't be played in Standard.": "В вольную колоду можно класть любые карты, но в стандартном формате ею играть нельзя.",
-"Make Wild": "Сделать вольной"
+"Make Wild": "Сделать вольной",
+"Scoreboard": "Таблица лидеров",
+"To the top": "В начало",
+"Legend ends here: the ranks follow": "Здесь Легенда кончается, дальше ранги",
+"Legend!": "Легенда!",
+"Rank up!": "Новый ранг!",
+"Rank lost": "Ранг потерян",
+"A star won": "Звезда получена",
+"A star lost": "Звезда потеряна",
+"Your rank stays": "Ранг не изменился",
+"Click or tap to continue": "Нажмите, чтобы продолжить"
 }

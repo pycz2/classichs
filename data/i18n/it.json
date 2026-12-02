@@ -1454,5 +1454,15 @@
 "This deck has Wild cards: take them out to make it Standard": "Questo mazzo ha carte Selvagge: toglile per renderlo Standard",
 "Make \"%s\" Wild?": "Rendere «%s» Selvaggio?",
 "A Wild deck takes every card, but it can't be played in Standard.": "Un mazzo Selvaggio accetta qualsiasi carta, ma non si può giocare in Standard.",
-"Make Wild": "Rendi Selvaggio"
+"Make Wild": "Rendi Selvaggio",
+"Scoreboard": "Classifiche",
+"To the top": "In cima",
+"Legend ends here: the ranks follow": "Qui finisce la Leggenda: seguono i gradi",
+"Legend!": "Leggenda!",
+"Rank up!": "Grado superiore!",
+"Rank lost": "Grado perso",
+"A star won": "Una stella vinta",
+"A star lost": "Una stella persa",
+"Your rank stays": "Il tuo grado resta",
+"Click or tap to continue": "Clicca o tocca per continuare"
 }

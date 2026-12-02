@@ -1454,5 +1454,15 @@
 "This deck has Wild cards: take them out to make it Standard": "Este mazo tiene cartas Salvajes: quítalas para convertirlo en Estándar",
 "Make \"%s\" Wild?": "¿Convertir «%s» en Salvaje?",
 "A Wild deck takes every card, but it can't be played in Standard.": "Un mazo Salvaje admite cualquier carta, pero no se puede jugar en Estándar.",
-"Make Wild": "Convertir en Salvaje"
+"Make Wild": "Convertir en Salvaje",
+"Scoreboard": "Marcador",
+"To the top": "Al principio",
+"Legend ends here: the ranks follow": "Aquí termina Leyenda: siguen los rangos",
+"Legend!": "¡Leyenda!",
+"Rank up!": "¡Subes de rango!",
+"Rank lost": "Rango perdido",
+"A star won": "Ganas una estrella",
+"A star lost": "Pierdes una estrella",
+"Your rank stays": "Tu rango no cambia",
+"Click or tap to continue": "Haz clic o toca para continuar"
 }
