@@ -352,8 +352,8 @@ end)
 -- --- the other Old Gods --------------------------------------------------------------------------
 
 -- N'Zoth, the Corruptor: a fresh copy of each friendly minion with a Deathrattle of its own (silenced or not; not one an
--- enchantment gave) that died this game, each death once, in the order they died, right of N'Zoth; with too little
--- room, a random few of them.
+-- enchantment gave) that died this game, each death once, in the order they died, next to N'Zoth (right, left,
+-- right...); with too little room, a random few of them.
 cards.OG_133 = {
   battlecry = function(g, me)
     local p = g.ctrl(me)
@@ -372,11 +372,8 @@ cards.OG_133 = {
     dead = list.sort_by(dead, function(e)
       return g.tag(e, "DIED_ORDER")
     end)
-    local pos = (g.board_pos(me) or g.room(p)) + 1
     for _, e in ipairs(dead) do
-      if g.summon(p, g.card(e), pos) then
-        pos = pos + 1
-      end
+      g.summon_right(me, g.card(e))
     end
   end,
 }
@@ -877,17 +874,14 @@ cards.OG_094 = {
   end,
 }
 
--- Herald Volazj: a 1/1 copy of each of your other minions (their enchantments too), right of it.
+-- Herald Volazj: a 1/1 copy of each of your other minions (their enchantments too), next to it (right, left, right...).
 cards.OG_316 = {
   battlecry = function(g, me)
-    local p = g.ctrl(me)
-    local pos = g.board_pos(me) + 1
     for _, m in ipairs(g.others(me)) do
-      local n = g.summon(p, g.card(m), pos)
+      local n = g.summon_right(me, g.card(m))
       if n then
         n = g.copy_minion(n, m)
         g.set_stats(n, 1, 1)
-        pos = pos + 1
       end
     end
   end,
