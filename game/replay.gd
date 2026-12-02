@@ -67,7 +67,7 @@ func file_name() -> String:
 
 ## A local game that ended (Match.setup with decks and a seed): names by seat, mode "training",
 ## "code" or "hotseat", me = the seat of this device's player.
-static func from_match(m: Match, names: Array, mode: String, me: int) -> Replay:
+static func from_match(m: Match, names: Array, mode: String, me: int, avatars := ["", ""]) -> Replay:
 	var req := m.setup_req
 	var actions := []
 	for h in m.game.history.slice(1):
@@ -75,7 +75,7 @@ static func from_match(m: Match, names: Array, mode: String, me: int) -> Replay:
 	var p := Packs.active()
 	var players := []
 	for i in 2:
-		players.append({"name": names[i], "hero": str(req.decks[i].hero), "cards": Array(req.decks[i].cards)})
+		players.append({"name": names[i], "avatar": str(avatars[i]), "hero": str(req.decks[i].hero), "cards": Array(req.decks[i].cards)})
 	var now := int(Time.get_unix_time_from_system())
 	return from_data({"format": FORMAT, "v": 1, "game": "local-%d-%d" % [now, randi() % 100000], "mode": mode,
 		"pack": p.rules_hash(), "game_format": str(req.get("format", "")), "pack_id": p.id(), "pack_name": p.title(),
@@ -90,6 +90,11 @@ func size() -> int:
 
 func name(p: int) -> String:
 	return str(data.players[p].get("name", ""))
+
+
+## The player's picture (Avatar.LIST; "" in a replay without one).
+func avatar(p: int) -> String:
+	return str(data.players[p].get("avatar", ""))
 
 
 func hero(p: int) -> String:

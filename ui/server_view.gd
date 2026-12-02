@@ -414,11 +414,15 @@ func _build_lobby() -> void:
 		var l := Palette.label(spec[1], spec[2], spec[3])
 		l.name = spec[0]
 		l.position = Vector2(nx, spec[4])
-		l.size = Vector2(1000 - nx, 28)
+		l.size = Vector2(946 - nx, 28)  # (the player's picture right of them)
 		l.clip_text = true
 		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_body.add_child(l)
+	var pic := Avatar.node(_str(me.get("tag")), 50, str(me.get("avatar", "")))
+	pic.name = "PlayerAvatar"
+	pic.position = Vector2(946, 6)
+	_body.add_child(pic)
 	var lad := Palette.button(tr("Ladder"), "Ladder")
 	lad.position = Vector2(1000, 10)
 	lad.custom_minimum_size = Vector2(128, 42)

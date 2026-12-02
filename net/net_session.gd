@@ -34,6 +34,9 @@ var arena := false
 var seed_override := -1
 var version: String = ProjectSettings.get_setting("application/config/version", "0")
 var remote_name := ""
+## The players' pictures (Avatar.LIST): mine from the Profile, the opponent's from his hello ("": an older game's).
+var player_avatar := ""
+var remote_avatar := ""
 var match_: Match
 ## The pack this side plays: the active one at setup (a guest may switch to the host's).
 var pack: Pack
@@ -66,6 +69,7 @@ func setup(t: Transport, is_host: bool, p_name: String, d: Deck) -> void:
 	transport = t
 	host = is_host
 	player_name = Profile.clean(p_name)
+	player_avatar = Profile.load_avatar()
 	deck = d
 	pack = Packs.active()
 	t.opened.connect(say_hello)
@@ -79,7 +83,7 @@ func local_player() -> int:
 
 func say_hello() -> void:
 	transport.send({"t": "hello", "protocol": PROTOCOL, "version": version, "data": Rules.data_hash(pack),
-		"name": player_name, "hero": deck.hero, "cards": deck.cards, "pack": pack_info(pack)})
+		"name": player_name, "avatar": player_avatar, "hero": deck.hero, "cards": deck.cards, "pack": pack_info(pack)})
 
 
 ## What a hello says about a pack.
@@ -214,6 +218,7 @@ func _on_hello(msg: Dictionary) -> void:
 		return
 	_remote = msg
 	remote_name = Profile.clean(str(msg.get("name", "")))
+	remote_avatar = str(msg.avatar) if Avatar.valid(msg.get("avatar")) else ""
 	if host:
 		var seed := seed_override if seed_override >= 0 else randi()
 		transport.send({"t": "start", "seed": seed, "decks": [[deck.hero, deck.cards], [d.hero, d.cards]]})

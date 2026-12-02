@@ -41,6 +41,10 @@ var debug_mode := false
 var timer_enabled := false
 ## Names shown next to the heroes ("" = You/Opponent).
 var player_names: Array = ["", ""]
+## The players' pictures by seat (Avatar.LIST; "" = none: a bot, an older game) and, in a ranked game, their
+## ranks ({rank, stars, legend}; {} = none): shown by the names.
+var player_avatars: Array = ["", ""]
+var player_ranks: Array = [{}, {}]
 ## Online opponent's emotes are hidden.
 var muted := false
 ## The online session: a NetSession (peer to peer) or a ServerSession (a game server).
@@ -151,6 +155,8 @@ var _moved := {}
 var _from_deck := {}  # the batch's minions summoned out of a deck (_begin_batch)
 var _quiet := {}
 var _names: Array[Label] = []
+var _avatars: Array[Avatar] = []
+var _ranks: Array[HBoxContainer] = []
 var _hint: Label
 var _hint_timer := 0.0
 var _bubbles := {}
@@ -230,6 +236,23 @@ func _ready() -> void:
 		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_names.append(n)
 		add_child(n)
+		var av := Avatar.node("", 40)  # (the picture left of the name, the rank on the side towards the board)
+		av.name = "Avatar%d" % i
+		av.position = Vector2(6, 676 if i == 0 else 4)
+		av.visible = false
+		_avatars.append(av)
+		add_child(av)
+		var rk := HBoxContainer.new()
+		rk.name = "Rank%d" % i
+		rk.position = Vector2(48, 658 if i == 0 else 30)
+		rk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rk.visible = false
+		var em := ServerView.RankEmblem.new()
+		em.custom_minimum_size = Vector2(28, 28)
+		rk.add_child(em)
+		rk.add_child(Palette.label("", 15, Palette.SELECTED))
+		_ranks.append(rk)
+		add_child(rk)
 		var pile := DeckPile.new()
 		pile.name = "Deck%d" % i
 		pile.position = TableLayout.OWN_DECK if i == 0 else TableLayout.ENEMY_DECK
@@ -282,6 +305,7 @@ func bind(m: Match) -> void:
 	if player_names == ["", ""] and m.bots[0] != m.bots[1]:
 		var me := m.viewer()
 		player_names[me] = Profile.load_name()
+		player_avatars[me] = Profile.load_avatar()
 		if m.bots[1 - me]:
 			_bot_side = 1 - me  # named in _side_name, so the name follows the language
 	m.start()
@@ -298,7 +322,7 @@ func _keep_replay() -> void:
 		return
 	var me := 1 - m.remote if m.remote >= 0 else maxi(0, m.bots.find(false))
 	var mode := "arena" if arena else ("code" if m.remote >= 0 else ("training" if m.bots.has(true) else "hotseat"))
-	Replay.keep(Replay.from_match(m, [_side_name(0), _side_name(1)], mode, me))
+	Replay.keep(Replay.from_match(m, [_side_name(0), _side_name(1)], mode, me, player_avatars))
 
 
 ## An online match: the session (and its transport) now live under this view.
@@ -316,6 +340,11 @@ func bind_online(m: Match, s: Node) -> void:
 			add_child(n)
 	player_names[m.viewer()] = s.player_name
 	player_names[m.remote] = s.remote_name
+	player_avatars[m.viewer()] = s.player_avatar
+	player_avatars[m.remote] = s.remote_avatar
+	if s.get("player_rank") is Dictionary:  # (a server game: ranked ones carry both ranks)
+		player_ranks[m.viewer()] = s.player_rank
+		player_ranks[m.remote] = s.remote_rank
 	s.emote_received.connect(func(p, id):
 		if not muted:
 			show_emote(p, id))
@@ -1231,6 +1260,7 @@ func _refresh() -> void:
 		var p := g.players[[me, opp][i]]
 		_mana[i].set_values(p.mana, p.max_mana, p.overload_locked, p.overload_owed)
 		_names[i].text = Profile.short(_side_name(p.index))
+		_show_player(i, p.index)
 		_piles[i].count = p.deck_count
 		_piles[i].hand = p.hand.size()
 	var hovered := g.ent(_hover_hand)  # the crystals a card would spend blink, when there is mana for it
@@ -1261,6 +1291,28 @@ func _refresh() -> void:
 		if line != "":
 			show_line(g.opponent(me), line)
 		_try_tutorial_hint()
+
+
+## Plate i (0 = the bottom one) shows player p's picture left of the name and, in a ranked game, the rank's
+## emblem and number ("Rank 5", "Legend 12": not the stars) between the name and the board.
+func _show_player(i: int, p: int) -> void:
+	_avatars[i].card = str(player_avatars[p]) if Avatar.valid(player_avatars[p]) else ""
+	_avatars[i].visible = _avatars[i].card != ""
+	_names[i].position.x = 50.0 if _avatars[i].visible else 12.0
+	var r = player_ranks[p]
+	_ranks[i].visible = r is Dictionary and not r.is_empty()
+	if _ranks[i].visible:
+		(_ranks[i].get_child(0) as ServerView.RankEmblem).rank = r
+		_ranks[i].get_child(0).queue_redraw()
+		(_ranks[i].get_child(1) as Label).text = rank_short(r)
+
+
+## "Rank 5" or "Legend 12" ({rank, legend}: rank 0 = Legend, `legend` its number when known).
+static func rank_short(r: Dictionary) -> String:
+	if int(r.get("rank", 25)) == 0:
+		var n := int(r.legend) if r.get("legend") is float or r.get("legend") is int else 0
+		return TranslationServer.translate("Legend") + (" %d" % n if n > 0 else "")
+	return TranslationServer.translate("Rank %d") % int(r.get("rank", 25))
 
 
 func _side_name(p: int) -> String:

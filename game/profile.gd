@@ -10,17 +10,43 @@ const DEFAULT_NAME := "Player"
 static var path := DEFAULT_PATH
 
 
-static func load_name() -> String:
+static func _load() -> Dictionary:
 	var j := JSON.new()
 	if not FileAccess.file_exists(path) or j.parse(FileAccess.get_file_as_string(path)) != OK or not j.data is Dictionary:
-		return DEFAULT_NAME
-	return clean(str(j.data.get("name", "")), NAME_MAX)
+		return {}
+	return j.data
+
+
+static func _save(key: String, value: String) -> void:
+	var d := _load()
+	d[key] = value
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(d))
+
+
+static func load_name() -> String:
+	var d := _load()
+	return clean(str(d.get("name", "")), NAME_MAX) if d.has("name") else DEFAULT_NAME
 
 
 static func save_name(n: String) -> void:
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"name": clean(n, NAME_MAX)}))
+	_save("name", clean(n, NAME_MAX))
+
+
+## The picture code play shows the opponent (Avatar.LIST): the chosen one, else a random one, kept from then on.
+static func load_avatar() -> String:
+	var a = _load().get("avatar")
+	if Avatar.valid(a):
+		return a
+	a = Avatar.LIST.pick_random()
+	save_avatar(a)
+	return a
+
+
+static func save_avatar(id: String) -> void:
+	if Avatar.valid(id):
+		_save("avatar", id)
 
 
 ## Trimmed, at most `most` characters, never empty. Another player's name (from the network) keeps up

@@ -242,7 +242,11 @@ func _row(r: Dictionary) -> Control:
 	for i in cells.size():
 		var l := Palette.label(cells[i], 20, Palette.SELECTED if mine else (Palette.ATTACK if i == 1 else Palette.TEXT))
 		l.name = ["Place", "Tag", "Avg", "Best", "Twelve", "Runs"][i]
-		l.custom_minimum_size = Vector2(cols[i][1] - 12 if i == 0 else cols[i][1], 44)
+		l.custom_minimum_size = Vector2(cols[i][1] - 12 if i == 0 else cols[i][1] - (44 if i == 1 else 0), 44)
+		if i == 1:  # the player's picture before the tag
+			var av := Avatar.node(tag, 40, str(r.get("avatar", "")))
+			av.custom_minimum_size.x = 44
+			h.add_child(av)
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.clip_text = true
 		h.add_child(l)
