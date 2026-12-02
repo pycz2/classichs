@@ -193,6 +193,41 @@ func test_exit_on_every_stage() -> void:
 	_free(p)
 
 
+## Nothing of the Arena's (buttons, the mana curve with its frame) stands where Friends and Report always are.
+func _clear_of_the_corner(v: Control, stage: String) -> void:
+	var b := Social.BUTTON
+	var corner := Rect2(b.position, Vector2(b.size.x + 6 + b.size.y, b.size.y))  # Friends and Report right of it
+	for c in v.find_children("*", "BaseButton", true, false):
+		var r := Rect2(c.global_position, c.get_combined_minimum_size().max(c.size))
+		check(c.is_visible_in_tree() and not r.intersects(corner), "%s: %s clear of the corner (%s)" % [stage, c.name, r])
+	var curve := v.find_child("Curve", true, false) as Control
+	if curve:
+		var r := Rect2(curve.global_position + Vector2(-12, -34), curve.size + Vector2(24, 40))
+		check(not r.intersects(corner), "%s: the mana curve clear of the corner (%s)" % [stage, r])
+
+
+func test_nothing_in_the_friends_corner() -> void:
+	var p := _setup("")
+	var v: ArenaView = p[0]
+	var gv := ArenaView.new()
+	gv.session = p[2]
+	root().add_child(gv)
+	_clear_of_the_corner(v, "the rules")
+	_clear_of_the_corner(gv, "waiting for the rules")
+	gv.free()
+	_press(v, "StartArena")
+	_clear_of_the_corner(v, "the heroes")
+	_press(v, "Hero_" + Decks.card_class(p[1].draft.heroes[0]))
+	_clear_of_the_corner(v, "the draft")
+	while not p[1].draft.done():
+		_offer(v, 0).clicked.emit(_offer(v, 0))
+	_clear_of_the_corner(v, "the lobby")
+	_press(v, "ConcedeArena")
+	_press(v, "ConfirmConcedeArena")
+	_clear_of_the_corner(v, "the end")
+	_free(p)
+
+
 func test_a_broken_connection_shows_at_once_during_the_draft() -> void:
 	var p := _setup()
 	var v: ArenaView = p[0]

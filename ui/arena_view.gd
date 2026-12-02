@@ -13,6 +13,7 @@ signal exit
 const OFFER_SCALE := 1.75
 const LIST_X := 968.0
 const OFFER_Y := 136.0  # the offered cards: under the rules line
+const EXIT_AT := Vector2(470, 650)  # right of the Friends and Report buttons (Social.BUTTON), on every stage
 
 var session: ArenaSession
 ## "rules", "hero", "draft", "lobby", "decide" (after a game: a new deck or the
@@ -174,7 +175,7 @@ func _build_rules() -> void:
 		var wait := Palette.label(tr("The host chooses the Arena's rules…"), 26)
 		wait.position = Vector2(40, 260)
 		_body.add_child(wait)
-		_exit_button(Vector2(40, 642))
+		_exit_button(EXIT_AT)
 		return
 	var row := HBoxContainer.new()
 	row.position = Vector2(40, 160)
@@ -222,7 +223,7 @@ func _build_rules() -> void:
 		session.set_rules(_rules_pick, keep.button_pressed)
 		_rebuild())
 	_body.add_child(go)
-	_exit_button(Vector2(40, 642))
+	_exit_button(EXIT_AT)
 
 
 ## After a game when keeping is allowed: the deck just played, and the choice.
@@ -252,7 +253,7 @@ func _build_heroes() -> void:
 		t.toggle_mode = false
 		t.pressed.connect(choose_hero.bind(i))
 		row.add_child(t)
-	_exit_button(Vector2(40, 642))
+	_exit_button(EXIT_AT)
 
 
 ## Leaves the Arena (before the lobby too): the opponent wins it.
@@ -293,7 +294,7 @@ func _build_draft() -> void:
 	rarity.position = Vector2(x0, OFFER_Y + CardView.SIZE.y * OFFER_SCALE + 6)
 	_body.add_child(rarity)
 	_build_deck_side()
-	_exit_button(Vector2(470, 650))
+	_exit_button(EXIT_AT)
 
 
 func _rarity_text() -> String:
@@ -340,7 +341,7 @@ func _build_deck_side() -> void:
 	curve.name = "Curve"
 	curve.counts = session.draft.curve()
 	curve.position = Vector2(40, 520)
-	curve.size = Vector2(380, 180)
+	curve.size = Vector2(380, 140)  # (its frame ends over the Friends and Report buttons)
 	_body.add_child(curve)
 
 
