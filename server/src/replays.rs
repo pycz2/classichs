@@ -52,10 +52,12 @@ pub async fn public(c: &impl ConnectionTrait, sub: i64, game: &str) -> DbResult<
     let Some(r) = replay::Entity::find_by_id(game).filter(replay::Column::Subserver.eq(sub)).one(c).await? else { return Ok(None) };
     let Some(mut d) = decompress(&r.data) else { return Ok(None) };
     for (seat, id) in [r.p0, r.p1].into_iter().enumerate() {
-        d["players"][seat]["name"] = json!(match id {
-            Some(id) => crate::db::tag_of(c, id).await?,
-            None => String::new(),
-        });
+        let a = match id {
+            Some(id) => crate::db::account_by_id(c, id).await?,
+            None => None,
+        };
+        d["players"][seat]["name"] = json!(a.as_ref().map(crate::db::tag).unwrap_or_default());
+        d["players"][seat]["avatar"] = json!(a.as_ref().map(crate::db::avatar).unwrap_or_default());
     }
     Ok(Some(d))
 }
@@ -80,20 +82,23 @@ pub async fn list(c: &impl ConnectionTrait, sub: i64, me: i64) -> DbResult<Value
         .all(c)
         .await?;
     let ids: Vec<i64> = rows.iter().flat_map(|r| [r.p0, r.p1]).flatten().collect();
-    let tags: std::collections::HashMap<i64, String> =
-        crate::ws::accounts_in_order(c, &ids).await?.iter().map(|a| (a.id, crate::db::tag(a))).collect();
+    let tags: std::collections::HashMap<i64, (String, String)> =
+        crate::ws::accounts_in_order(c, &ids).await?.iter().map(|a| (a.id, (crate::db::tag(a), crate::db::avatar(a)))).collect();
     let list: Vec<Value> = rows
         .iter()
         .filter_map(|r| {
             let mut d = decompress(&r.data)?;
             for (p, id) in [r.p0, r.p1].into_iter().enumerate() {
-                d["players"][p]["name"] = json!(id.and_then(|i| tags.get(&i)).cloned().unwrap_or_default());
+                let (tag, avatar) = id.and_then(|i| tags.get(&i)).cloned().unwrap_or_default();
+                d["players"][p]["name"] = json!(tag);
+                d["players"][p]["avatar"] = json!(avatar);
             }
             let seat = if r.p0 == Some(me) { 0 } else { 1 };
             Some(json!({"game": r.game, "mode": d["mode"], "pack": r.pack, "pack_name": d["pack_name"],
                         "opponent": d["players"][1 - seat]["name"], "won": d["result"]["winner"] == json!(seat),
                         "started": d["started"], "ended": r.ended, "turns": d["result"]["turns"],
-                        "you": seat, "winner": d["result"]["winner"], "heroes": [d["players"][0]["hero"], d["players"][1]["hero"]], "players": [d["players"][0]["name"], d["players"][1]["name"]]}))
+                        "you": seat, "winner": d["result"]["winner"], "heroes": [d["players"][0]["hero"], d["players"][1]["hero"]], "players": [d["players"][0]["name"], d["players"][1]["name"]],
+                        "avatars": [d["players"][0]["avatar"], d["players"][1]["avatar"]]}))
         })
         .collect();
     Ok(json!({"t": "replays", "list": list}))

@@ -188,6 +188,9 @@ pub struct LiveGame {
     pub names: [String; 2],
     /// What other players see of them (spectators).
     pub tags: [String; 2],
+    /// Their pictures (`db::avatar`) and, in a ranked game, ranks (else null): spectators see them by the names.
+    pub avatars: [String; 2],
+    pub ranks: [Value; 2],
     pub started: i64,
     pub turn: i64,
     pub current: i64,

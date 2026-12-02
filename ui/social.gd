@@ -449,6 +449,8 @@ func rebuild_panel() -> void:
 	var mine := Palette.label(str(me.get("user", "")), 22, Palette.TEXT)  # (the login: the tag others see is the line below)
 	mine.name = "Me"
 	_list.add_child(mine)
+	if link:
+		_list.add_child(Avatar.profile_row(link))
 	var tag := ServerView._str(me.get("tag"))
 	if tag == "" or _edit_tag:
 		_list.add_child(_note(tr("A tag: 3–16 letters and digits; friends add you by it")))
@@ -1047,8 +1049,12 @@ class FriendRow:
 		var st: String = social.status.get(user, "offline") if kind == "friend" else "offline"
 		draw_style_box(Palette.box(Color(1, 0.9, 0.6, 0.10) if is_hovered() else Color(0, 0, 0, 0.28), 10, Color("6b5320", 0.7), 1), r)
 		var dot: Color = Social.STATUS[st][0] if kind == "friend" else Color("c9a74a")
-		draw_circle(Vector2(18, size.y / 2.0), 8, Color(0, 0, 0, 0.7))
-		draw_circle(Vector2(18, size.y / 2.0), 6, dot)
+		var pic := str(info.avatar) if Avatar.valid(info.get("avatar")) else Avatar.of(user)
+		if pic != "":  # the friend's picture, the presence dot on its corner
+			Avatar.paint(self, Vector2(17, size.y / 2.0), 13, pic)
+		var at := Vector2(27, size.y / 2.0 + 10) if pic != "" else Vector2(18, size.y / 2.0)
+		draw_circle(at, 8 if pic == "" else 6, Color(0, 0, 0, 0.7))
+		draw_circle(at, 6 if pic == "" else 4.5, dot)
 		var room := size.x - 36 - actions.size.x - 16
 		var name_col := Palette.TEXT if st != "offline" or kind != "friend" else Color("a89c88")
 		DeckTiles.text(self, Vector2(34, 25), ServerView.player_label(info), 19, name_col, room)
@@ -1184,6 +1190,11 @@ class ChatWindow:
 		var fresh := int(srv.unread.get(user, 0)) > 0
 		var bar := Rect2(Vector2(3, 3), Vector2(size.x - 6, 36))
 		draw_style_box(Palette.box(Color("6b3f12") if fresh else Color("24170c"), 9), bar)
-		draw_circle(Vector2(18, 21), 6, Social.STATUS[st][0])
+		if Avatar.of(user) != "":  # the friend's picture, the presence dot on its corner
+			Avatar.paint(self, Vector2(17, 21), 12, Avatar.of(user))
+			draw_circle(Vector2(26, 30), 5, Color(0, 0, 0, 0.7))
+			draw_circle(Vector2(26, 30), 4, Social.STATUS[st][0])
+		else:
+			draw_circle(Vector2(18, 21), 6, Social.STATUS[st][0])
 		var title := user if social.logged_in().size() < 2 else "%s · %s" % [user, srv.link.display_name()]
 		DeckTiles.text(self, Vector2(32, 28), title, 19, Palette.ATTACK, size.x - (76 if size.x < Social.CHAT_SIZE.x else 120))

@@ -32,6 +32,8 @@ pub struct Model {
     pub season: i64,
     /// The invite key (signup_keys.id) the account registered with; None: without one.
     pub signup_key: Option<i64>,
+    /// The player's picture: a card id of `db::AVATARS` ("" = not chosen yet: `db::avatar` gives one by the id).
+    pub avatar: String,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

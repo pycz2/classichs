@@ -1739,7 +1739,8 @@ class ListRow:
 		TournamentsView.Trophy.cup(self, Vector2(52, 52), 30, TournamentsView.status_color(str(e.get("status", ""))))
 		DeckTiles.text(self, Vector2(100, 38), str(e.get("name", "")), 24, Palette.ATTACK, minf(620, size.x - (460.0 if joined else 330.0)))
 		var by := TournamentsView._tr("by %s") % str(e.get("creator", "")) + "  ·  " + TournamentsView.pack_title(e)
-		DeckTiles.text(self, Vector2(100, 64), by, 16, Palette.MUTED, minf(620, size.x - 330))
+		TournamentBracket.avatar(self, Vector2(110, 58), 10, str(e.get("creator", "")))  # the creator's picture
+		DeckTiles.text(self, Vector2(126, 64), by, 16, Palette.MUTED, minf(594, size.x - 356))
 		var x := 100.0
 		var mode := TournamentIcons.mode_kind(e)
 		if mode != "":

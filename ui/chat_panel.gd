@@ -243,6 +243,9 @@ func _line(m: Dictionary) -> HBoxContainer:
 	else:
 		s += "  " + _esc(str(m.get("text", "")))
 	l.text = s
+	var av := Avatar.node(from, 26, str(m.get("avatar", "")))  # the sender's picture (a letter from an older server)
+	av.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(av)
 	row.add_child(l)
 	if moderator and by == "":
 		var x := Button.new()

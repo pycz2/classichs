@@ -8,7 +8,7 @@ pub struct Migrator;
 #[async_trait::async_trait]
 impl MigratorTrait for Migrator {
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![Box::new(M1), Box::new(M2), Box::new(M3), Box::new(M4), Box::new(M5), Box::new(M6), Box::new(M7), Box::new(M8), Box::new(M9), Box::new(M10), Box::new(M11), Box::new(M12), Box::new(M13), Box::new(M14), Box::new(M15), Box::new(MChat), Box::new(MSub), Box::new(M20), Box::new(M21), Box::new(MLadder), Box::new(M23), Box::new(M24), Box::new(MArenaModes)]
+        vec![Box::new(M1), Box::new(M2), Box::new(M3), Box::new(M4), Box::new(M5), Box::new(M6), Box::new(M7), Box::new(M8), Box::new(M9), Box::new(M10), Box::new(M11), Box::new(M12), Box::new(M13), Box::new(M14), Box::new(M15), Box::new(MChat), Box::new(MSub), Box::new(M20), Box::new(M21), Box::new(MLadder), Box::new(M23), Box::new(M24), Box::new(MArenaModes), Box::new(MAvatars)]
     }
 }
 
@@ -1301,6 +1301,24 @@ impl MigrationTrait for MArenaModes {
         ] {
             c.execute_unprepared(&sql).await?;
         }
+        Ok(())
+    }
+}
+
+/// Player pictures (0.78): `accounts.avatar`, a card id of `db::AVATARS`; "" until the account's first login after
+/// this (a random one then: `db::fill_avatar`).
+struct MAvatars;
+
+impl MigrationName for MAvatars {
+    fn name(&self) -> &str {
+        "m20261202_000030_account_avatars"
+    }
+}
+
+#[async_trait::async_trait]
+impl MigrationTrait for MAvatars {
+    async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
+        m.get_connection().execute_unprepared("ALTER TABLE accounts ADD COLUMN avatar TEXT NOT NULL DEFAULT ''").await?;
         Ok(())
     }
 }

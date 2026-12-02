@@ -22,9 +22,9 @@ pub const TOP: usize = 100;
 pub const MIN_RUNS: i64 = 5;
 
 /// Accounts by id: (name, tag).
-async fn who(c: &impl ConnectionTrait, ids: impl IntoIterator<Item = i64>) -> DbResult<HashMap<i64, (String, String)>> {
+async fn who(c: &impl ConnectionTrait, ids: impl IntoIterator<Item = i64>) -> DbResult<HashMap<i64, (String, String, String)>> {
     let found = account::Entity::find().filter(account::Column::Id.is_in(ids)).all(c).await?;
-    Ok(found.into_iter().map(|a| (a.id, (a.name.clone(), db::tag(&a)))).collect())
+    Ok(found.into_iter().map(|a| (a.id, (a.name.clone(), db::tag(&a), db::avatar(&a)))).collect())
 }
 
 /// The ranked ladder `key` (`GameRules::ladder_key`) this season, best first: {place, account, name, tag, rank,
@@ -55,8 +55,8 @@ pub async fn ranked_rows(c: &impl ConnectionTrait, sub: i64, key: &str) -> DbRes
             if legend(s) && (i == 0 || rows[i - 1].ranked_mmr != s.ranked_mmr) {
                 number = i as i64 + 1;
             }
-            let (name, tag) = names.get(&s.account).cloned().unwrap_or_default();
-            json!({"place": i + 1, "account": s.account, "name": name, "tag": tag, "rank": s.rank, "stars": s.stars,
+            let (name, tag, avatar) = names.get(&s.account).cloned().unwrap_or_default();
+            json!({"place": i + 1, "account": s.account, "name": name, "tag": tag, "avatar": avatar, "rank": s.rank, "stars": s.stars,
                    "legend": if legend(s) { json!(number) } else { Value::Null }})
         })
         .collect())
@@ -93,8 +93,8 @@ pub async fn arena_rows(c: &impl ConnectionTrait, sub: i64, pack: &str, max_wins
         .iter()
         .enumerate()
         .map(|(i, (a, r))| {
-            let (name, tag) = names.get(a).cloned().unwrap_or_default();
-            json!({"place": if r.0 >= MIN_RUNS { json!(i + 1) } else { Value::Null }, "account": a, "name": name, "tag": tag,
+            let (name, tag, avatar) = names.get(a).cloned().unwrap_or_default();
+            json!({"place": if r.0 >= MIN_RUNS { json!(i + 1) } else { Value::Null }, "account": a, "name": name, "tag": tag, "avatar": avatar,
                    "runs": r.0, "avg": (avg(r) * 100.0).round() / 100.0, "best": r.2, "twelve": r.3})
         })
         .collect())

@@ -6,7 +6,7 @@ use crate::migration::Migrator;
 use crate::ranked;
 use sea_orm::sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, Set, Unchanged,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set, Unchanged,
     SqlxSqliteConnector, TryInsertResult,
 };
 use sea_orm_migration::MigratorTrait;
@@ -66,6 +66,37 @@ pub fn tag(a: &Account) -> String {
     a.tag.clone().unwrap_or_else(|| format!("Player{}", a.id))
 }
 
+/// The pictures a player may have (0.78): classic legendaries' card ids, the same list as the client's
+/// (ui/avatar.gd `Avatar.LIST`); each client draws the card's art from its own art set.
+pub const AVATARS: [&str; 20] = [
+    "VAN_EX1_116", "VAN_EX1_298", "VAN_EX1_572", "VAN_EX1_561", "VAN_NEW1_030", "VAN_EX1_563", "VAN_EX1_562", "VAN_EX1_016", "VAN_EX1_110", "VAN_EX1_014",
+    "VAN_EX1_012", "VAN_NEW1_024", "VAN_EX1_614", "VAN_EX1_323", "VAN_EX1_383", "VAN_EX1_350", "VAN_EX1_613", "VAN_EX1_559", "VAN_EX1_414", "VAN_NEW1_040",
+];
+
+pub fn random_avatar() -> String {
+    use rand::seq::SliceRandom;
+    AVATARS.choose(&mut rand::thread_rng()).unwrap().to_string()
+}
+
+/// The account's picture: its own, else (an account that has not logged in since 0.78: a bot, an old player)
+/// one by its id, so everyone always has one.
+pub fn avatar(a: &Account) -> String {
+    if a.avatar.is_empty() { AVATARS[a.id.unsigned_abs() as usize % AVATARS.len()].into() } else { a.avatar.clone() }
+}
+
+/// An old account's first login after 0.78: a random picture.
+pub async fn fill_avatar(c: &impl ConnectionTrait, a: &Account) -> DbResult<()> {
+    if a.avatar.is_empty() {
+        set_avatar(c, a.id, &random_avatar()).await?;
+    }
+    Ok(())
+}
+
+pub async fn set_avatar(c: &impl ConnectionTrait, id: i64, avatar: &str) -> DbResult<()> {
+    account::Entity::update_many().col_expr(account::Column::Avatar, avatar.into()).filter(account::Column::Id.eq(id)).exec(c).await?;
+    Ok(())
+}
+
 pub async fn tag_of(c: &impl ConnectionTrait, id: i64) -> DbResult<String> {
     Ok(account_by_id(c, id).await?.map(|a| tag(&a)).unwrap_or_default())
 }
@@ -77,7 +108,9 @@ pub async fn free_tag(c: &impl ConnectionTrait) -> DbResult<String> {
         let digits = 4 + i / 20; // (20 tries per length)
         let n = rand::thread_rng().gen_range(10u64.pow(digits - 1)..10u64.pow(digits));
         let t = format!("Player{n}");
-        if account_by_tag(c, &t).await?.is_none() {
+        // (the id only: an older migration gives tags before the later columns are there)
+        let id = account::Entity::find().select_only().column(account::Column::Id).filter(account::Column::TagKey.eq(t.to_lowercase()));
+        if id.into_tuple::<i64>().one(c).await?.is_none() {
             return Ok(t);
         }
     }
@@ -107,6 +140,7 @@ async fn insert_account(c: &impl ConnectionTrait, name: &str, pass_hash: &str, r
         last_seen: Set(now),
         season: Set(ranked::season_of(now)),
         signup_key: Set(key),
+        avatar: Set(random_avatar()),
         ..Default::default()
     };
     match account::Entity::insert(a).on_conflict_do_nothing_on([account::Column::Name]).exec(c).await? {

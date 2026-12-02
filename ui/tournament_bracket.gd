@@ -139,9 +139,12 @@ static func is_bot(who: String) -> bool:
 	return who.begins_with("TBot_")
 
 
-## A player's round badge: the first letter on a disc of a colour of their own (by the name); a
-## bot's: a robot's head on steel.
+## A player's round badge: his picture (Avatar) when the server named it, else the first letter on a disc of a
+## colour of their own (by the name); a bot's: a robot's head on steel.
 static func avatar(ci: CanvasItem, c: Vector2, r: float, who: String) -> void:
+	if not is_bot(who) and Avatar.of(who) != "":
+		Avatar.paint(ci, c, r, Avatar.of(who))
+		return
 	var col := Color.from_hsv(float(who.hash() % 360) / 360.0, 0.45, 0.62) if who != "" else Color(0.3, 0.28, 0.25)
 	if is_bot(who):
 		col = Color("51606e")
@@ -168,11 +171,7 @@ static func avatar(ci: CanvasItem, c: Vector2, r: float, who: String) -> void:
 
 ## A Control showing avatar() (for rows built of containers).
 static func avatar_node(who: String, side := 36.0) -> Control:
-	var a := Avatar.new()
-	a.who = who
-	a.custom_minimum_size = Vector2(side, side)
-	a.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return a
+	return Avatar.node(who, side)
 
 
 static func _tr(s: String) -> String:
@@ -630,11 +629,3 @@ class Medal:
 		elif text != "":
 			var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 			draw_string(f, c + Vector2(-w / 2.0, 7), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Palette.MUTED)
-
-
-class Avatar:
-	extends Control
-	var who := ""
-
-	func _draw() -> void:
-		TournamentBracket.avatar(self, size / 2.0, minf(size.x, size.y) / 2.0 - 3, who)

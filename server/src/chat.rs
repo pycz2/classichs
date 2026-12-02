@@ -70,8 +70,10 @@ fn is_open(t: &Option<tour::Model>, now_ms: i64) -> bool {
 /// text (`with_deleted`: the admin panel, with the names, also gets that text as `deleted_text`).
 async fn to_json(app: &App, sub: i64, t: &Option<tour::Model>, rows: &[cm::Model], with_deleted: bool) -> Res<Vec<Value>> {
     let ids: HashSet<i64> = rows.iter().flat_map(|m| [Some(m.account), m.deleted_by]).flatten().collect();
+    let accs = account::Entity::find().filter(account::Column::Id.is_in(ids)).all(&app.db).await?;
+    let avatars: HashMap<i64, String> = accs.iter().map(|a| (a.id, crate::db::avatar(a))).collect();
     let names: HashMap<i64, String> =
-        account::Entity::find().filter(account::Column::Id.is_in(ids)).all(&app.db).await?.into_iter().map(|a| (a.id, if with_deleted { a.name.clone() } else { crate::db::tag(&a) })).collect();
+        accs.into_iter().map(|a| (a.id, if with_deleted { a.name.clone() } else { crate::db::tag(&a) })).collect();
     let mut admin = HashMap::new();
     for m in rows {
         if !admin.contains_key(&m.account) {
@@ -91,7 +93,7 @@ async fn to_json(app: &App, sub: i64, t: &Option<tour::Model>, rows: &[cm::Model
             };
             let by = m.deleted_by.map(name).unwrap_or_default();
             let mut v = json!({"id": m.id, "from": name(m.account), "text": if by.is_empty() { &m.text } else { "" }, "at": m.at,
-                               "mark": mark, "deleted_by": by});
+                               "avatar": avatars.get(&m.account), "mark": mark, "deleted_by": by});
             if with_deleted && m.deleted_by.is_some() {
                 v["deleted_text"] = json!(m.text);
             }

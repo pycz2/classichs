@@ -1510,5 +1510,7 @@
 "%d min ago": "il y a %d min",
 "%d h ago": "il y a %d h",
 "%d d ago": "il y a %d j",
-"Offline: they will read it when they log in": "Hors ligne : le message sera lu à la prochaine connexion"
+"Offline: they will read it when they log in": "Hors ligne : le message sera lu à la prochaine connexion",
+"Change picture": "Changer d'image",
+"Your picture": "Votre image"
 }

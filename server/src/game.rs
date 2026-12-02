@@ -110,9 +110,26 @@ async fn begin(app: AppRef, sub: i64, mode: Mode, rules: Arc<GameRules>, mut pla
     };
     game.format = rules.format.clone();
     let accs = [a0, a1];
+    // a ranked game shows both ranks by the names (0.78)
+    let mut ranks = [Value::Null, Value::Null];
+    if mode == Mode::Ranked {
+        for (p, a) in accs.iter().enumerate() {
+            let rank = match db::standing(&app.db, sub, a.id, &rules.ladder_key(), &rules.ladder).await {
+                Ok(s) => rank_json(&app.db, &s).await.ok(),
+                Err(_) => None,
+            };
+            ranks[p] = rank.unwrap_or(Value::Null);
+        }
+    }
+    let avatars = [db::avatar(&accs[0]), db::avatar(&accs[1])];
     let hello: [Value; 2] = std::array::from_fn(|p| {
         let o = &accs[1 - p];
-        let mut m = json!({"t": "match", "game": id, "mode": mode, "opponent": {"user": db::tag(o), "tag": db::tag(o)}, "you": p, "pack": rules.rules_hash, "format": rules.format});
+        let mut m = json!({"t": "match", "game": id, "mode": mode, "opponent": {"user": db::tag(o), "tag": db::tag(o), "avatar": avatars[1 - p]},
+                           "you": p, "pack": rules.rules_hash, "format": rules.format, "avatar": avatars[p]});
+        if mode == Mode::Ranked {
+            m["rank"] = ranks[p].clone();
+            m["opponent"]["rank"] = ranks[1 - p].clone();
+        }
         for (k, v) in extra.as_object().into_iter().flatten() {
             m[k] = v.clone();
         }
@@ -133,7 +150,7 @@ async fn begin(app: AppRef, sub: i64, mode: Mode, rules: Arc<GameRules>, mut pla
             hub.send(*a, &hello[p]);
         }
         hub.games.insert(id.clone(), LiveGame {
-            sub, tx: tx.clone(), mode, pack: rules.rules_hash.clone(), pack_name: packs::short_name(&rules), ids, names: names.clone(), tags: [db::tag(&accs[0]), db::tag(&accs[1])], started: ranked::now(), turn: game.turn,
+            sub, tx: tx.clone(), mode, pack: rules.rules_hash.clone(), pack_name: packs::short_name(&rules), ids, names: names.clone(), tags: [db::tag(&accs[0]), db::tag(&accs[1])], avatars: avatars.clone(), ranks: ranks.clone(), started: ranked::now(), turn: game.turn,
             current: game.current as i64, actions: 0,
         });
         for (p, a) in ids.iter().enumerate() {

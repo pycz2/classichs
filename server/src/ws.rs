@@ -78,6 +78,7 @@ enum In {
         format: Option<String>,
     },
     SetTag { tag: String },
+    SetAvatar { avatar: String },
     Friends {},
     FriendAdd { tag: String },
     FriendAccept { user: String },
@@ -448,7 +449,7 @@ pub(crate) async fn me_json(c: &impl ConnectionTrait, sub: i64, me: i64, rules: 
     let a = db::account_by_id(c, me).await?.ok_or_else(|| not_found("account"))?;
     let rules = rules.with_format(&rules.format).unwrap_or_else(|| rules.clone()); // no format: the default one
     let s = db::standing(c, sub, me, &rules.ladder_key(), &rules.ladder).await?;
-    Ok(json!({"user": a.name, "tag": a.tag, "rank": rank_json(c, &s).await?, "arena": arena_json(c, sub, me, &rules.rules_hash).await?,
+    Ok(json!({"user": a.name, "tag": a.tag, "avatar": db::avatar(&a), "rank": rank_json(c, &s).await?, "arena": arena_json(c, sub, me, &rules.rules_hash).await?,
               "season": ranked::season_name(s.season), "pack": rules.rules_hash, "format": rules.format}))
 }
 
@@ -465,12 +466,12 @@ async fn friends_json(app: &AppRef, me: i64) -> Result<Value, E> {
     blocks.sort_by_key(|a| db::tag(a).to_lowercase());
     let hub = app.hub();
     // (other players are known by their tags: "user" is the tag too, the name stays private)
-    let plain = |l: &[Account]| l.iter().map(|a| json!({"user": db::tag(a), "tag": db::tag(a)})).collect::<Vec<_>>();
+    let plain = |l: &[Account]| l.iter().map(|a| json!({"user": db::tag(a), "tag": db::tag(a), "avatar": db::avatar(a)})).collect::<Vec<_>>();
     let list: Vec<Value> = friends
         .iter()
         .map(|a| {
             let game = hub.in_game.get(&a.id).and_then(|(g, _)| Some(json!({"game": g, "mode": hub.games.get(g)?.mode})));
-            json!({"user": db::tag(a), "tag": db::tag(a), "online": hub.conns.contains_key(&a.id), "status": hub.status(a.id), "in_game": game,
+            json!({"user": db::tag(a), "tag": db::tag(a), "avatar": db::avatar(a), "online": hub.conns.contains_key(&a.id), "status": hub.status(a.id), "in_game": game,
                    "last_seen": a.last_seen})
         })
         .collect();
@@ -519,7 +520,7 @@ async fn chats_json(app: &AppRef, sub: i64, me: i64) -> Result<Value, E> {
         .map(|a| {
             let l = last.get(&a.id);
             let lj = l.map(|m| json!({"from": if m.src == me { my_tag.clone() } else { db::tag(a) }, "text": m.text, "at": m.at}));
-            (l.map_or(-1, |m| m.id), json!({"with": db::tag(a), "tag": db::tag(a), "online": hub.conns.contains_key(&a.id),
+            (l.map_or(-1, |m| m.id), json!({"with": db::tag(a), "tag": db::tag(a), "avatar": db::avatar(a), "online": hub.conns.contains_key(&a.id),
                    "status": hub.status(a.id), "last_seen": a.last_seen, "last": lj, "unread": unread.get(&a.id).copied().unwrap_or(0)}))
         })
         .collect();
@@ -991,6 +992,16 @@ impl Session {
                 }
                 self.send_me(me).await
             }
+            In::SetAvatar { avatar } => {
+                if !db::AVATARS.contains(&avatar.as_str()) {
+                    return Err(e("bad_avatar", "No such picture"));
+                }
+                db::set_avatar(db, me, &avatar).await?;
+                for f in friend_ids(db, me).await? {
+                    push_friends(&app, f).await;
+                }
+                self.send_me(me).await
+            }
             In::Friends {} => self.ok(friends_json(&app, me).await?),
             In::FriendAdd { tag } => {
                 let tx = db.begin().await?;
@@ -1397,6 +1408,7 @@ impl Session {
         }
         db::touch(db, id).await?;
         let acc = db::account_by_id(db, id).await?.ok_or_else(|| not_found("account"))?;
+        db::fill_avatar(db, &acc).await?;
         let (name, tag) = (acc.name.clone(), db::tag(&acc));
         let rules = packs::playable(&self.app, self.sub, None, None).await.map(|r| r.0).unwrap_or_else(|_| GameRules::classic());
         let me = me_json(db, self.sub, id, &rules).await?;

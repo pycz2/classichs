@@ -113,9 +113,9 @@ func refresh() -> void:
 		_empty(tr("No games on this server yet"), tr("Your games played here appear in this list."), false)
 
 
-## What a row shows: {names, heroes, me, winner, mode, pack, ended, turns}.
+## What a row shows: {names, avatars, heroes, me, winner, mode, pack, ended, turns}.
 static func _summary(r: Replay) -> Dictionary:
-	return {"names": [r.name(0), r.name(1)], "heroes": [r.hero(0), r.hero(1)], "me": r.me(), "winner": r.winner(),
+	return {"names": [r.name(0), r.name(1)], "avatars": [r.avatar(0), r.avatar(1)], "heroes": [r.hero(0), r.hero(1)], "me": r.me(), "winner": r.winner(),
 		"mode": str(r.data.get("mode", "")), "pack": str(r.data.get("pack_name", "")), "ended": int(r.data.get("ended", 0)),
 		"turns": int(r.data.get("result", {}).get("turns", 0))}
 
@@ -123,7 +123,9 @@ static func _summary(r: Replay) -> Dictionary:
 static func _server_summary(e: Dictionary) -> Dictionary:
 	var names = e.get("players", ["", ""])
 	var heroes = e.get("heroes", ["", ""])
+	var avatars = e.get("avatars", ["", ""])
 	return {"names": names if names is Array and names.size() == 2 else ["", str(e.get("opponent", ""))],
+		"avatars": avatars if avatars is Array and avatars.size() == 2 else ["", ""],
 		"heroes": heroes if heroes is Array and heroes.size() == 2 else ["", ""], "me": int(e.get("you", 0)),
 		"winner": int(e.get("winner", int(e.get("you", 0)) if e.get("won", false) else -2)), "mode": str(e.get("mode", "")),
 		"pack": str(e.get("pack_name", "")), "ended": int(e.get("ended", 0)), "turns": int(e.get("turns", 0))}
@@ -149,6 +151,11 @@ func _row(s: Dictionary, on_watch: Callable, on_export: Callable, missing := "")
 		face.size = Vector2(72, 72)
 		face.won = s.winner == p
 		faces.add_child(face)
+		var av := Avatar.node(str(s.names[p]), 30, str(s.get("avatars", ["", ""])[p]))  # the player's picture on the hero's corner
+		av.name = "Avatar%d" % p
+		av.position = face.position + Vector2(-2 if face.position.x == 0 else 44, 44)  # (the outer corners: the swords sit between)
+		av.visible = av.card != ""
+		faces.add_child(av)
 	var vs := IconView.new()  # crossed swords between the two
 	vs.kind = "swords"
 	vs.position = Vector2(66, 22)

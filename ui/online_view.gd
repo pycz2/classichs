@@ -87,6 +87,13 @@ func _ready() -> void:
 	next.custom_minimum_size = Vector2(200, 52)
 	next.pressed.connect(show_stage.bind("kind"))
 	row.add_child(next)
+	# the picture the opponent sees by the name
+	var pic_title := Palette.label(tr("Your picture"), 22, Palette.ATTACK)
+	pic_title.position = Vector2(140, 214)
+	_stages.name.add_child(pic_title)
+	var pics := Avatar.picker(Profile.load_avatar(), Profile.save_avatar, 60, 10)
+	pics.position = Vector2(140, 252)
+	_stages.name.add_child(pics)
 	# a normal game or the Arena
 	var kinds := HBoxContainer.new()
 	kinds.position = Vector2(140, 150)

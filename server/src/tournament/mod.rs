@@ -315,6 +315,15 @@ async fn names(c: &impl ConnectionTrait, ids: impl IntoIterator<Item = i64>, pub
     Ok(crate::ws::accounts_in_order(c, &ids).await?.into_iter().map(|a| (a.id, if public { crate::db::tag(&a) } else { a.name })).collect())
 }
 
+/// The accounts' pictures by their tags (`db::avatar`): `{tag: card id}`, the `avatars` of what players get.
+async fn avatars(c: &impl ConnectionTrait, ids: impl IntoIterator<Item = i64>) -> Res<Value> {
+    let mut ids: Vec<i64> = ids.into_iter().collect();
+    ids.sort_unstable();
+    ids.dedup();
+    let accs = crate::ws::accounts_in_order(c, &ids).await?;
+    Ok(Value::Object(accs.iter().map(|a| (crate::db::tag(a), json!(crate::db::avatar(a)))).collect()))
+}
+
 async fn pack_name(app: &AppRef, hash: &str) -> String {
     packs::rules_for(app, hash).await.map(|r| packs::short_name(&r)).unwrap_or_default()
 }
@@ -375,6 +384,9 @@ async fn full_json(app: &AppRef, t: &T, viewer: Option<i64>) -> Res<Value> {
         "remove_bots": creator && joinable,
     });
     let mut v = summary(&t.t, t.es.len(), mine, &name(Some(t.t.creator)).unwrap_or_default(), &pack_name(app, &t.t.pack).await);
+    if viewer.is_some() {
+        v["avatars"] = avatars(&app.db, t.es.iter().map(|e| e.account).chain([t.t.creator])).await?;
+    }
     if creator && joinable {
         v["bots_free"] = bots::free_json(t.t.max_players - t.es.len() as i64);
     }
@@ -1254,7 +1266,8 @@ async fn list(app: &AppRef, sub: i64, me: i64, tab: &str, pack: Option<&str>) ->
         }
         list.push(v);
     }
-    send(app, me, json!({"t": "t_list", "tab": tab, "pack": pack, "list": list}));
+    let avatars = avatars(&app.db, rows.iter().map(|r| r.creator).chain(es.iter().filter(|e| e.place == 1).map(|e| e.account))).await?;
+    send(app, me, json!({"t": "t_list", "tab": tab, "pack": pack, "list": list, "avatars": avatars}));
     Ok(())
 }
 

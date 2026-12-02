@@ -24,6 +24,12 @@ var you := 0
 var rejoin := false
 var player_name := ""
 var remote_name := ""
+## The players' pictures (Avatar.LIST, "" = not known) and, in a ranked game, their ranks ({rank, stars, legend};
+## {} = none): the `match` message's `avatar`, `rank` and its opponent's.
+var player_avatar := ""
+var remote_avatar := ""
+var player_rank := {}
+var remote_rank := {}
 var deck: Deck
 var match_: Match
 ## Why the session ended: "left", "connection", "desync" (the server's game differs).
@@ -52,6 +58,11 @@ func setup(p_link: Object, msg: Dictionary, p_name: String, d: Deck) -> void:
 	var opp = msg.get("opponent", {})
 	remote_name = Profile.clean(str(opp.get("user", ""))) if opp is Dictionary else ""
 	player_name = Profile.clean(p_name)
+	opp = opp if opp is Dictionary else {}
+	remote_avatar = str(opp.avatar) if Avatar.valid(opp.get("avatar")) else Avatar.of(remote_name)
+	player_avatar = str(msg.avatar) if Avatar.valid(msg.get("avatar")) else Avatar.of(player_name)
+	remote_rank = opp.rank if opp.get("rank") is Dictionary else {}
+	player_rank = msg.rank if msg.get("rank") is Dictionary else {}
 	deck = d
 	_want_pack = str(msg.get("pack", ""))
 	_use_pack()
