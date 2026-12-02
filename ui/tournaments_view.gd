@@ -351,10 +351,8 @@ func _clear() -> void:
 func _keep_scroll(s: ScrollContainer) -> void:
 	if _scroll_keep.has(s.name):
 		var v: Vector2 = _scroll_keep[s.name]
-		(func():
-			if is_instance_valid(s):
-				s.scroll_horizontal = int(v.x)
-				s.scroll_vertical = int(v.y)).call_deferred()
+		s.set_deferred("scroll_horizontal", int(v.x))  # (skipped when the page is gone before: no freed capture)
+		s.set_deferred("scroll_vertical", int(v.y))
 
 
 func _btn(text: String, id: String, fn: Callable, w := 200.0, h := 52.0, parent: Control = null) -> Button:
