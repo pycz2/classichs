@@ -1291,13 +1291,13 @@ func _layout_side(p: int, own: bool, want: Dictionary) -> void:
 	if weapon:
 		want[weapon.id] = {"kind": "weapon", "pos": hero_pos + Vector2(-100, 30)}
 	var secrets: Array = _ents(_stage.secrets[p]) if staged else pl.secrets
-	for i in secrets.size():  # on a half circle along the portrait's round top, both sides
+	for i in secrets.size():  # on a half circle along the portrait's round top, both sides; over the hero (z 1: a new hero comes later)
 		var a := deg_to_rad(-90.0 + (i - (secrets.size() - 1) / 2.0) * 26.0)
 		var at := hero_pos + Vector2(65, 66) + Vector2(cos(a) * 78.0, sin(a) * 62.0)  # (round the portrait's round top, a bit flattened: clear of the minions)
 		if KeywordTips.keywords_of(secrets[i].card_id).has("QUEST"):  # a Quest: in sight of both, with its progress
-			want[secrets[i].id] = {"kind": "quest", "pos": at - Vector2(24, 24)}
+			want[secrets[i].id] = {"kind": "quest", "pos": at - Vector2(24, 24), "z": 1}
 		else:
-			want[secrets[i].id] = {"kind": "secret", "pos": at - Vector2(18, 18), "hide": not own and not full_view}
+			want[secrets[i].id] = {"kind": "secret", "pos": at - Vector2(18, 18), "hide": not own and not full_view, "z": 1}
 	var board: Array = _ents(_stage.board[p]) if staged else pl.board.duplicate()
 	var placed := _placed.duplicate() if own else {}  # minions put down: they stand in their places
 	if own and _placing() >= 0:  # (one waiting for its Battlecry target too)

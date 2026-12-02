@@ -235,6 +235,16 @@ func test_a_changed_hand_card_grows_and_shrinks_back() -> void:
 	v.free()
 
 
+## A new hero (Valeera the Hollow, a Death Knight) comes after the Secrets' and Quests' views: they stay on top of it.
+func test_secrets_stay_over_a_new_hero() -> void:
+	var v := _view({"hero": "HERO_08", "secrets": [EXPLOSIVE]})
+	var hero: EntityView = v._views[v.g.hero(0).id]
+	var secret: EntityView = v._views[v.g.players[0].secrets[0].id]
+	hero.get_parent().move_child(hero, -1)  # (made later: last among the views)
+	check(secret.z_index > hero.z_index, "the Secret over the hero")
+	v.free()
+
+
 func test_a_joust_shows_both_cards_with_their_owners() -> void:
 	var v := _view({"hero": "HERO_08"})
 	var shown := v._joust_cards({"type": "joust", "player": 1, "card": YETI, "foe_card": H.WISP, "won": true})
