@@ -679,7 +679,7 @@ func test_page_icons_chat_players_and_stages() -> void:
 	eq(str(col.get_child(col.get_child_count() - 1).name), "Players", "the players at the left, under the other blocks")
 	var steps := TournamentsView.Timeline.steps(v.page)
 	eq(steps.size(), 3, "the lock, the draw, the start")
-	check(str(steps[0][2]).contains("Decklists open"), "open decklists: at the lock")
+	check(steps[0][2].has("Decklists open: everyone sees every deck"), "open decklists: at the lock")
 	_press(v, "CancelT")
 	eq((v.find_child("CancelSure", true, false) as Label).text, "Sure? Press again", "Cancel asks once more")
 	_press(v, "Tab_bracket")

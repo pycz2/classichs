@@ -1506,7 +1506,7 @@ func _segment(k: String, items: Array, fixed := false) -> HFlowContainer:
 			ic.position = Vector2(10, 12)
 			b.add_child(ic)
 			var sp := b.get_theme_font("font").get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-			b.text = " ".repeat(ceili(30.0 / maxf(sp, 1.0))) + str(it[1])
+			b.text = " ".repeat(ceili(36.0 / maxf(sp, 1.0))) + str(it[1])
 			b.tooltip_text = str(it[1])
 	return row
 
@@ -1737,7 +1737,7 @@ class ListRow:
 		draw_style_box(Palette.box(Color(0.1, 0.07, 0.045, 0.94) if not is_hovered() else Color(0.15, 0.1, 0.06, 0.96), 12,
 			Palette.SELECTED if joined else Color("6b5320"), 3 if joined else 2), r)
 		TournamentsView.Trophy.cup(self, Vector2(52, 52), 30, TournamentsView.status_color(str(e.get("status", ""))))
-		DeckTiles.text(self, Vector2(100, 38), str(e.get("name", "")), 24, Palette.ATTACK, minf(620, size.x - 330))
+		DeckTiles.text(self, Vector2(100, 38), str(e.get("name", "")), 24, Palette.ATTACK, minf(620, size.x - (460.0 if joined else 330.0)))
 		var by := TournamentsView._tr("by %s") % str(e.get("creator", "")) + "  ·  " + TournamentsView.pack_title(e)
 		DeckTiles.text(self, Vector2(100, 64), by, 16, Palette.MUTED, minf(620, size.x - 330))
 		var x := 100.0
@@ -1747,13 +1747,14 @@ class ListRow:
 		x = TournamentsView.pill(self, Vector2(x, 72), TournamentsView.format_name(e), Color("c9a74a"), 14, false, TournamentIcons.format_kind(e)) + 8
 		x = TournamentsView.pill(self, Vector2(x, 72), TournamentsView.series_name(e), Color("c9a74a"), 14, false, str(TournamentsView.opt(e, "series", "conquest"))) + 8
 		x = TournamentsView.pill(self, Vector2(x, 72), TournamentsView._tr("%d / %d players") % [TournamentBracket.n(e.get("entrants")), TournamentBracket.n(e.get("max_players"))], Color("9fc4e8"), 14, false, "players") + 8
-		if joined:
-			TournamentsView.pill(self, Vector2(x, 72), TournamentsView._tr("You are in"), Palette.SELECTED, 14, true)
 		var st := str(e.get("status", ""))
 		var f := get_theme_font("font", "Label")
 		var badge := TournamentsView.status_name(st)
 		var bw := f.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 22
 		TournamentsView.pill(self, Vector2(size.x - 20 - bw, 14), badge, TournamentsView.status_color(st), 17, true)
+		if joined:  # (left of the status: the chips below are full)
+			var yin := TournamentsView._tr("You are in")
+			TournamentsView.pill(self, Vector2(size.x - 30 - bw - f.get_string_size(yin, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x - 22, 14), yin, Palette.SELECTED, 17, true)
 		var start := int(e.get("start_at", 0))
 		var when := TournamentsView.local_text(start)
 		if st != "running":
@@ -1971,15 +1972,16 @@ class Trophy:
 		ci.draw_rect(Rect2(c + Vector2(-8, 10) * s, Vector2(16, 4) * s), col)
 
 
-## When things happen: each stage on a line with its time and a live countdown to it (the passed ones lit): the
-## lock at T−10 min (rules, decks and the start frozen; open decklists shown; too few players: closed), the draw at
-## T−1 min (joining ends; an Arena tournament's drafts end), the start, then each round (played one after another).
+## When things happen: each stage with its time and a live countdown to it (the passed ones lit), and what it brings,
+## a line each: the lock at T−10 min (rules, decks and the start frozen; open decklists shown; too few players:
+## closed), the draw at T−1 min (joining ends; an Arena tournament's drafts end), the start, then each round (played
+## one after another, no time of their own).
 class Timeline:
 	extends Control
 	var t := {}
 	var _second := 0
 
-	## [time ms (0: no fixed time), title, line] of the stages.
+	## [time ms (0: no fixed time), title, [lines]] of the stages.
 	static func steps(t: Dictionary) -> Array:
 		var start := int(TournamentsView.opt(t, "start_at", 0))
 		var lock := [TournamentsView._tr("Rules, decks and the start are frozen")]
@@ -1989,9 +1991,9 @@ class Timeline:
 		var draw := [TournamentsView._tr("The bracket is drawn; joining and leaving close")]
 		if TournamentsView.is_arena(t):
 			draw.append(TournamentsView._tr("Drafting ends: unfinished drafts are finished at random"))
-		var out := [[start - TournamentsView.LOCK_MS, TournamentsView._tr("Locked in"), " · ".join(lock)],
-			[start - TournamentsView.SEED_MS, TournamentsView._tr("Seeded"), " · ".join(draw)],
-			[start, TournamentsView._tr("Start"), TournamentsView._tr("The first matches begin")]]
+		var out := [[start - TournamentsView.LOCK_MS, TournamentsView._tr("Locked in"), lock],
+			[start - TournamentsView.SEED_MS, TournamentsView._tr("Seeded"), draw],
+			[start, TournamentsView._tr("Start"), [TournamentsView._tr("The first matches begin")]]]
 		var rounds := int(TournamentsView.opt(t, "round", 0))
 		var planned := maxi(rounds, int(TournamentsView.opt(t, "rounds", 0)) if str(t.get("format", "")) == "swiss" else 0)
 		var now_round := 0
@@ -2000,11 +2002,18 @@ class Timeline:
 				now_round = maxi(now_round, int(m.get("round", 0)))
 		for r in range(2, planned + 1):
 			var when := TournamentsView._tr("Being played") if r == now_round else (TournamentsView._tr("Played") if r < now_round or str(t.get("status", "")) == "finished" else TournamentsView._tr("When the round before it ends"))
-			out.append([0, TournamentsView._tr("Round %d") % r, when])
+			out.append([0, TournamentsView._tr("Round %d") % r, [when]])
 		return out
 
+	## A stage's height: its title and its lines.
+	static func step_height(st: Array) -> float:
+		return 34.0 + 20.0 * (st[2] as Array).size()
+
 	static func height(t: Dictionary) -> float:
-		return steps(t).size() * 64.0 + 10
+		var h := 10.0
+		for st in steps(t):
+			h += step_height(st)
+		return h
 
 	func _process(_d: float) -> void:
 		var s := TournamentsView.now_ms() / 1000
@@ -2014,17 +2023,19 @@ class Timeline:
 
 	func _draw() -> void:
 		var now := TournamentsView.now_ms()
-		var st_all := steps(t)
+		var all := steps(t)
 		var x := 20.0
-		var y0 := 22.0
-		var gap := 64.0
-		draw_line(Vector2(x, y0), Vector2(x, y0 + gap * (st_all.size() - 1)), Color(0.5, 0.42, 0.3), 3)
+		var y := 22.0
 		var f := get_theme_font("font", "Label")
-		for i in st_all.size():
-			var st: Array = st_all[i]
+		var last := y
+		for i in all.size():
+			last = y
+			y += step_height(all[i]) if i < all.size() - 1 else 0.0
+		draw_line(Vector2(x, 22.0), Vector2(x, last), Color(0.5, 0.42, 0.3), 3)
+		y = 22.0
+		for st: Array in all:
 			var at := int(st[0])
 			var done: bool = at > 0 and now >= at
-			var y := y0 + gap * i
 			draw_circle(Vector2(x, y), 10, Palette.SELECTED if done else Color(0.3, 0.25, 0.18))
 			draw_arc(Vector2(x, y), 10, 0, TAU, 20, Palette.ATTACK, 2, true)
 			var head := (TournamentsView.local_text(at).right(5) + "  " if at > 0 else "") + str(st[1])
@@ -2033,7 +2044,11 @@ class Timeline:
 				var left := TournamentsView._tr("in %s") % TournamentsView.left_text(at - now) if not done else TournamentsView._tr("done")
 				var lw := f.get_string_size(left, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 				DeckTiles.text(self, Vector2(size.x - 8 - lw, y + 6), left, 18, Palette.MUTED if done else Palette.SELECTED)
-			DeckTiles.text(self, Vector2(x + 24, y + 28), str(st[2]), 14, Palette.MUTED, size.x - 50)
+			var ly := y + 28
+			for line in st[2]:
+				DeckTiles.text(self, Vector2(x + 24, ly), str(line), 14, Palette.MUTED, size.x - 40)
+				ly += 20
+			y += step_height(st)
 
 
 ## The top three on steps: the winner in the middle on the highest, gold, silver and bronze.
