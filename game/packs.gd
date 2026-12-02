@@ -602,3 +602,54 @@ static func picture(name: String) -> Texture2D:
 		var f = p.manifest.get(name) if name in ["logo", "card_back"] else p.find("ui", name, Pack.IMAGE_EXT)
 		_pictures[key] = p.texture(f) if f is String and f != "" else null
 	return _pictures[key]
+
+
+## The views of the active version's era and every earlier era (format.md §13: the versions' `era`, oldest first),
+## one per era (its last version up to the active one; the active one for its own era): a match's boards and music
+## come from their looks (§14). [the pack] for a pack without versions.
+static func era_views() -> Array:
+	var p := active()
+	if p == null:
+		return []
+	if _eras.get("of") != p:  # (a new version view: another version, another game, the packs scanned again)
+		var last := {}  # era -> its last version up to the active one
+		for v in (p.versions() if p.version_id != "" else []):
+			last[str(v.get("era", ""))] = str(v.get("id", ""))
+			if str(v.get("id", "")) == p.version_id:
+				break
+		_eras = {"of": p, "views": last.values().map(func(vid: String): return p if vid == p.version_id else p.whole().version_view(vid))}
+		if _eras.views.is_empty():
+			_eras.views = [p]
+	return _eras.views
+
+
+static var _eras := {}  # era_views(): {of: the active pack, views}
+
+
+## Which stored file a file of p is ("<pack file>|<stored path>"; "" when p has none): the same for every view
+## that reads it (an era's look, the shared top, an extension's), another for the same path in another era's look.
+static func stored(p: Pack, file: String) -> String:
+	var at := p._from(file) if file != "" else []
+	return "%s|%s" % [at[0].path, at[0]._files[at[1]]] if not at.is_empty() else ""
+static var _board: Texture2D  # the board board() gave last
+
+
+## A match's board: at random from the boards (ui/board.*) of the active version's era and every earlier era
+## (era_views), each picture once; `none` when they have none. keep: the one given last (the same match's table
+## built again: a replay's seek).
+static func board(none: Texture2D = null, keep := false) -> Texture2D:
+	if keep and _board:
+		return _board
+	var all := {}  # the stored file -> [the view, its path there]
+	for v: Pack in era_views():
+		var f := v.find("ui", "board", Pack.IMAGE_EXT)
+		if f != "":
+			all[stored(v, f)] = [v, f]
+	if all.is_empty():
+		_board = null
+		return none
+	var key: String = all.keys().pick_random()
+	if not _pictures.has(key):
+		_pictures[key] = all[key][0].texture(all[key][1])
+	_board = _pictures[key]
+	return _board if _board else none

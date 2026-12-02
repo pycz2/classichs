@@ -1,7 +1,7 @@
 extends TestCase
 ## A pack whose music set has the optional tracks (the owner's local packs: tools/fetch_original_music.py +
-## tools/pack.py --music-set original=…): the mulligan's track, then the battle playlist, the result's jingle once,
-## the Arena's track. A set without them (the generated one) keeps today's music.
+## tools/pack.py --music-set original=…): the mulligan's track, then the battle playlist, the result's jingle once
+## (then the battle playlist again), the Arena's track. A set without them (the generated one) keeps today's music.
 
 var _pack: Pack
 var _sound: Sound
@@ -91,7 +91,7 @@ func test_mulligan_then_the_battle_playlist_then_the_jingle_once() -> void:
 	Sound.music("victory")
 	eq(_sound.music_file, "victory", "the victory jingle in place of the battle music")
 	_sound._music.finished.emit()
-	eq(_sound.music_file, "victory", "once: no next battle track")
+	check(_sound.music_file in Sound.battle_tracks(), "once, then the battle music again: " + _sound.music_file)
 	Sound.music("arena")
 	eq(_sound.music_file, "arena", "the Arena's track")
 	Sound.music("menu")

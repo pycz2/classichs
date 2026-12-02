@@ -176,7 +176,7 @@ func _ready() -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	var board := TextureRect.new()  # the game's board (Classic's: on a tavern table), else the client's backdrop
-	board.texture = Packs.picture("board") if Packs.picture("board") else Palette.shell_picture()
+	board.texture = Packs.board(Palette.shell_picture(), replay)  # (of its era or an earlier one; a replay's seek keeps it)
 	board.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	board.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
