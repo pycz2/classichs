@@ -1298,3 +1298,47 @@ async fn replays_of_finished_games() {
     eve.send(json!({"t": "replays"})).await;
     assert_eq!(eve.want("replays").await["list"], json!([]));
 }
+
+/// Player pictures (0.78): a random one at registration, `set_avatar` changes it (only to one of the list), an
+/// account without one (made before) gets one at its next login; friends and a ranked game's `match` carry them,
+/// and a ranked `match` both players' ranks.
+#[tokio::test]
+async fn avatars_and_ranks_in_ranked_matches() {
+    let (addr, app) = server(std_server()).await;
+    let mut a = C::register(addr, "Ava").await;
+    let b = C::register(addr, "Boris").await;
+    a.send(json!({"t": "me"})).await;
+    let mine = a.want("me").await["me"]["avatar"].as_str().unwrap().to_string();
+    assert!(db::AVATARS.contains(&mine.as_str()), "{mine}");
+    a.send(json!({"t": "set_avatar", "avatar": "EX1_116"})).await;
+    assert_eq!(a.want("error").await["code"], "bad_avatar");
+    a.send(json!({"t": "set_avatar", "avatar": "VAN_EX1_116"})).await;
+    assert_eq!(a.want("me").await["me"]["avatar"], "VAN_EX1_116");
+
+    // an account of before 0.78: none until its login
+    let id = db::account_by_name(&app.db, "Boris").await.unwrap().unwrap().id;
+    db::set_avatar(&app.db, id, "").await.unwrap();
+    drop(b);
+    let mut b = C::connect(addr).await;
+    b.send(json!({"t": "login", "user": "Boris", "password": "password123"})).await;
+    let got = b.want("auth").await["me"]["avatar"].as_str().unwrap().to_string();
+    assert!(db::AVATARS.contains(&got.as_str()), "{got}");
+    assert_eq!(db::account_by_name(&app.db, "Boris").await.unwrap().unwrap().avatar, got, "kept");
+
+    a.send(json!({"t": "friend_add", "tag": "Boris"})).await;
+    a.want("friends").await;
+    assert_eq!(b.want("friends").await["requests_in"][0]["avatar"], "VAN_EX1_116");
+    b.send(json!({"t": "friend_accept", "user": "Ava"})).await;
+    assert_eq!(b.want("friends").await["list"][0]["avatar"], "VAN_EX1_116");
+
+    a.send(json!({"t": "queue", "mode": "ranked", "deck": deck("MAGE")})).await;
+    a.want("queued").await;
+    b.send(json!({"t": "queue", "mode": "ranked", "deck": deck("WARRIOR")})).await;
+    b.want("queued").await;
+    let ma = a.want("match").await;
+    let mb = b.want("match").await;
+    assert_eq!((ma["avatar"].as_str(), ma["opponent"]["avatar"].as_str()), (Some("VAN_EX1_116"), Some(got.as_str())));
+    assert_eq!(mb["opponent"]["avatar"], "VAN_EX1_116");
+    assert_eq!((ma["rank"]["rank"].as_i64(), ma["opponent"]["rank"]["rank"].as_i64()), (Some(25), Some(25)));
+    assert_eq!(mb["opponent"]["rank"]["rank"], 25);
+}

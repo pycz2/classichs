@@ -450,7 +450,7 @@ Full details: the design doc.
   gets `match {…, rejoin: true}` and a fresh `state`). Keep the token: `resume` is
   the normal way back in (after a restart too); it is valid 30 days and every
   `resume` renews it (the same token comes back). `me {pack?, format?}` → `me {me}`;
-  `me = {user, tag, rank: {rank, stars, legend, streak}, arena, season, pack, format}`: the rank in
+  `me = {user, tag, avatar, rank: {rank, stars, legend, streak}, arena, season, pack, format}`: the rank in
   that game and format (`pack`: a rules_hash; none: the default game; `auth` gives the default's), rank
   0 = Legend, `legend` = its number.
 - Names and tags: the account name (`user` of `register`/`login`, `me.user`) is private. Every account has a
@@ -459,6 +459,14 @@ Full details: the design doc.
   `from`, `with`, `to`, `by`, `opponent`, tournament entrants and matches, chats, spectating, replays), and the
   messages that name a player take the tag (`friend_accept {user}`, `msg {to}`, `invite {to}`,
   `spectate {user}`…); what is about the player himself carries his own tag (`me.tag`). The admin panel shows both.
+- Pictures (0.78): every account has an `avatar`, one of 20 classic legendaries' card ids (`db::AVATARS`, the
+  client's `Avatar.LIST`; each client draws the card's art from its own art set). A new account gets a random
+  one; an account of before 0.78 gets one at its first login (until then, and for bots, one by its id).
+  `set_avatar {avatar}` → `me` (another id: `error bad_avatar`), the friends get `friends` again. Players come
+  with their pictures: `avatar` beside the tag in `me`, `friends` (every list), `chats`, chat messages, ladder
+  rows and `match` (`avatar` = mine, `opponent.avatar`); `avatars` by seat beside `players` in `spectating`
+  and `replays`, `players[].avatar` in a replay's data; `avatars: {tag: avatar}` in `tournament` (the
+  entrants and the creator) and `t_list` (the creators and winners). An older client ignores them.
 - Ladders: `ladder {pack?, format?, mode?: "ranked" | "arena", offset?}` → `ladder {mode, pack, format, season,
   total, offset, page (50), list, me, top, min_runs}`: a page of the public ladder of that game (and format),
   without `offset` the page around the player; `me` = his row (null: not on it); `top` = the Top 100 Legends
@@ -511,7 +519,9 @@ Full details: the design doc.
   (none, as before 0.78: the account's only run, else the default game's); `me {pack}` carries
   that version's run. A run whose pack left the server answers `error pack` (retire it).
 - Games (the server holds the game; seats are 0 and 1, who goes first is random):
-  - S→C `match {game, mode, opponent: {user, tag}, you: 0|1, pack, rejoin?: true}` (`pack`: the game's rules_hash).
+  - S→C `match {game, mode, opponent: {user, tag, avatar, rank?}, you: 0|1, pack, avatar, rank?, rejoin?: true}`
+    (`pack`: the game's rules_hash; `rank`, `opponent.rank`: a ranked game's ranks at its start, `{rank, stars,
+    legend, streak}` as in `me`, shown by the names).
   - S→C `state {game, view, events, result}` to both players after the start (the
     opening draws) and after every applied action: `view` = the engine's `snapshot`
     for that player, `events` = that action's engine events for that player (a card shuffled into a deck keeps
@@ -538,7 +548,8 @@ Full details: the design doc.
 - Spectators (module `spectate`): a friend's entry in `friends` carries `in_game: {game,
   mode}` (null when not in a game). `spectate {user}` (friends only: `error not_friends`;
   `error not_in_game`; `error spectate` when the game has 20 spectators or the asker plays
-  one) → `spectating {game, mode, pack, players: [n0, n1], seat, full, elapsed}` (elapsed: the
+  one) → `spectating {game, mode, pack, players: [n0, n1], avatars: [a0, a1], ranks: [r0, r1] (a ranked game's,
+  else nulls), seat, full, elapsed}` (elapsed: the
   seconds the game has run, for the spectator's match clock) and at once a
   `spectate_state {game, view, events: [], result}` with the current view, then one after every
   change (the shape of `state`). `full: false`: the view of the friend's seat (the friend's
@@ -692,7 +703,7 @@ The tournaments list's common chat (channel `tournaments`; a game version's list
   (the sender too, if subscribed) gets `chat_msg {channel, msg}`. A closed chat: `error chat_closed`.
 - `chat_delete {id}` (a moderator: `chats.moderate`, else `error forbidden`): the row stays, its
   text is hidden; every subscriber gets `chat_deleted {channel, id, by}`.
-- A msg is `{id, from, text, at (unix s), mark, deleted_by}`: `mark` "admin" (may moderate) in
+- A msg is `{id, from, text, at (unix s), avatar (the sender's), mark, deleted_by}`: `mark` "admin" (may moderate) in
   every chat, "creator" (the tournament's) in its own chat, else ""; a deleted one has `text` ""
   and `deleted_by` the moderator's name.
 - A tournament's chat opens at its creation and closes 10 minutes after its end (finished,
@@ -741,7 +752,7 @@ mulligans, choices, timeout moves, concede], result: {winner (-1 none), reason, 
 and `apply` of every action give that hash. The client's `.chsreplay` file is this JSON.
 
 - `replays {}` → `replays {list: [{game, mode, pack, pack_name, opponent, won, started, ended,
-  turns, you (the player's seat), winner (seat, -1 none), heroes, players (tags, by seat)}]}`: the player's last 50
+  turns, you (the player's seat), winner (seat, -1 none), heroes, players (tags, by seat), avatars (by seat)}]}`: the player's last 50
   games, newest first.
 - `replay {game}` → `replay {game, data}` for one who may watch it (`replays::can_view`: its
   players), else `error not_found`.
