@@ -1,11 +1,13 @@
 class_name DeckTrackerPanel
 extends Panel
 ## The deck tracker in a match, drawn like the deck builder's list: your deck
-## (cards already drawn dimmed, the chance to draw each card next) and the cards
-## the opponent played. Each section folds; the choice is saved in the settings.
+## (cards already drawn dimmed, the chance to draw each card next; known cards shuffled into it too), the cards
+## the opponent played and the known cards shuffled into the opponent's deck. Each section folds; the choice is
+## saved in the settings.
 
 ## [node prefix, title (English key), settings key, share of the height]
-const VIEWS := [["Deck", "Your deck", "tracker_deck", 3.0], ["Opponent", "Opponent played", "tracker_opp", 2.0]]
+const VIEWS := [["Deck", "Your deck", "tracker_deck", 3.0], ["Opponent", "Opponent played", "tracker_opp", 2.0],
+	["OppDeck", "Opponent's deck", "tracker_opp_deck", 1.0]]
 const SIZE := Vector2(330, 540)
 ## Where the open panel stands: left of End Turn, above the hand.
 const SPOT := Vector2(794, 50)
@@ -87,6 +89,10 @@ func update_from(g: GameView, me: int) -> void:
 	_fill("Deck", DeckTracker.deck_view(g, me).map(func(r):
 		return [r.card, r.left, r.left == 0, "%d%%" % roundi(r.chance * 100) if r.left > 0 else ""]))
 	_fill("Opponent", DeckTracker.opponent_counts(g, me).map(func(r): return [r.card, r.count, false, ""]))
+	var known := {}
+	for c in DeckTracker.shuffled_in(g, 1 - me):
+		known[c] = known.get(c, 0) + 1
+	_fill("OppDeck", known.keys().map(func(c): return [c, known[c], false, ""]))
 
 
 ## Rows of [card id ("" = a hidden Secret), copies, dimmed, chance text].

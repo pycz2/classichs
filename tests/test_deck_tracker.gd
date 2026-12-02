@@ -63,6 +63,32 @@ func _row(g: GameView, card: String) -> Dictionary:
 	return {}
 
 
+## Cards shuffled into a deck that the viewer knows (the event names them) show in that deck's tracker while
+## they are there; a card shuffled in hidden (no name) does not.
+func test_known_cards_shuffled_in_show_in_that_decks_tracker() -> void:
+	var m := _twenty()
+	var g := m.game
+	var known := {"type": "add_to_deck", "player": 0, "entity": 900, "card": "VAN_CS2_029", "by": "", "by_id": -1}
+	var hidden := {"type": "add_to_deck", "player": 0, "entity": 901, "card": "", "by": "", "by_id": -1}
+	var theirs := {"type": "to_deck", "player": 1, "entity": 902, "card": "VAN_CS2_182", "by": "", "by_id": -1}
+	g.history.append({"turn": 1, "player": 0, "action": {"type": "end_turn"}, "events": [known, hidden, theirs]})
+	g.players[0].deck_count += 2
+	eq([_row(g, "VAN_CS2_029").left, _row(g, "VAN_CS2_029").total], [1, 1], "a known card shuffled into the own deck")
+	eq(_row(g, "VAN_CS2_182").left, 2, "the hidden one adds nothing it does not know")
+	eq(DeckTracker.shuffled_in(g, 1), ["VAN_CS2_182"], "the opponent's deck: the known card shuffled in")
+	eq(DeckTracker.shuffled_in(g, 0), ["VAN_CS2_029"], "own deck")
+	var p := _panel()
+	p.update_from(g, 0)
+	eq((p.find_child("OppDeckList", true, false) as Control).get_children().map(func(t): return t.card_id), ["VAN_CS2_182"],
+		"the panel lists it under the opponent's deck")
+	check(p.find_child("Entry_VAN_CS2_029", true, false) != null, "and the own one under the own deck")
+	p.free()
+	var drawn := GameView.Ent.new()
+	drawn.set_from(902, {"card": "", "ctrl": 1, "zone": "HAND"})
+	g._ents[902] = drawn
+	eq(DeckTracker.shuffled_in(g, 1), [], "drawn: no longer in the deck")
+
+
 func test_deck_view_follows_draws() -> void:
 	var m := _twenty()
 	var g := m.game

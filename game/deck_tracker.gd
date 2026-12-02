@@ -10,14 +10,40 @@ static func _counts(ids: Array) -> Array:
 	return d.sorted_counts()
 
 
+## The deck's cards the view knows: its list, and the known cards shuffled into it later (shuffled_in).
 static func _deck_ids(g: GameView, p: int) -> Array:
-	return g.players[p].deck.map(func(e): return e.card_id)
+	var listed := {}
+	for e in g.players[p].deck:
+		listed[e.id] = true
+	var known := _shuffled(g, p)
+	return g.players[p].deck.map(func(e): return e.card_id) + known.keys().filter(func(id): return not listed.has(id)).map(func(id): return known[id])
+
+
+## Entity id -> card of the cards shuffled into player p's deck that are still there and that the viewer knows
+## (its event names the card: a card it saw; the engine leaves the name out of one it could not know).
+static func _shuffled(g: GameView, p: int) -> Dictionary:
+	var out := {}
+	for entry in g.history:
+		for ev in entry.get("events", []):
+			if ev.type in ["to_deck", "add_to_deck"] and int(ev.get("player", -1)) == p:
+				var c := HistoryText._deck_card(ev)
+				out[int(ev.entity)] = c
+	for id in out.keys():
+		var e := g.ent(id)
+		if out[id] == "" or (e != null and (e.zone != "DECK" or e.controller != p)):
+			out.erase(id)  # hidden, or no longer in that deck (drawn, played, moved)
+	return out
+
+
+## The known cards shuffled into player p's deck that are still there (the opponent's deck too).
+static func shuffled_in(g: GameView, p: int) -> Array:
+	return _shuffled(g, p).values()
 
 
 ## [{card, total, left, chance}] for the starting deck (cards put into the deck
-## later count too); chance = copies left / cards in the deck (the next draw).
+## later count too, the known ones); chance = copies left / cards in the deck (the next draw).
 static func deck_view(g: GameView, p: int) -> Array:
-	var n: int = g.players[p].deck.size()
+	var n: int = maxi(g.players[p].deck.size(), g.players[p].deck_count)
 	var left := {}
 	for r in _counts(_deck_ids(g, p)):
 		left[r[0]] = r[1]

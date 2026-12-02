@@ -1416,5 +1416,6 @@
 "Pictures and sounds": "Images et sons",
 "Pictures and sounds for %s": "Images et sons pour %s",
 "Its game is not on this device: %s": "Le jeu correspondant n’est pas sur cet appareil : %s",
-"This server does not have the game for these pictures and sounds: upload the game first": "Ce serveur n'a pas le jeu de ces images et sons : envoyez d'abord le jeu"
+"This server does not have the game for these pictures and sounds: upload the game first": "Ce serveur n'a pas le jeu de ces images et sons : envoyez d'abord le jeu",
+"Opponent's deck": "Deck de l’adversaire"
 }
