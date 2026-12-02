@@ -1241,7 +1241,8 @@ func _refresh() -> void:
 	if ready != end_turn_ready:
 		end_turn_ready = ready
 		_style_end_turn()
-	_set_end_side(my_action() or g.game_over)
+	if not _busy:  # (while a batch plays its turn step turns it: once, not back and forth with each layout)
+		_set_end_side(my_action() or g.game_over)
 	var concede := find_child("Concede", true, false) as Button
 	if concede:
 		concede.text = tr("Leave") if watching else (tr("Menu") if g.game_over else tr("Concede"))

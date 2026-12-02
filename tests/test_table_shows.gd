@@ -201,6 +201,23 @@ func test_end_turn_turns_over_with_the_turn() -> void:
 	v.free()
 
 
+## The opponent ends the turn: End Turn turns over once, with the turn's step; the batch's last layout (the
+## turn's draw still playing out) does not turn it back and forth.
+func test_end_turn_turns_over_once_when_the_opponent_ends_the_turn() -> void:
+	var v := _view({"hero": "HERO_08"})
+	v._busy = true
+	v._turn_played_out = false
+	v._set_end_side(false)
+	v._play_step({"k": "turn", "evs": [{"type": "turn_start", "player": 0, "turn": 3}], "at": 0})
+	eq(v._end_turn.get_meta("side"), "own", "the turn's step turns it")
+	v._final_refresh = true
+	v.refresh()
+	v._final_refresh = false
+	eq(v._end_turn.get_meta("side"), "own", "the batch's last layout leaves it")
+	v._busy = false
+	v.free()
+
+
 func test_a_joust_shows_both_cards_with_their_owners() -> void:
 	var v := _view({"hero": "HERO_08"})
 	var shown := v._joust_cards({"type": "joust", "player": 1, "card": YETI, "foe_card": H.WISP, "won": true})
