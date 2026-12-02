@@ -862,6 +862,7 @@ async fn games_in_a_pack_with_its_own_rules() {
     let (ga, gb) = (a.want("game_over").await, b.want("game_over").await);
     assert_eq!((ga["rank"]["rank"].as_i64(), ga["rank"]["stars"].as_i64()), (Some(3), Some(0)), "{ga}");
     assert_eq!((gb["rank"]["rank"].as_i64(), gb["rank"]["stars"].as_i64()), (Some(3), Some(1)), "{gb}");
+    assert_eq!((&ga["rank_before"], &gb["rank_before"]), (&json!({"rank": 3, "stars": 0}), &json!({"rank": 3, "stars": 0})), "the rank before the game");
     b.send(json!({"t": "me", "pack": rh})).await;
     let me = b.want("me").await["me"].clone();
     assert_eq!((me["rank"]["rank"].as_i64(), me["rank"]["stars"].as_i64(), me["pack"].as_str()), (Some(3), Some(1), Some(rh.as_str())));

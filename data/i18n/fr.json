@@ -1489,5 +1489,15 @@
 "Your decks are drafted": "Vos decks sont construits",
 "done": "passé",
 "in %s": "dans %s",
-"Opponent's deck": "Deck de l’adversaire"
+"Opponent's deck": "Deck de l’adversaire",
+"Scoreboard": "Tableau des scores",
+"To the top": "Tout en haut",
+"Legend ends here: the ranks follow": "Fin de la Légende : les rangs suivent",
+"Legend!": "Légende !",
+"Rank up!": "Rang supérieur !",
+"Rank lost": "Rang perdu",
+"A star won": "Une étoile gagnée",
+"A star lost": "Une étoile perdue",
+"Your rank stays": "Votre rang ne change pas",
+"Click or tap to continue": "Cliquez ou touchez pour continuer"
 }

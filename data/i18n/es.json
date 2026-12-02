@@ -1489,5 +1489,15 @@
 "Your decks are drafted": "Tus mazos están armados",
 "done": "hecho",
 "in %s": "en %s",
-"Opponent's deck": "Mazo del rival"
+"Opponent's deck": "Mazo del rival",
+"Scoreboard": "Marcador",
+"To the top": "Al principio",
+"Legend ends here: the ranks follow": "Aquí termina Leyenda: siguen los rangos",
+"Legend!": "¡Leyenda!",
+"Rank up!": "¡Subes de rango!",
+"Rank lost": "Rango perdido",
+"A star won": "Ganas una estrella",
+"A star lost": "Pierdes una estrella",
+"Your rank stays": "Tu rango no cambia",
+"Click or tap to continue": "Haz clic o toca para continuar"
 }

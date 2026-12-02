@@ -44,7 +44,9 @@ func test_null_tag_and_arena_after_login() -> void:
 	eq(v.stage, "lobby")
 	var who := v.find_child("PlayerName", true, false) as Label
 	eq(who.text, "anna", "no <null> tag")
-	check((v.find_child("RankLine", true, false) as Label).text.contains("25"), "the rank in the top bar")
+	var badge := v.find_child("RankLine", true, false) as RankBadge
+	check(badge.text() == "25" and badge.tooltip_text.contains("25"), "the rank under the tag: the emblem, the number and the stars")
+	check(badge.get_global_rect().end.x <= who.get_global_rect().end.x + 1 and badge.position.y > who.position.y, "right under the tag")
 	eq(v.arena, {})
 	v.link.dispatch({"t": "arena", "state": null})
 	eq(v.arena, {})

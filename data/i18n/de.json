@@ -1489,5 +1489,15 @@
 "Your decks are drafted": "Deine Decks sind gebaut",
 "done": "vorbei",
 "in %s": "in %s",
-"Opponent's deck": "Deck des Gegners"
+"Opponent's deck": "Deck des Gegners",
+"Scoreboard": "Bestenliste",
+"To the top": "Zum Anfang",
+"Legend ends here: the ranks follow": "Hier endet Legende, es folgen die Ränge",
+"Legend!": "Legende!",
+"Rank up!": "Rang aufgestiegen!",
+"Rank lost": "Rang verloren",
+"A star won": "Ein Stern gewonnen",
+"A star lost": "Ein Stern verloren",
+"Your rank stays": "Dein Rang bleibt",
+"Click or tap to continue": "Klicken oder tippen, um fortzufahren"
 }

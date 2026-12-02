@@ -1489,5 +1489,15 @@
 "Your decks are drafted": "Seus baralhos estão montados",
 "done": "feito",
 "in %s": "em %s",
-"Opponent's deck": "Deck do oponente"
+"Opponent's deck": "Deck do oponente",
+"Scoreboard": "Placar",
+"To the top": "Para o topo",
+"Legend ends here: the ranks follow": "Aqui termina a Lenda: seguem os ranques",
+"Legend!": "Lenda!",
+"Rank up!": "Subiu de ranque!",
+"Rank lost": "Ranque perdido",
+"A star won": "Uma estrela ganha",
+"A star lost": "Uma estrela perdida",
+"Your rank stays": "Seu ranque não muda",
+"Click or tap to continue": "Clique ou toque para continuar"
 }

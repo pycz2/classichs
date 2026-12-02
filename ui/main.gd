@@ -665,6 +665,9 @@ func start_server_game(msg: Dictionary, l: ServerLink = null) -> ServerSession:
 	var s := l.session(msg, l.game_deck)
 	l.add_child(s)
 	s.started.connect(func(m: Match):
+		var wait: float = screen.search_left() if screen is ServerView else 0.0
+		if wait > 0.0:  # the names' roulette stops on the opponent first
+			await get_tree().create_timer(wait).timeout
 		Packs.set_shell(false)
 		start_server_match(s, m, mode_))
 	s.failed.connect(func(reason):

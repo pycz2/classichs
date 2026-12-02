@@ -68,9 +68,12 @@ func test_ranked_page_around_me_with_my_row_lit() -> void:
 	check(mine != null and mine.get_meta("mine", false), "the player's row is lit")
 	eq(v.find_child("Row_P56", true, false).get_meta("mine", true), false, "another's is not")
 	eq((mine.find_child("Place", true, false) as Label).text, "57")
-	check((mine.find_child("Rank", true, false) as Label).text.contains("5"), "the rank")
+	var badge := mine.find_child("Rank", true, false) as RankBadge
+	check(badge.text().contains("5") and badge.tooltip_text == ServerView.rank_text(ranked_row(57, "Moon7")), "the rank: emblem, number, stars")
 	var me_text := (v.find_child("MyPlace", true, false) as Label).text
-	check(me_text.contains("57") and me_text.contains(ServerView.rank_text(ranked_row(57, "Moon7"))), "the own place on top: " + me_text)
+	check(me_text.contains("57"), "the own place on top: " + me_text)
+	eq((v.find_child("MyRank", true, false) as RankBadge).rank, ranked_row(57, "Moon7"), "and the own rank beside it")
+	check(v.find_child("LegendHead", true, false) == null and v.find_child("LegendEnd", true, false) == null, "no Legend on this page")
 	check((v.find_child("Game", true, false) as Label).text.contains("2026-11"), "the season")
 	_press(v, "Prev")
 	eq(_asked(v).get("offset"), 0, "Previous: the page before")
@@ -86,22 +89,49 @@ func test_ranked_page_around_me_with_my_row_lit() -> void:
 	_free(v)
 
 
-func test_top_100_legend_and_not_on_the_ladder() -> void:
+## One list: the Legend players first under their heading, a marker where Legend ends, then the ranks.
+func test_legend_first_and_where_it_ends() -> void:
 	var v := _view()
 	var msg := ranked(0)
 	msg.me = null
+	msg.list[0] = ranked_row(1, "Kel", 0, 0, 1.0)
+	msg.list[1] = ranked_row(2, "Zed", 0, 0, 2.0)
 	v.link.dispatch(msg)
 	eq((v.find_child("MyPlace", true, false) as Label).text, tr("You are not on this ladder yet: play a ranked game"))
 	check((v.find_child("MyPage", true, false) as Button).disabled, "no own page")
-	_press(v, "View_top")
+	check(v.find_child("View_top", true, false) == null, "no separate Top 100 Legend list")
 	var rows := v.find_child("Rows", true, false)
-	eq(rows.get_child_count(), 2, "the Top 100 Legend")
-	eq((rows.get_child(0).find_child("Rank", true, false) as Label).text, tr("Legend") + " 1", "a Legend's number")
-	eq((rows.get_child(1).find_child("Tag", true, false) as Label).text, "Zed", "by the tag")
-	check(v.find_child("Prev", true, false) == null, "no paging in the Top 100")
-	msg.top = []
+	eq(rows.get_children().slice(0, 5).map(func(c): return str(c.name)), ["LegendHead", "Row_Kel", "Row_Zed", "LegendEnd", "Row_P3"],
+		"Legend first, then the marker, then the ranks")
+	eq((rows.get_child(1).find_child("Rank", true, false) as RankBadge).text(), tr("Legend") + " 1", "a Legend's number")
+	eq((rows.get_child(2).find_child("Tag", true, false) as Label).text, "Zed", "by the tag")
+	check((v.find_child("ToTop", true, false) as Button).disabled, "already at the top")
+	_press(v, "Next")
+	v.link.dispatch(ranked(50))
+	_press(v, "ToTop")
+	eq(_asked(v).get("offset"), 0, "To the top: the first page, the Legend players")
+	msg.list = msg.list.slice(0, 2)
+	msg.total = 2.0
 	v.link.dispatch(msg)
-	check(v.find_child("Empty", true, false) != null, "no Legend yet: said so")
+	rows = v.find_child("Rows", true, false)
+	eq(rows.get_children().map(func(c): return str(c.name)), ["LegendHead", "Row_Kel", "Row_Zed"], "no marker when only Legend players are on it")
+	_free(v)
+
+
+## Tabs with icons: Ranked and Arena on top, Standard and Wild under Ranked; My place and Back are icons.
+func test_icons_for_the_tabs_my_place_and_back() -> void:
+	var v := _view()
+	for n in ["Tab_ranked", "Tab_arena"]:
+		check((v.find_child(n, true, false) as Button).icon != null, n + " has its icon")
+	for n in ["MyPage", "Back", "ToTop"]:
+		var b := v.find_child(n, true, false) as Button
+		check(b != null and b.text == "" and b.tooltip_text != "" and b.find_child("Icon", false, false) != null, n + ": an icon with a tooltip")
+	var icon := v.find_child("Back", true, false).find_child("Icon", false, false) as Control
+	check(icon.position.x > 0 and icon.position.y > 0, "Back's icon sits inside its button: %s" % icon.position)
+	var got := []
+	v.back.connect(func(): got.append("back"))
+	_press(v, "Back")
+	eq(got, ["back"])
 	_free(v)
 
 
@@ -127,8 +157,7 @@ func test_arena_tab_with_rows_not_ranked_yet() -> void:
 	eq((rows.get_child(3).find_child("Place", true, false) as Label).text, "—", "no place yet")
 	check(rows.get_child(3).get_meta("mine", false), "the player's row lit")
 	eq((v.find_child("MyPlace", true, false) as Label).text, tr("Not ranked yet: %d more runs to rank") % 3, "how many runs to a place")
-	_press(v, "View_top")
-	eq(v.find_child("Rows", true, false).get_child_count(), 2, "the Top 100: ranked players only")
+	check(v.find_child("LegendHead", true, false) == null, "no Legend in the Arena")
 	_free(v)
 
 
@@ -154,6 +183,9 @@ func test_format_of_a_version_with_both() -> void:
 	Packs.set_version(p, two)
 	var v := _view()
 	eq(_asked(v).get("format"), "standard", "Standard first")
+	var std := v.find_child("Format_standard", true, false) as Button
+	var tab := v.find_child("Tab_ranked", true, false) as Button
+	check(std.icon != null and std.global_position.y > tab.global_position.y + tab.size.y - 1, "Standard and Wild under Ranked, with icons")
 	_press(v, "Format_wild")
 	eq(_asked(v).get("format"), "wild", "Wild asked")
 	eq(v.link.saved().get("format"), "wild", "and remembered for the lobby")
