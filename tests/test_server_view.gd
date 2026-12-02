@@ -47,6 +47,17 @@ func test_null_tag_and_arena_after_login() -> void:
 	var badge := v.find_child("RankLine", true, false) as RankBadge
 	check(badge.text() == "25" and badge.tooltip_text.contains("25"), "the rank under the tag: the emblem, the number and the stars")
 	check(badge.get_global_rect().end.x <= who.get_global_rect().end.x + 1 and badge.position.y > who.position.y, "right under the tag")
+	# the top right: the Scoreboard and Log out are icons; the name, the rank, the picture and the icons apart
+	var pic := v.find_child("PlayerAvatar", true, false) as Control
+	var lad := v.find_child("Ladder", true, false) as Button
+	var out := v.find_child("Logout", true, false) as Button
+	for b: Button in [lad, out]:
+		check(b.text == "" and b.get_node_or_null("Icon") is IconView and b.tooltip_text != "", b.name + ": an icon with its tooltip")
+	var row: Array[Rect2] = [who.get_global_rect(), Rect2(pic.global_position, Vector2(50, 50)), lad.get_global_rect(), out.get_global_rect()]
+	check(badge.get_global_rect().end.x + 6 <= row[1].position.x and who.get_global_rect().end.x + 6 <= row[1].position.x, "the rank and the name clear of the picture")
+	for i in range(1, row.size() - 1):
+		check(row[i].end.x + 4 <= row[i + 1].position.x, "apart: %s, %s" % [row[i], row[i + 1]])
+	check(out.get_global_rect().end.x <= 1280, "on the screen")
 	eq(v.arena, {})
 	v.link.dispatch({"t": "arena", "state": null})
 	eq(v.arena, {})
