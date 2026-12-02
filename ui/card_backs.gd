@@ -77,11 +77,9 @@ static func draw(ci: CanvasItem, r: Rect2, back := "") -> void:
 	var k := r.size.x / 72.0  # the designs are made for a 72 px wide card
 	var c := r.get_center()
 	var pic: Texture2D = pack_texture() if back == "pack" else PICTURES.get(back, _era_pictures(Packs.active()).get(back))
-	if pic:  # a picture in a gold edge (drawn over its corners) with a faint inner line
-		ci.draw_style_box(Palette.raw_box(Color("1b140f"), int(8 * k)), r)
-		ci.draw_texture_rect(pic, r.grow(-3 * k), false)
-		ci.draw_style_box(Palette.raw_box(Color.TRANSPARENT, int(8 * k), Frames.GOLD.darkened(0.2), maxi(2, int(3 * k))), r)
-		ci.draw_style_box(Palette.raw_box(Color.TRANSPARENT, int(5 * k), Color("fff1b8", 0.35), maxi(1, int(k))), r.grow(-4 * k))
+	if pic:  # a picture (with its own painted rim) in a thin dark edge drawn over its corners
+		ci.draw_texture_rect(pic, r.grow(-2 * k), false)
+		ci.draw_style_box(Palette.raw_box(Color.TRANSPARENT, int(6 * k), Color("16110c"), maxi(2, int(2 * k))), r)
 		return
 	match back if LABELS.has(back) else DEFAULT:
 		"arcane":
