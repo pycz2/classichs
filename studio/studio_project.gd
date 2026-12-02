@@ -415,7 +415,7 @@ func remove_card(cid: String) -> void:
 				locales[lang][section].erase(cid)
 	for f in _media(cid):
 		DirAccess.remove_absolute(f)
-	set_framing(cid, 0, 0, 1)
+	set_framing_entry(cid, {})
 
 
 ## Renames a card everywhere (texts, voice lines, effect, pictures, sounds, decks, heroes' powers). "" or why it can't.
@@ -616,33 +616,68 @@ func set_art(cid: String, img: Image) -> String:
 func remove_art(cid: String) -> void:
 	if art_path(cid) != "":
 		DirAccess.remove_absolute(art_path(cid))
-	set_framing(cid, 0, 0, 1)
+	set_framing_entry(cid, {})
 
 
-## art/main/framing.json (docs/packs/format.md §7, classichs-art-framing/1's values): card id -> {x, y, zoom}.
+## art/main/framing.json (docs/packs/format.md §7, classichs-art-framing/1's values): card id -> {x, y, zoom,
+## deck_row?, hero?}.
 func framing_all() -> Dictionary:
 	var j = _json("art/%s/framing.json" % ART_SET)
 	return j if j is Dictionary else {}
 
 
-## Where a card's picture sits: (x, y, zoom), (0, 0, 1) by default.
-func framing(cid: String) -> Vector3:
+## Where a card's picture sits in a window (Art.WINDOWS; "": the general framing): (x, y, zoom); a window without
+## its own takes the general one, (0, 0, 1) by default.
+func framing(cid: String, window := "") -> Vector3:
 	var e: Dictionary = framing_all().get(cid, {})
+	e = e.get(window, e) if window != "" else e
 	return Vector3(float(e.get("x", 0)), float(e.get("y", 0)), float(e.get("zoom", 1)))
 
 
-## Moves and zooms a card's picture (x, y: -1…1, zoom: 0.5…3, as the framing tool keeps them).
-func set_framing(cid: String, x: float, y: float, zoom: float) -> void:
-	var all := framing_all()
+## Whether a card's picture has a framing of its own for a window.
+func has_framing(cid: String, window: String) -> bool:
+	return framing_all().get(cid, {}).has(window)
+
+
+## A card's whole entry of framing.json ({} when its picture is not moved anywhere).
+func framing_entry(cid: String) -> Dictionary:
+	return framing_all().get(cid, {})
+
+
+## Moves and zooms a card's picture in a window (x, y: -1…1, zoom: 0.5…3, as the framing tool keeps them); a window
+## keeps its own framing even at (0, 0, 1) (a deck row without one shows its band, a hero portrait the general one).
+func set_framing(cid: String, x: float, y: float, zoom: float, window := "") -> void:
+	var e := framing_entry(cid).duplicate()
 	x = snappedf(clampf(x, -1, 1), 0.001)
 	y = snappedf(clampf(y, -1, 1), 0.001)
 	zoom = snappedf(clampf(zoom, 0.5, 3), 0.001)
-	if is_zero_approx(x) and is_zero_approx(y) and is_equal_approx(zoom, 1):
-		if not all.has(cid):
-			return
+	var f := {"x": x, "y": y, "zoom": zoom}
+	if window != "":
+		e[window] = f
+	else:
+		for k in f:
+			e.erase(k)
+		if not (is_zero_approx(x) and is_zero_approx(y) and is_equal_approx(zoom, 1)):
+			e.merge(f)
+	set_framing_entry(cid, e)
+
+
+## Drops a window's own framing (the window takes what it takes without one).
+func drop_framing(cid: String, window: String) -> void:
+	var e := framing_entry(cid).duplicate()
+	e.erase(window)
+	set_framing_entry(cid, e)
+
+
+## Replaces a card's whole entry ({}: its picture is not moved anywhere).
+func set_framing_entry(cid: String, e: Dictionary) -> void:
+	var all := framing_all()
+	if e == all.get(cid, {}):
+		return
+	if e.is_empty():
 		all.erase(cid)
 	else:
-		all[cid] = {"x": x, "y": y, "zoom": zoom}
+		all[cid] = e
 	if all.is_empty():
 		DirAccess.remove_absolute("%s/art/%s/framing.json" % [pack_dir(), ART_SET])
 	else:

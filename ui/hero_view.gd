@@ -77,7 +77,7 @@ func _draw() -> void:
 			soft_glow(self, func(gr: float) -> PackedVector2Array: return Art.outline("arch", r.grow(1.0 + gr * 1.3)), gl)
 	draw_colored_polygon(Art.outline("arch", r.grow(5)), Frames.GOLD.darkened(0.3))
 	draw_colored_polygon(Art.outline("arch", r.grow(2)), Palette.of_class(cls).darkened(0.3))
-	Art.paint_in(self, r, s.card_id, "arch")
+	Art.paint_in(self, r, s.card_id, "arch", "hero")
 	Frames.ring(self, outline, Frames.GOLD, 3)
 	if s.has("IMMUNE"):
 		Frames.ring(self, Art.outline("arch", r.grow(4)), Color(1, 0.9, 0.3), 3)

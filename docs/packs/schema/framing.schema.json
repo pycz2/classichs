@@ -7,9 +7,24 @@
     "type": "object",
     "additionalProperties": false,
     "properties": {
-      "x": {"type": "number", "minimum": -1, "maximum": 1},
-      "y": {"type": "number", "minimum": -1, "maximum": 1},
-      "zoom": {"type": "number", "minimum": 0.5, "maximum": 3}
+      "x": {"$ref": "#/$defs/shift"},
+      "y": {"$ref": "#/$defs/shift"},
+      "zoom": {"$ref": "#/$defs/zoom"},
+      "deck_row": {"$ref": "#/$defs/window"},
+      "hero": {"$ref": "#/$defs/window"}
+    }
+  },
+  "$defs": {
+    "shift": {"type": "number", "minimum": -1, "maximum": 1},
+    "zoom": {"type": "number", "minimum": 0.5, "maximum": 3},
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {"$ref": "#/$defs/shift"},
+        "y": {"$ref": "#/$defs/shift"},
+        "zoom": {"$ref": "#/$defs/zoom"}
+      }
     }
   }
 }

@@ -1031,11 +1031,12 @@ static func ctext(ci: Control, x: float, baseline: float, s: String, font_size: 
 	DeckTiles.text(ci, Vector2(x - w / 2.0, baseline), s, font_size, col, width)
 
 
-## A band of a card's picture filling rect (focus: where the band sits, 0 top … 1 bottom).
+## A band of a card's picture filling rect (focus: where the band sits, 0 top … 1 bottom), framed as its deck rows
+## are when it has their framing (framing.json `deck_row`).
 static func band(ci: CanvasItem, rect: Rect2, card_id: String, focus := 0.3) -> void:
 	var tex := Art.texture(card_id)
-	if tex == null:
-		Art.paint(ci, rect, card_id)
+	if tex == null or Art.framed(card_id, "deck_row"):
+		Art.paint_in(ci, rect, card_id, "rect", "deck_row")
 		return
 	var tw := float(tex.get_width())
 	var th := float(tex.get_height())
@@ -1054,7 +1055,7 @@ static func portrait(ci: CanvasItem, r: Rect2, hero: String) -> void:
 	ci.draw_colored_polygon(Art.outline("arch", r.grow(6)), Frames.GOLD.darkened(0.25))
 	ci.draw_colored_polygon(Art.outline("arch", r.grow(2)), Palette.of_class(cls).darkened(0.35))
 	if hero != "":
-		Art.paint_in(ci, r, hero, "arch")
+		Art.paint_in(ci, r, hero, "arch", "hero")
 	Frames.ring(ci, Art.outline("arch", r), Frames.GOLD, 3)
 	Frames.crest(ci, Vector2(r.get_center().x, r.position.y + 6), r.size.x * 0.62)
 

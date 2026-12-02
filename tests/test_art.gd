@@ -157,6 +157,80 @@ func test_framing_of_a_packs_set() -> void:
 	eq(Art.square(Rect2(0, 0, 100, 50), "HERO_08"), Rect2(0, -25, 100, 100), "the bundled pack frames none")
 
 
+## framing.json's per-window entries (contract 5): `deck_row` frames the picture in deck rows (DeckTiles.strip),
+## `hero` in the hero portraits (Art.paint_in(…, "hero")); a window without its entry takes the general framing, and
+## a deck row without one the band it always had.
+func test_framing_windows_of_deck_rows_and_heroes() -> void:
+	var root := "user://test_art_windows"
+	DirAccess.make_dir_recursive_absolute(root + "/my_set")
+	var jpg := FileAccess.get_file_as_bytes("res://art/cards/HERO_08.jpg")
+	for path in ["/my_set/HERO_08.jpg", "/my_set/HERO_09.jpg"]:
+		var f := FileAccess.open(root + path, FileAccess.WRITE)
+		f.store_buffer(jpg)
+		f.close()
+	var f := FileAccess.open(root + "/my_set/framing.json", FileAccess.WRITE)
+	f.store_string('{"HERO_08": {"x": 0.1, "zoom": 1.5, "deck_row": {"y": 0.2}, "hero": {"zoom": 2}}, "HERO_09": {"x": -0.1}}')
+	f.close()
+	var was := Art.root
+	Art.root = root
+	Art.reset()
+	Packs.set_choice(Packs.active(), "art", "my_set")
+	var row := Rect2(0, 0, 200, 40)
+	Art.texture("HERO_08")
+	Art.texture("HERO_09")
+	eq(Art.square(row, "HERO_08"), Rect2(100 + 20 - 150, 20 - 150, 300, 300), "the general framing")
+	eq(Art.square(row, "HERO_08", "deck_row"), Rect2(0, 20 + 40 - 100, 200, 200), "the deck row's own")
+	eq(Art.square(row, "HERO_08", "hero"), Rect2(-100, -180, 400, 400), "the hero's own")
+	check(Art.framed("HERO_08", "deck_row") and Art.framed("HERO_08", "hero"), "framed for both windows")
+	check(not Art.framed("HERO_09", "deck_row") and not Art.framed("HERO_09", "hero"), "HERO_09 for neither")
+	eq(Art.square(row, "HERO_09", "hero"), Art.square(row, "HERO_09"), "a window without its entry: the general framing")
+	var tile := DeckTiles.DeckTile.new("HERO_08", 1)
+	(Engine.get_main_loop() as SceneTree).root.add_child(tile)
+	await (Engine.get_main_loop() as SceneTree).process_frame  # the framed strip draws (Art.paint_in) without errors
+	tile.free()
+	Art.root = was
+	Art.reset()
+	Packs.set_choice(Packs.active(), "art", "generated")
+	for path in ["/my_set/HERO_08.jpg", "/my_set/HERO_09.jpg", "/my_set/framing.json", "/my_set", ""]:
+		DirAccess.remove_absolute(root + path)
+
+
+## The framing is read from the pack the picture comes from: a media extension's framing.json frames its own
+## pictures, never the game's own pictures of a set of the same name.
+func test_framing_comes_from_the_pack_of_the_picture() -> void:
+	var neon: Pack = Packs.all().filter(func(p): return p.id() == "neon")[0]
+	var was: Pack = Packs.active()
+	var man := {"format": 1, "kind": "media", "id": "test.neon.framing", "version": "1.0.0", "extends": "neon",
+		"name": {"en": "Framed"}, "art_sets": [{"id": "mine"}, {"id": "default"}]}
+	var at := "user://test_framing_ext.zip"
+	var w := ZIPPacker.new()
+	w.open(at)
+	for it in [["manifest.json", JSON.stringify(man)], ["art/mine/archon.jpg", null],
+			["art/mine/framing.json", '{"archon": {"zoom": 1.5, "hero": {"y": 0.25}}}'],
+			["art/default/framing.json", '{"archon": {"zoom": 2}}']]:
+		w.start_file(it[0])
+		w.write_file(FileAccess.get_file_as_bytes("res://art/cards/HERO_08.jpg") if it[1] == null else it[1].to_utf8_buffer())
+		w.close_file()
+	w.close()
+	var r := Packs.install(FileAccess.get_file_as_bytes(at), "imported")
+	DirAccess.remove_absolute(at)
+	check(not r.has("error"), str(r))
+	Packs.set_active(neon)
+	var box := Rect2(0, 0, 100, 100)
+	Packs.set_choice(neon, "art", "mine")
+	Art.reset()
+	check(Art.texture("archon") != null, "the extension's picture")
+	eq([Art.square(box, "archon"), Art.square(box, "archon", "hero")], [Rect2(-25, -25, 150, 150), Rect2(0, 25, 100, 100)], "framed by the extension")
+	Packs.set_choice(neon, "art", "default")
+	Art.reset()
+	check(Art.texture("archon") != null, "the game's own picture")
+	eq(Art.square(box, "archon"), box, "the extension's framing of its set \"default\" is not for the game's pictures")
+	if r.has("pack"):
+		Packs.remove(r.pack)
+	Packs.set_active(was)
+	Art.reset()
+
+
 ## The art set is chosen per game in the library (no longer in the settings).
 func test_library_offers_art_sets() -> void:
 	var root := "user://test_art_root2"

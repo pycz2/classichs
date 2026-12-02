@@ -75,7 +75,7 @@ func _tile(n: int, won: bool, is_next: bool) -> Button:
 	pic.draw.connect(func():
 		var r := Rect2(Vector2.ZERO, pic.size)
 		pic.draw_colored_polygon(Art.outline("arch", r.grow(4)), Frames.GOLD.darkened(0.35))
-		Art.paint_in(pic, r, boss, "arch")
+		Art.paint_in(pic, r, boss, "arch", "hero")
 		Frames.ring(pic, Art.outline("arch", r), Frames.GOLD, 3))
 	col.add_child(pic)
 	var name_l := Palette.label("%d. %s" % [Missions.ids().find(n) + 1, CardText.name(boss)], 22)

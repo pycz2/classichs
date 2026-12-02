@@ -5,10 +5,13 @@ extends RefCounted
 
 
 ## Draws a horizontal strip of a card's picture across rect, darker on the left
-## so white text there stays readable.
+## so white text there stays readable. Framed by the picture's framing for deck rows (framing.json `deck_row`,
+## docs/packs/format.md §7); a picture without it: the band at focus (0 top … 1 bottom) across its whole width.
 static func strip(ci: CanvasItem, rect: Rect2, card_id: String, focus := 0.45) -> void:
 	var tex := Art.texture(card_id)
-	if tex:
+	if tex and Art.framed(card_id, "deck_row"):
+		Art.paint_in(ci, rect, card_id, "rect", "deck_row")
+	elif tex:
 		var tw := float(tex.get_width())
 		var band_h := tw * rect.size.y / rect.size.x
 		var y := clampf(tex.get_height() * focus - band_h / 2.0, 0.0, tex.get_height() - band_h)
