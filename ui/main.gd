@@ -102,6 +102,8 @@ func _set_screen(s: Control, nav := "", args := []) -> void:
 		screen.get_parent().remove_child(screen)
 	screen = s
 	add_child(s)
+	if not (s is MatchView or s is ReplayView):
+		Sound.match_left()  # (the screens that play no music of their own: the menu's after a match)
 	if social:
 		sync_server_links()  # the list may have changed
 		social.enabled = mode == "server"  # friends and chats only through a server

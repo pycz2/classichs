@@ -2,7 +2,9 @@ class_name Sound
 extends Node
 ## Music and event sounds from the active pack: sounds/<set>/<name>.(opus|ogg|wav|mp3) and
 ## music/<set>/<name> (menu, battle_1 … battle_N; optional: EXTRA_MUSIC), the sets chosen per pack
-## (Packs.choice "sound", "music"). The client's own screens (Packs.shell) play one neutral
+## (Packs.choice "sound", "music"); a match goes round the battle tracks of its version's era and every earlier
+## era (playlist). The music never stops: a track that ends loops or gives way to the next of the moment. The
+## client's own screens (Packs.shell) play one neutral
 ## menu track of the client (SHELL_MENU), never a pack's. Main adds one instance; without it
 ## every call is silent (tests, tools).
 
@@ -22,9 +24,12 @@ static var instance: Sound
 
 var _music := AudioStreamPlayer.new()
 var _track := ""
-## The music file playing now (a battle track while _track is "battle").
+## The music file playing now (a battle track while _track is "battle"), of the pack _from (null: the active one; a
+## battle track: its era's view).
 var music_file := ""
-var _last_battle := ""
+var _from: Pack
+var _last_battle := []  # [the era's view, the track] (playlist) played last
+var _round := []  # the battle tracks still to come in this round of the circle, the next last
 var _pool: Array[AudioStreamPlayer] = []
 var _next := 0
 ## Decoded sounds by pack file, the least recently used first (Lru): STREAMS_KEPT at most.
@@ -107,20 +112,34 @@ static func battle_tracks(p: Pack = null) -> Array:
 	return out
 
 
+## A match's battle tracks: those of the active version's era and every earlier era (Packs.era_views: an era's own
+## music comes through its looks, format.md §14), each file once: [[the era's view, the track], …], oldest era first.
+static func playlist() -> Array:
+	var out := []
+	var seen := {}
+	for v: Pack in Packs.era_views():
+		for t in battle_tracks(v):
+			var f := Packs.stored(v, path_for(t, v))
+			if not seen.has(f):
+				seen[f] = true
+				out.append([v, t])
+	return out
+
+
 ## The file of an optional track (EXTRA_MUSIC) of the chosen music set, "" when it has none.
 static func music_path(slot: String, p: Pack = null) -> String:
 	p = p if p else Packs.active()
 	return p.find("music/" + Packs.choice(p, "music"), slot, AUDIO) if p else ""
 
 
-func _stream(file: String, extra := false) -> AudioStream:
+func _stream(file: String) -> AudioStream:
 	if file == "shell":
 		if _shell == null:  # (.opus has no Godot importer: decoded once from the file)
 			_shell = Opus.load_file(SHELL_MENU)
 			if _shell:
 				_shell.take_over_path(SHELL_MENU)
 		return _shell
-	return _sound(music_path(file) if extra else path_for(file))
+	return _sound(path_for(file))
 
 
 ## A decoded .opus is PCM in memory (0.1–0.2 MB a second): the STREAMS_KEPT sounds used last stay. (In the
@@ -134,18 +153,26 @@ func _sound(path: String) -> AudioStream:
 	return s
 
 
-## A music track. An .opus decodes in the background (a 3-minute one takes a few hundred ms); decoded it is
-## 15–35 MB, so only the MUSIC_KEPT tracks played last stay (a set's menu and its battle tracks: no decoding
-## again for every match).
+## A music track of `from` (null: the active pack). An .opus decodes in the background (a 3-minute one takes a few
+## hundred ms); decoded it is 15–35 MB, so only the MUSIC_KEPT tracks played last stay (a set's menu and its battle
+## tracks: no decoding again for every match).
 const MUSIC_KEPT := 4
-func _music_stream(file: String, extra := false) -> AudioStream:
-	var path := music_path(file) if extra else path_for(file)
-	if file == "shell" or path.get_extension() != "opus":
-		return _stream(file, extra)
-	if _tracks.has(path):
-		return Lru.get_of(_tracks, path)
-	var s := await Opus.stream_later(Packs.active().read(path))
-	Lru.put(_tracks, path, s, MUSIC_KEPT)
+func _music_stream(file: String, from: Pack = null) -> AudioStream:
+	if file == "shell":
+		return _stream(file)
+	from = from if from else Packs.active()
+	var path := music_path(file, from) if EXTRA_MUSIC.has(file) else path_for(file, from)
+	var key := Packs.stored(from, path) if path != "" else ""  # (the same path is another file in another era's view)
+	if key == "":
+		return null
+	if _tracks.has(key):
+		return Lru.get_of(_tracks, key)
+	var s: AudioStream
+	if path.get_extension() == "opus":
+		s = await Opus.stream_later(from.read(path))
+	else:
+		s = from.stream(path)
+	Lru.put(_tracks, key, s, MUSIC_KEPT)
 	return s
 
 
@@ -154,17 +181,17 @@ static func reset() -> void:
 	if instance:
 		instance._streams = {}
 		instance._tracks = {}
-		instance._last_battle = ""
+		instance._round = []
 		restart_music()
 
 
-## The music set changed: the track playing now starts again from the new set.
+## The music set changed: the track playing now starts again from the new set (a match: a track of its playlist).
 static func restart_music() -> void:
 	if instance and instance.music_file != "":
 		if instance._track == "mulligan" and music_path("mulligan") == "":
 			instance._track = "battle"  # (the new set has no mulligan track: its battle playlist)
-		if instance._track == "battle" and not battle_tracks().has(instance.music_file):
-			instance._start(instance._next_battle())
+		if instance._track == "battle":
+			instance._start_battle()
 		elif not (EXTRA_MUSIC.has(instance._track) and music_path(instance._track) == ""):
 			instance._start(instance.music_file)
 
@@ -189,18 +216,22 @@ func last_player() -> AudioStreamPlayer:
 	return _pool[(_next - 1 + POOL) % POOL]
 
 
-## Loops track; "battle" starts a battle track other than the last one (a new one
-## every match) and moves on to another when it ends; "victory" and "defeat" play once.
-## An optional track (EXTRA_MUSIC) the chosen set lacks changes nothing.
+## Loops track; "battle" goes round the match's playlist (a track other than the last one at the start of every
+## match, the next when one ends; asked again while it plays, a table built anew, it goes on); "victory" and
+## "defeat" play once, then the match's music comes back. An optional track (EXTRA_MUSIC) the chosen set lacks
+## changes nothing.
 static func music(track: String) -> void:
 	if track == "menu" and Packs.shell:
 		track = "shell"
-	if instance == null or (instance._track == track and track != "battle"):
+	if instance == null or instance._track == track:
 		return
 	if EXTRA_MUSIC.has(track) and music_path(track) == "":
 		return
 	instance._track = track
-	instance._start(instance._next_battle() if track == "battle" else track)
+	if track == "battle":
+		instance._start_battle()
+	else:
+		instance._start(track)
 
 
 ## The mulligan is over: its track (if one plays) gives way to the battle playlist.
@@ -209,17 +240,37 @@ static func mulligan_done() -> void:
 		music("battle")
 
 
-func _next_battle() -> String:
-	var tracks := battle_tracks()
-	var others := tracks.filter(func(f): return f != _last_battle)
-	_last_battle = others.pick_random() if not others.is_empty() else (tracks[0] if not tracks.is_empty() else "menu")
+## A screen that is not a match's shows (main: the server's lobby, the tournaments … after a match): a match's music
+## (its playlist, the mulligan's, the result's jingle) gives way to the menu's, unless the screen chose its own.
+static func match_left() -> void:
+	if instance and instance._track in ["battle", "mulligan", "victory", "defeat"]:
+		music("menu")
+
+
+## The next battle track of the playlist ([the era's view, the track]): a circle, each round shuffled, never the
+## track played last; [null, "menu"] when there are none.
+func _next_battle() -> Array:
+	var all := playlist()
+	_round = _round.filter(func(t): return all.has(t))  # (another version or set: its tracks)
+	if _round.is_empty():
+		_round = all.duplicate()
+		_round.shuffle()
+		if _round.size() > 1 and _round[-1] == _last_battle:
+			_round.reverse()
+	_last_battle = _round.pop_back() if not _round.is_empty() else [null, "menu"]
 	return _last_battle
 
 
-func _start(file: String) -> void:
+func _start_battle() -> void:
+	var t := _next_battle()
+	_start(t[1], t[0])
+
+
+func _start(file: String, from: Pack = null) -> void:
 	music_file = file
-	var s := await _music_stream(file, EXTRA_MUSIC.has(file))
-	if music_file != file:  # (another track was asked for meanwhile)
+	_from = from
+	var s := await _music_stream(file, from)
+	if music_file != file or _from != from:  # (another track was asked for meanwhile)
 		return
 	_music.stream = s
 	if _music.stream:
@@ -227,10 +278,10 @@ func _start(file: String) -> void:
 
 
 func _on_music_finished() -> void:
-	if _track == "battle":
-		_start(_next_battle())
-	elif _track != "victory" and _track != "defeat":  # (a result's jingle plays once, then quiet)
-		_music.play()
+	match _track:
+		"battle": _start_battle()
+		"victory", "defeat": music("battle")  # (a result's jingle plays once, then the match's music again)
+		_: _music.play()
 
 
 ## The sound of an engine event at its step: a minion's or weapon's own sound when it comes into play
