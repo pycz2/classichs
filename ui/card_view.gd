@@ -34,7 +34,7 @@ var ghost: ColorRect
 var pack: Pack
 ## In a hand, it becomes another card each turn (shifts()): it shimmers and trembles a little.
 var shifting := false
-## A Spellstone in a hand: (progress, goal) to its upgrade, pips at its foot; (0, 0) none.
+## A Spellstone in a hand: (progress, goal) to its upgrade, gems over its name; (0, 0) none.
 var upgrade := Vector2i.ZERO
 var _t := 0.0
 
@@ -207,19 +207,20 @@ func _process(delta: float) -> void:
 ## A card that changes each turn: a band of pale, many-coloured light passes over it, again and again.
 func _draw_shimmer() -> void:
 	var w := size.x
-	var x := fmod(_t * 0.6, 1.4) * (w + 40.0) - 40.0
+	var k := w / SIZE.x
+	var x := fmod(_t * 0.7, 1.3) * (w + 50.0 * k) - 40.0 * k
 	for i in 3:
-		var band := Rect2(Vector2(x + i * 8.0, 4.0), Vector2(8.0, size.y - 8.0)).intersection(Rect2(Vector2(4, 4), size - Vector2(8, 8)))
+		var band := Rect2(Vector2(x + i * 10.0 * k, 4.0 * k), Vector2(10.0 * k, size.y - 8.0 * k)).intersection(Rect2(Vector2(4, 4) * k, size - Vector2(8, 8) * k))
 		if band.size.x > 0.0:
-			draw_rect(band, Color.from_hsv(fmod(_t * 0.2 + i * 0.12, 1.0), 0.35, 1.0, 0.16 - 0.04 * absf(i - 1)))
+			draw_rect(band, Color.from_hsv(fmod(_t * 0.25 + i * 0.15, 1.0), 0.45, 1.0, 0.3 - 0.1 * absf(i - 1)))
 
 
-## A Spellstone's way to its upgrade: a gem per step at its foot, the ones done lit.
+## A Spellstone's way to its upgrade: a gem per step over the name, the ones done lit.
 func _draw_upgrade() -> void:
 	var k := size.x / SIZE.x
 	var r := 4.5 * k
 	var gap := 13.0 * k
-	var y := size.y - 9.0 * k
+	var y := (CardLayout.NAME_BOX.position.y - 7.0) * k  # (over the picture's foot: in sight in the hand too)
 	for i in upgrade.y:
 		var c := Vector2(size.x / 2.0 + (i - (upgrade.y - 1) / 2.0) * gap, y)
 		draw_circle(c, r + 1.5 * k, Color(0.1, 0.07, 0.04))
