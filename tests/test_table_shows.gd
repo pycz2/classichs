@@ -121,6 +121,29 @@ func test_a_card_shuffled_into_a_deck_flies_from_its_source_into_that_deck() -> 
 	v.free()
 
 
+## Cards destroyed in a deck (Gnomeferatu, Keening Banshee): one step; each comes out of its deck and burns.
+func test_cards_destroyed_in_a_deck_come_out_and_burn() -> void:
+	var v := _view({"hero": "HERO_08", "deck": [YETI, YETI, YETI]})
+	var evs := []
+	for i in 3:
+		evs.append({"type": "removed_from_deck", "player": 1, "entity": 600 + i, "card": YETI})
+	var steps := MatchView.steps(evs)
+	eq(_kinds(steps), ["burn"], "one step")
+	eq(steps[0].evs.size(), 3, "the three cards")
+	v._begin_batch(_fake(v, evs))
+	Anim.instant = false
+	v._burn_from_deck(steps[0])
+	var burning := v._fx.get_children().filter(func(n): return n is CardView)
+	eq(burning.size(), 3, "each card shows")
+	eq(burning.map(func(c): return c.card_id), [YETI, YETI, YETI], "face up")
+	check(burning.all(func(c): return c.position.distance_to(v._pile_center(1) - c.size / 2.0) < 1.0), "out of the opponent's deck")
+	Anim.instant = true
+	for c in burning:
+		c.free()
+	v._end_batch()
+	v.free()
+
+
 func test_a_deck_swap_comes_from_the_other_deck() -> void:
 	var v := _view({"hero": "HERO_08", "deck": [YETI, YETI]})
 	var evs := [{"type": "to_deck", "player": 1, "entity": 7, "card": "", "by": "", "by_id": -1}]

@@ -2006,6 +2006,9 @@ static func steps(events: Array, aimed := -1) -> Array:
 				k = "spell_done"
 			"fatigue", "burn":
 				k = ev.type
+			"removed_from_deck":  # cards destroyed in a deck (Gnomeferatu, Keening Banshee, Fel Reaver): they burn together
+				k = "burn"
+				j = _run(events, i, func(e): return e.type == "removed_from_deck")
 			"mulligan_chosen":
 				k = "mulligan"
 				while j < events.size() and not (events[j].type == "mulligan" and events[j].player == ev.player):
@@ -2260,7 +2263,10 @@ func _play_step(st: Dictionary) -> void:
 		"fatigue":
 			await _fatigue(ev)
 		"burn":
-			await _burn(ev)
+			if ev.type == "removed_from_deck":
+				await _burn_from_deck(st)
+			else:
+				await _burn(ev)
 		"mulligan":
 			var p: int = st.evs.back().player
 			if p == _mull_wait and _overlay and _overlay.name == "Mulligan":
@@ -2830,6 +2836,36 @@ func _burn(ev: Dictionary) -> void:
 	_burn_away(cv)
 	show_hint(tr("Hand is full: %s burns") % CardText.name(ev.card), 1.6)
 	await _wait(1.15)
+
+
+## Cards destroyed in a deck: each comes up out of its deck, one after another, shows and burns away.
+func _burn_from_deck(st: Dictionary) -> void:
+	var n := mini(st.evs.size(), 8)  # (half of each deck, Doom!: a few show it)
+	for k in n:
+		var ev: Dictionary = st.evs[k]
+		var p := int(ev.player)
+		var pile := _pile_of(p)
+		pile.count = maxi(0, pile.count - 1)
+		var cv := CardView.make(str(ev.get("card", "")))
+		cv.face_up = cv.card_id != ""
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.z_index = 62
+		cv.pivot_offset = cv.size / 2.0
+		cv.position = _pile_center(p) - cv.size / 2.0
+		cv.scale = Vector2(0.5, 0.5)
+		_fx.add_child(cv)
+		if Anim.instant or not is_inside_tree():
+			cv.queue_free()
+			continue
+		var tw := cv.create_tween()
+		tw.tween_interval(Anim.d(0.15 * k))
+		tw.tween_property(cv, "position", Vector2(900 - 110 * k, 210 if p == viewer() else 120), Anim.d(0.35)) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(cv, "scale", Vector2(0.85, 0.85), Anim.d(0.35))
+		tw.tween_interval(Anim.d(0.25))
+		tw.tween_callback(func(): _burn_away(cv))
+	if n > 0:
+		await _wait(0.75 + 0.15 * (n - 1) + 1.1)
 
 
 ## The card burns away from its edges, with a glowing rim (not waited for).
