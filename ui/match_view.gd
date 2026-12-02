@@ -822,7 +822,7 @@ func _aim_click_mode() -> void:
 	if controller == null:
 		return
 	var stage: String = _sel.get("stage", "")
-	var m := get_local_mouse_position()
+	var m: Vector2 = get_meta("mouse", get_local_mouse_position())  # (a shots driver sets "mouse")
 	if stage == "target" and _placing() >= 0 and m.y > TableLayout.HAND_Y + 30:
 		cancel()  # the arrow led back into the hand: the minion goes back, not played
 		return
@@ -873,7 +873,7 @@ func _track_hand_hover() -> void:
 	if controller == null or _overlay != null or _menu.visible or find_child("SettingsView", false, false):
 		return
 	var hand := g.players[viewer()].hand
-	var m := get_local_mouse_position()
+	var m: Vector2 = get_meta("mouse", get_local_mouse_position())  # (a shots driver sets "mouse")
 	var id := -1
 	if m.y > TableLayout.HAND_Y - (TableLayout.HOVER_LIFT if _hover_hand >= 0 else 10.0) and not hand.is_empty() and not _hand_small():
 		var fan := TableLayout.hand(hand.size(), true)
