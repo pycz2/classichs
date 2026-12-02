@@ -1415,6 +1415,7 @@ func _reconcile(want: Dictionary) -> void:
 		var spec: Dictionary = want[id]
 		var e := g.ent(id)
 		var v: EntityView = _views.get(id)
+		var rise := false
 		if v == null:
 			v = _make_view(e, spec)
 			_views[id] = v
@@ -1426,14 +1427,15 @@ func _reconcile(want: Dictionary) -> void:
 			elif from.has(id) or _moved.has(id):  # a card that became a minion, a bounced or transformed one
 				start = from.get(id, _moved.get(id)) - v.size / 2.0
 				s0 = 0.9
-			elif spec.kind == "hand":  # drawn from the deck
-				start = (_piles[0] if spec.own else _piles[1]).top() - v.pivot_offset * (1.0 - 0.6)
+			elif spec.kind == "hand":  # drawn from the deck: it comes up out of the slot (its foot there, growing upwards)
+				start = (_piles[0] if spec.own else _piles[1]).mouth() - v.pivot_offset
 				s0 = 0.6
+				rise = true
 			else:
 				s0 = 0.3
 				start = spec.pos + v.size * 0.35
 			v.position = start
-			v.scale = Vector2(s0, s0)
+			v.scale = Vector2(s0, 0.02 if rise else s0)
 			if not _stage.is_empty():
 				_rewind(v)
 		elif v is MinionView or v is HeroView or v is PowerView:
@@ -1453,6 +1455,13 @@ func _reconcile(want: Dictionary) -> void:
 			pos = spec.pos + Vector2(CardView.SIZE.x * sc / 2.0, CardView.SIZE.y * sc) - v.pivot_offset
 		if _dragging and id == _press.get("id", -1) and spec.kind == "hand":
 			continue  # the dragged card follows the mouse
+		if rise and not Anim.instant and is_inside_tree():
+			v.set_meta("home", pos + v.size * sc / 2.0)  # (where it goes: _home_of)
+			var up := v.create_tween()
+			up.tween_property(v, "scale:y", v.scale.x, Anim.d(0.2)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			up.tween_callback(_glide.bind(v, pos, sc, spec.get("rot", 0.0)))
+			v.set_meta("tw", up)
+			continue
 		_glide(v, pos, sc, spec.get("rot", 0.0))
 
 

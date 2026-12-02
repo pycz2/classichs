@@ -64,20 +64,37 @@ func test_deck_pile_shows_count_on_hover() -> void:
 
 
 ## A finger held on a deck shows the numbers the mouse shows on hover (touch has no hover);
-## the pile is higher with more cards.
+## the deck stands up in its slot, thicker with more cards.
 func test_a_finger_on_a_deck_shows_its_count() -> void:
 	var v := _view({"hero": "HERO_08", "deck": ["VAN_CS2_120", "VAN_CS2_120", "VAN_CS2_120"]})
 	var pile := v.find_child("Deck1", true, false) as DeckPile
 	eq(TouchInput.tooltip_at(pile, pile.get_global_rect().get_center()), pile.tooltip_text, "a finger held on it shows the numbers")
-	var y30 := 0.0
 	pile.count = 30
-	y30 = pile.top().y
+	var t30 := pile.thickness()
 	pile.count = 2
-	check(pile.top().y - y30 >= 15.0, "a full deck stands higher than an almost empty one: %s" % (pile.top().y - y30))
+	check(t30 - pile.thickness() >= 12.0, "a full deck is thicker than an almost empty one: %s" % (t30 - pile.thickness()))
+	pile.count = 0
+	eq(pile.thickness(), 0.0, "an empty slot")
 	var clock := v.find_child("Clock", true, false) as Label
 	var own := v.find_child("Deck0", true, false) as DeckPile
-	own.count = 30
-	check(own.top().y >= clock.position.y + clock.size.y, "a full deck stays below the clock (its turn line too): %s" % own.top().y)
+	var tip := own.position.y + DeckPile.FRONT.y - DeckPile.CARD.y + DeckPile.DEPTH.y * DeckPile.CARD.x
+	check(tip >= clock.position.y + clock.size.y, "the deck stays below the clock (its turn line too): %s" % tip)
+	check(own.mouth().y - own.position.y < DeckPile.FRONT.y - 40.0, "sunk to half its height: the slot is half way up")
+	v.free()
+
+
+## A drawn card comes up out of the slot: its foot at the slot's mouth, it grows upwards before it goes to the hand.
+func test_a_drawn_card_comes_up_out_of_the_slot() -> void:
+	var v := _view({"hero": "HERO_08", "deck": ["VAN_CS2_120", "VAN_CS2_120"]})
+	Anim.instant = false
+	var card := GameView.Ent.new()
+	card.set_from(999, {"card": "VAN_CS2_120", "ctrl": 0, "zone": "HAND"})
+	v.g._ents[999] = card
+	v._reconcile({999: {"kind": "hand", "pos": Vector2(500, 600), "scale": 1.0, "rot": 0.0, "own": true}})
+	var cv: CardView = v._views[card.id]
+	check(cv.position.distance_to(v._piles[0].mouth() - cv.pivot_offset) < 1.0, "its foot at the slot's mouth: %s" % [cv.position + cv.pivot_offset])
+	check(cv.scale.y < 0.2, "only its top out yet: %s" % cv.scale)
+	Anim.instant = true
 	v.free()
 
 
