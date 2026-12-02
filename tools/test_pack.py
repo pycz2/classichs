@@ -1346,6 +1346,8 @@ class Media(unittest.TestCase):
             pics = Path(t) / "pics"
             pics.mkdir()
             (pics / "M1.webp").write_bytes(b"w1")
+            framing = {"M1": {"zoom": 1.2, "deck_row": {"y": 0.1}, "hero": {"y": -0.1, "zoom": 1.4}}}
+            (pics / "framing.json").write_text(json.dumps(framing))
             out = Path(t) / "mine.cardpack"
             base = Path(t) / "tiny.cardpack"
             pack.write_pack(as_files(tiny()), base)
@@ -1355,7 +1357,8 @@ class Media(unittest.TestCase):
             ext = pack.read_pack(out)
             man = json.loads(ext["manifest.json"])
             self.assertEqual((man["extends"], man["redistributable"], man["art_sets"]), ("test.tiny", False, [{"id": "custom", "local": True}]))
-            self.assertEqual(sorted(ext), ["art/custom/M1.webp", "manifest.json"])
+            self.assertEqual(sorted(ext), ["art/custom/M1.webp", "art/custom/framing.json", "manifest.json"])
+            self.assertEqual(json.loads(ext["art/custom/framing.json"]), framing, "the framing goes with its pictures")
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(pack.main(["check", str(out), "--base", str(base)]), 0)
                 self.assertEqual(pack.main(["info", str(out)]), 0)
