@@ -69,6 +69,7 @@ func test_every_kind_has_its_own_texture() -> void:
 		var img := t.get_image()
 		check(img.get_used_rect().size.x > 8, kind + " drawn")
 		seen[img.get_data()] = kind
+	eq(seen.size(), KINDS.size() + Icons.CLASSES.size(), "every kind looks different")
 
 
 ## A kind nobody drew yet is a plain placeholder, never an error.
