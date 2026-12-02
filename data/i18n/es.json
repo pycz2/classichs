@@ -1208,7 +1208,6 @@
 "Left / right": "Izquierda / derecha",
 "Up / down": "Arriba / abajo",
 "Zoom": "Zoom",
-"Deck row": "Fila del mazo",
 "The card's own sounds (.opus, .ogg, .wav or .mp3); without one the game plays its usual sound.": "Los sonidos propios de la carta (.opus, .ogg, .wav o .mp3); sin ellos el juego usa los habituales.",
 "Trigger": "Activación",
 "Aim": "Apuntar",
@@ -1418,6 +1417,7 @@
 "Pictures and sounds for %s": "Imágenes y sonidos para %s",
 "Its game is not on this device: %s": "Su juego no está en este dispositivo: %s",
 "This server does not have the game for these pictures and sounds: upload the game first": "Este servidor no tiene el juego de estas imágenes y sonidos: sube primero el juego",
+"Deck row": "Fila del mazo",
 "Older versions": "Versiones anteriores",
 "Newer versions": "Versiones más recientes",
 "Compare": "Comparar",
@@ -1433,5 +1433,11 @@
 "Previous pair": "Par anterior",
 "No favourite versions yet: press the star on a version to mark it": "Aún no hay versiones favoritas: pulsa la estrella de una versión para marcarla",
 "Pick two versions": "Elige dos versiones",
-"Show the differences": "Ver las diferencias"
+"Show the differences": "Ver las diferencias",
+"Hearth": "Hogar",
+"Runes": "Runas",
+"Dragon": "Dragón",
+"Grove": "Arboleda",
+"Forge": "Forja",
+"Tide": "Marea"
 }

@@ -1208,7 +1208,6 @@
 "Left / right": "Links / rechts",
 "Up / down": "Oben / unten",
 "Zoom": "Zoom",
-"Deck row": "Deckzeile",
 "The card's own sounds (.opus, .ogg, .wav or .mp3); without one the game plays its usual sound.": "Eigene Sounds der Karte (.opus, .ogg, .wav oder .mp3); ohne sie spielt das Spiel die üblichen.",
 "Trigger": "Auslösen",
 "Aim": "Zielen",
@@ -1418,6 +1417,7 @@
 "Pictures and sounds for %s": "Bilder und Klänge für %s",
 "Its game is not on this device: %s": "Das Spiel dazu ist nicht auf diesem Gerät: %s",
 "This server does not have the game for these pictures and sounds: upload the game first": "Dieser Server hat das Spiel zu diesen Bildern und Klängen nicht: lade zuerst das Spiel hoch",
+"Deck row": "Deckzeile",
 "Older versions": "Ältere Versionen",
 "Newer versions": "Neuere Versionen",
 "Compare": "Vergleichen",
@@ -1433,5 +1433,11 @@
 "Previous pair": "Vorheriges Paar",
 "No favourite versions yet: press the star on a version to mark it": "Noch keine Lieblingsversionen: Tippe auf den Stern einer Version, um sie zu markieren",
 "Pick two versions": "Wähle zwei Versionen",
-"Show the differences": "Unterschiede zeigen"
+"Show the differences": "Unterschiede zeigen",
+"Hearth": "Herd",
+"Runes": "Runen",
+"Dragon": "Drache",
+"Grove": "Hain",
+"Forge": "Schmiede",
+"Tide": "Flut"
 }

@@ -1208,7 +1208,6 @@
 "Left / right": "Esquerda / direita",
 "Up / down": "Cima / baixo",
 "Zoom": "Zoom",
-"Deck row": "Linha do deck",
 "The card's own sounds (.opus, .ogg, .wav or .mp3); without one the game plays its usual sound.": "Os sons próprios da carta (.opus, .ogg, .wav ou .mp3); sem eles o jogo toca os de sempre.",
 "Trigger": "Ativação",
 "Aim": "Mira",
@@ -1418,6 +1417,7 @@
 "Pictures and sounds for %s": "Imagens e sons para %s",
 "Its game is not on this device: %s": "O jogo dele não está neste dispositivo: %s",
 "This server does not have the game for these pictures and sounds: upload the game first": "Este servidor não tem o jogo destas imagens e sons: envie o jogo primeiro",
+"Deck row": "Linha do deck",
 "Older versions": "Versões anteriores",
 "Newer versions": "Versões mais recentes",
 "Compare": "Comparar",
@@ -1433,5 +1433,11 @@
 "Previous pair": "Par anterior",
 "No favourite versions yet: press the star on a version to mark it": "Ainda não há versões favoritas: toque na estrela de uma versão para marcá-la",
 "Pick two versions": "Escolha duas versões",
-"Show the differences": "Ver as diferenças"
+"Show the differences": "Ver as diferenças",
+"Hearth": "Lareira",
+"Runes": "Runas",
+"Dragon": "Dragão",
+"Grove": "Bosque",
+"Forge": "Forja",
+"Tide": "Maré"
 }

@@ -1129,5 +1129,11 @@
   "Its game is not on this device: %s",
   "This server does not have the game for these pictures and sounds: upload the game first",
   "Older versions",
-  "Newer versions"
+  "Newer versions",
+  "Hearth",
+  "Runes",
+  "Dragon",
+  "Grove",
+  "Forge",
+  "Tide"
 ]

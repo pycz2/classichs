@@ -62,7 +62,7 @@ static func load_settings() -> void:
 					data[k] = v
 			TYPE_STRING:
 				if k == "card_back":
-					if v is String and CardBacks.NAMES.has(v):
+					if v is String and (CardBacks.NAMES.has(v) or v.begins_with("era:")):  # (an expansion's: CardBacks.current)
 						data[k] = v
 				elif k == "bot_level":
 					if v is String and BotBrain.LEVELS.has(v):

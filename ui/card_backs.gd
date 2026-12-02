@@ -1,21 +1,63 @@
 class_name CardBacks
 extends RefCounted
-## Card backs, drawn in code so they scale to any card size (deck piles, the
-## opponent's hand, cards turning over). The player picks one in the settings: a neutral
-## set of no game in particular; a pack with its own back (manifest `card_back`) shows that.
+## Card backs: three drawn in code and six painted ones (ui/backs/, tools/gen_card_backs.py) of no game in
+## particular, and an expansion's own (ui/back_<era>.webp of a pack with versions: "era:<era>", offered in that
+## era's versions and every later one). The player picks one in the settings; a pack with its own back (manifest
+## `card_back`) shows that. Each is framed in code at any card size (deck piles, the opponent's hand, cards turning over).
 
-const NAMES := ["arcane", "gold", "night"]
-const LABELS := {"arcane": "Arcane", "gold": "Gold", "night": "Night"}
+const NAMES := ["arcane", "gold", "night", "hearth", "runes", "dragon", "grove", "forge", "tide"]
+const LABELS := {"arcane": "Arcane", "gold": "Gold", "night": "Night", "hearth": "Hearth", "runes": "Runes",
+	"dragon": "Dragon", "grove": "Grove", "forge": "Forge", "tide": "Tide"}
 const DEFAULT := "arcane"
+## The painted ones (preloaded: a texture first loaded while drawing shows white in the web build).
+const PICTURES := {"hearth": preload("res://ui/backs/hearth.webp"), "runes": preload("res://ui/backs/runes.webp"),
+	"dragon": preload("res://ui/backs/dragon.webp"), "grove": preload("res://ui/backs/grove.webp"),
+	"forge": preload("res://ui/backs/forge.webp"), "tide": preload("res://ui/backs/tide.webp")}
 
 
 static var _pack_tex: Texture2D
 static var _pack_tex_of: Pack
+static var _eras_of: Pack
+static var _eras := {}  # "era:<era>" -> its picture, for _eras_of
+
+
+## The expansions' backs a version offers (a version view; the active one by default): "era:<era>" of its era and
+## of every era before it in its pack's versions that has a picture ui/back_<era>.webp, oldest first.
+static func era_backs(p: Pack = null) -> Array:
+	return _era_pictures(p if p else Packs.active()).keys()
+
+
+static func _era_pictures(p: Pack) -> Dictionary:
+	if p == _eras_of:
+		return _eras
+	_eras_of = p
+	_eras = {}
+	var own := (p.version_id if p.version_id != "" else p.default_version()) if p else ""
+	for v in p.versions() if p else []:
+		var era := str(v.get("era", "")) if v is Dictionary else ""
+		if era != "" and not _eras.has("era:" + era) and p.has("ui/back_%s.webp" % era):
+			_eras["era:" + era] = p.texture("ui/back_%s.webp" % era)
+		if v is Dictionary and str(v.get("id", "")) == own:
+			break
+	return _eras
+
+
+## A back's name for the settings; an expansion's is the set its era brought, as the pack names it.
+static func label(back: String) -> String:
+	if not back.begins_with("era:"):
+		return TranslationServer.translate(LABELS.get(back, back))
+	var p := Packs.active()
+	var era := back.substr(4)
+	var name := p.text(["sets", Versions.ERA_SETS.get(era, "")]) if p else ""
+	return name if name != "" else era.capitalize()
 
 
 ## The back in use: the active pack's own ("pack"), else the one in the settings.
 static func current() -> String:
-	return "pack" if pack_texture() else str(Settings.data.get("card_back", DEFAULT))
+	if pack_texture():
+		return "pack"
+	var back := str(Settings.data.get("card_back", DEFAULT))
+	return back if NAMES.has(back) or era_backs().has(back) else DEFAULT  # (an expansion's out of its versions: not)
 
 
 ## The active pack's own card back picture (null when it has none).
@@ -34,9 +76,12 @@ static func draw(ci: CanvasItem, r: Rect2, back := "") -> void:
 		back = current()
 	var k := r.size.x / 72.0  # the designs are made for a 72 px wide card
 	var c := r.get_center()
-	if back == "pack" and pack_texture():
-		ci.draw_style_box(Palette.raw_box(Color("1b140f"), int(8 * k), Frames.GOLD.darkened(0.2), maxi(2, int(3 * k))), r)
-		ci.draw_texture_rect(pack_texture(), r.grow(-3 * k), false)
+	var pic: Texture2D = pack_texture() if back == "pack" else PICTURES.get(back, _era_pictures(Packs.active()).get(back))
+	if pic:  # a picture in a gold edge (drawn over its corners) with a faint inner line
+		ci.draw_style_box(Palette.raw_box(Color("1b140f"), int(8 * k)), r)
+		ci.draw_texture_rect(pic, r.grow(-3 * k), false)
+		ci.draw_style_box(Palette.raw_box(Color.TRANSPARENT, int(8 * k), Frames.GOLD.darkened(0.2), maxi(2, int(3 * k))), r)
+		ci.draw_style_box(Palette.raw_box(Color.TRANSPARENT, int(5 * k), Color("fff1b8", 0.35), maxi(1, int(k))), r.grow(-4 * k))
 		return
 	match back if LABELS.has(back) else DEFAULT:
 		"arcane":
