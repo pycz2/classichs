@@ -147,7 +147,13 @@ func _draw() -> void:
 	var other := pack != null and pack != Packs.active()
 	if other:
 		CardDb.begin(pack)
+	var k := 1.0 + (bump("card") - 1.0) * 0.18  # changed in a hand (pop("card")): it grows a little and back, from its bottom
+	if k != 1.0:
+		var foot := Vector2(size.x / 2.0, size.y)
+		draw_set_transform(foot * (1.0 - k), 0.0, Vector2(k, k))
 	_draw_card()
+	if k != 1.0:
+		draw_set_transform(Vector2.ZERO)
 	if other:
 		CardDb.end()
 

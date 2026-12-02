@@ -218,6 +218,23 @@ func test_end_turn_turns_over_once_when_the_opponent_ends_the_turn() -> void:
 	v.free()
 
 
+## An effect reached cards in a hand: each of them grows a little and shrinks back (no light sweeps over the hand).
+func test_a_changed_hand_card_grows_and_shrinks_back() -> void:
+	var v := _view({"hero": "HERO_08", "hand": [YETI, H.WISP]})
+	Anim.instant = false
+	var yeti: int = v.g.players[0].hand[0].id
+	v._light_place("hand 0", Palette.BUFFED, [yeti])
+	check(v._views[yeti]._pops.has("card"), "it grows")
+	check(not v._views[v.g.players[0].hand[1].id]._pops.has("card"), "the other card stays")
+	eq(v._fx.get_children().filter(func(n): return n is TableFx and n.kind == "sweep").size(), 0, "no light sweeps over the hand")
+	v._lit_hands = {}  # (a new batch)
+	v._hand_costs = {v.g.players[0].hand[1].id: 5}
+	v._light_changed_hands()
+	check(v._views[v.g.players[0].hand[1].id]._pops.has("card"), "a card whose cost changed grows too")
+	Anim.instant = true
+	v.free()
+
+
 func test_a_joust_shows_both_cards_with_their_owners() -> void:
 	var v := _view({"hero": "HERO_08"})
 	var shown := v._joust_cards({"type": "joust", "player": 1, "card": YETI, "foe_card": H.WISP, "won": true})

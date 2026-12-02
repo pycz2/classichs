@@ -158,7 +158,7 @@ func _sort_plan() -> void:
 
 # --- the items -----------------------------------------------------------------------------------------------------
 
-## An effect on cards in a hand (a light sweeps over it, their numbers green), on a deck (it swells), on a Hero Power.
+## An effect on cards in a hand (each grows a little and back, their numbers green), on a deck (it swells), on a Hero Power.
 func _item_1() -> void:
 	_table({"hero": "HERO_08", "hand": ["CFM_753", YETI, "VAN_CS2_120", FIREBALL, "ICC_851", "AT_132"], "deck": [YETI, YETI, YETI, OGRE]},
 		{"hero": "HERO_01", "deck": [YETI]})

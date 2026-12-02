@@ -2378,13 +2378,12 @@ func _step_apply(st: Dictionary) -> Dictionary:
 						before[id] = v.s.copy()
 					_change(v.s, ev, 1)
 					v.queue_redraw()
-				elif v is CardView and ev.type == "buff":  # a card in a hand: its numbers now (green or red), a light on it
+				elif v is CardView and ev.type == "buff":  # a card in a hand: its numbers now (green or red), a light on it, it grows a little
 					if v.face_up and g.ent(id):
 						v.show_entity(g.ent(id), g)
 					var up: bool = int(ev.get("atk", 0)) + int(ev.get("hp", 0)) >= 0
 					v.flash(Color(1.0, 0.95, 0.55) if up else Frames.DAMAGED)  # (gold: hand cards glow green when playable)
-					if not Anim.instant and is_inside_tree():
-						TableFx.spawn(_fx, "buff" if up else "debuff", v.position + v.size * v.scale / 2.0, Palette.BUFFED if up else Frames.DAMAGED)
+					v.pop("card")
 	if moved:
 		_stage_refresh()
 	for id in before:  # a number that changed grows for a moment
@@ -2490,6 +2489,7 @@ func _hit(st: Dictionary) -> void:
 	var shots := 0
 	var missiles := {}
 	var places := {}  # "hand p" / "deck p" -> the colour: an effect on cards in a hand or a deck shows there, once
+	var reached := {}  # "hand p" -> the cards of that hand the step changed
 	for ev in st.evs:
 		var t := _target_id(ev)
 		var src: int = ev.get("by_id", ev.get("source", -1))
@@ -2497,6 +2497,7 @@ func _hit(st: Dictionary) -> void:
 			else (_center_of(src) if _views.has(src) and src != t else null)
 		var place := _place_of(ev)
 		if place != "":
+			reached.get_or_add(place, []).append(t)
 			if not places.has(place):
 				places[place] = _fx_color(ev)
 				if from != null and TableFx.named(ev.get("by", ""), "cast") != "none":
@@ -2517,7 +2518,7 @@ func _hit(st: Dictionary) -> void:
 			TableFx.spawn(_fx, {"transform": "smoke", "destroy": "destroy", "take_control": "control"}[ev.type], _center_of(t))
 	_step_fx(st, _step_apply(st))
 	for place in places:
-		_light_place(place, places[place])
+		_light_place(place, places[place], reached.get(place, []))
 	await _wait(0.25 if st.evs.size() == 1 and st.evs[0].type == "damage" and _one_by_one(st.evs[0]) else 0.3)
 
 
@@ -3177,14 +3178,16 @@ func _hand_rect(p: int) -> Rect2:
 	return r
 
 
-## An effect reached cards in a hand (a light sweeps over it) or a deck (it swells, a ring opens on it).
-func _light_place(place: String, col: Color) -> void:
+## An effect reached cards in a hand (each of them, ids, grows a little and shrinks back, lit) or a deck (it
+## swells, a ring opens on it).
+func _light_place(place: String, col: Color, ids := []) -> void:
 	var p := int(place.get_slice(" ", 1))
 	if place.begins_with("hand"):
 		_lit_hands[p] = true
-		var r := _hand_rect(p)
-		var fx := TableFx.spawn(_fx, "sweep", Vector2(r.get_center().x, maxf(r.get_center().y, 40.0)), col)
-		fx.span = Vector2(r.size.x + 40.0, minf(r.size.y, 150.0))
+		for id in ids:
+			if _views.get(id) is CardView:
+				_views[id].pop("card")
+				_views[id].flash(col)
 	else:
 		_pulse_node(_pile_of(p), 1.15)
 		TableFx.spawn(_fx, "gain", _pile_center(p), col)
@@ -3192,22 +3195,14 @@ func _light_place(place: String, col: Color) -> void:
 
 
 ## Costs that changed in a hand without an event of their own (Emperor Thaurissan, an aura): those cards
-## light up, green when cheaper, red when dearer; the whole hand when several changed.
+## light up and grow a little, green when cheaper, red when dearer.
 func _light_changed_hands() -> void:
 	for p in 2:
 		if _lit_hands.has(p):
 			continue
-		var cheaper := 0
-		var dearer := 0
 		for e in g.players[p].hand:
-			if not _hand_costs.has(e.id) or _hand_costs[e.id] == g.cost(e) or not _views.has(e.id):
-				continue
-			var down: bool = g.cost(e) < _hand_costs[e.id]
-			cheaper += int(down)
-			dearer += int(not down)
-			_views[e.id].flash(Palette.BUFFED if down else Frames.DAMAGED)
-		if cheaper + dearer > 1:
-			_light_place("hand %d" % p, Palette.BUFFED if cheaper >= dearer else Frames.DAMAGED)
+			if _hand_costs.has(e.id) and _hand_costs[e.id] != g.cost(e):
+				_light_place("hand %d" % p, Palette.BUFFED if g.cost(e) < _hand_costs[e.id] else Frames.DAMAGED, [e.id])
 	_hand_costs = {}
 
 
