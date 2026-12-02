@@ -184,6 +184,18 @@ func test_framing_windows_of_deck_rows_and_heroes() -> void:
 	check(Art.framed("HERO_08", "deck_row") and Art.framed("HERO_08", "hero"), "framed for both windows")
 	check(not Art.framed("HERO_09", "deck_row") and not Art.framed("HERO_09", "hero"), "HERO_09 for neither")
 	eq(Art.square(row, "HERO_09", "hero"), Art.square(row, "HERO_09"), "a window without its entry: the general framing")
+	# a dying hero's shards show the picture as its portrait did (the hero framing), each corner where it was
+	var arch := Rect2(40, 30, 110, 116)
+	var sq := Art.square(arch, "HERO_08", "hero")
+	var shards: Array = MatchView._Shard.cut(arch, "HERO_08")
+	var same_pic: bool = shards[0].tex == Art.texture("HERO_08")
+	var off := 0
+	for sh in shards:
+		for i in 3:
+			if not (sh.position + sh.pts[i]).is_equal_approx(sq.position + sh.uv[i] * sq.size):
+				off += 1
+		sh.free()
+	eq([off, same_pic], [0, true], "the shards' picture framed for the hero")
 	var tile := DeckTiles.DeckTile.new("HERO_08", 1)
 	(Engine.get_main_loop() as SceneTree).root.add_child(tile)
 	await (Engine.get_main_loop() as SceneTree).process_frame  # the framed strip draws (Art.paint_in) without errors
