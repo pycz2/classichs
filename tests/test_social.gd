@@ -310,6 +310,41 @@ func test_invite_title_fits_one_line() -> void:
 	m.free()
 
 
+## §3: the invite's deck window has the way to the Collection; the invite steps aside while the Collection is open
+## and comes back with the screen the player was on.
+func test_invite_deck_window_opens_the_collection_and_comes_back() -> void:
+	var m := _main()
+	var s: Social = m.social
+	m.show_server()
+	m.server_link.dispatch({"t": "invite", "from": "bob"})
+	s._choose_invite_deck()
+	var edit := s.find_child("DeckDialog", true, false).find_child("EditDecks", true, false) as Button
+	edit.pressed.emit()
+	check(m.screen is DeckListView, "the Collection")
+	check(s._dialog == null or s._dialog.is_queued_for_deletion(), "the invite steps aside")
+	(m.screen as DeckListView).back.emit()
+	check(m.screen is ServerView, "back where the player was")
+	check(s._dialog != null and not s._dialog.is_queued_for_deletion() and s._dialog.find_child("InviteAccept", true, false) != null, "the invite again")
+	m.free()
+
+
+## §3: the tournament's deck choice has the way to the Collection, and Back comes to the same tournament.
+func test_tournament_deck_choice_opens_the_collection_and_comes_back() -> void:
+	var m := _main()
+	var t: TournamentsView = m.show_tournaments(7)
+	t.link.dispatch({"t": "tournament", "tournament": {"id": 7, "name": "Cup", "status": "open", "pack": t.game_hash(),
+		"format": "elimination", "series": "conquest", "best_of": 1, "mode": "standard", "start_at": TournamentsView.now_ms() + 3600000,
+		"entrants": [], "matches": [], "max_players": 8, "min_players": 2, "creator": "x", "can": {"join": true}}})
+	t.pick_decks(false)
+	var edit := t.find_child("DeckPicker", true, false).find_child("EditDecks", true, false) as Button
+	check(edit != null and edit.get_node_or_null("Icon") is IconView, "the Collection's icon button")
+	edit.pressed.emit()
+	check(m.screen is DeckListView, "the Collection")
+	(m.screen as DeckListView).back.emit()
+	check(m.screen is TournamentsView and (m.screen as TournamentsView).page_id == 7, "back to the same tournament")
+	m.free()
+
+
 func test_invite_in_another_game() -> void:
 	var m := _main()
 	var s: Social = m.social

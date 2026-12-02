@@ -94,23 +94,11 @@ func listed() -> Array:
 	return Versions.favourites(pack) if only_favourites else all_ids()
 
 
-## An icon button of the icon set (Icons.button: the icon, its tooltip and accessible name); until the set has
-## it, a text button with the same tooltip.
+## An icon button of the icon set (Icons.button: the icon, its tooltip and accessible name).
 static func tool(kind: String, tip: String, node_name: String) -> Button:
-	var icons: GDScript = Icons
-	var b: Button = icons.call("button", kind, tip) if icons.has_method("button") else Palette.button({"prev": "«", "next": "»"}.get(kind, tip))
+	var b := Icons.button(kind, tip)
 	b.name = node_name
-	b.tooltip_text = tip
-	if b.text != "":  # (the stand-in: as wide as its words)
-		b.custom_minimum_size = Vector2(0, 46)
-		b.add_theme_font_size_override("font_size", 17)
 	return b
-
-
-## An icon of the icon set as a picture (Icons.texture); null until the set has it.
-static func icon_texture(kind: String, side: int) -> Texture2D:
-	var icons: GDScript = Icons
-	return icons.call("texture", kind, side) if icons.has_method("texture") else null
 
 
 func _clear() -> void:
@@ -1050,8 +1038,5 @@ class Star:
 		pressed.connect(Sound.play.bind("click"))
 
 	func _draw() -> void:
-		var tex := VersionsView.icon_texture("star_full" if on else "star_empty", 28)
-		if tex:
-			draw_texture_rect(tex, Rect2((size - Vector2(28, 28)) / 2.0, Vector2(28, 28)), false)
-		else:
-			VersionsView.star(self, size / 2.0, 13.0, on, is_hovered())
+		var tex := Icons.texture("star_full" if on else "star_empty", 28)
+		draw_texture_rect(tex, Rect2((size - Vector2(28, 28)) / 2.0, Vector2(28, 28)), false)

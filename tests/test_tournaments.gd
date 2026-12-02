@@ -225,6 +225,7 @@ func test_join_with_decks_of_different_classes() -> void:
 	var j := _sent(v, "t_join")
 	eq(j.size(), 1, "t_join sent")
 	eq(j[0].id, 7)
+	eq(j[0].pack, v.game_hash(), "with the sub-game (the server refuses another one's tournament)")
 	eq(j[0].decks.size(), 3)
 	var heroes := {}
 	for d in j[0].decks:
@@ -638,7 +639,7 @@ func test_arena_tournament_join_and_draft() -> void:
 	var arena := {"mode": "arena", "best_of": 3.0}
 	v.link.dispatch({"t": "tournament", "tournament": full("elimination", 4, arena, false)})
 	_press(v, "Join")
-	eq(_sent(v, "t_join"), [{"t": "t_join", "id": 7}], "no decks to bring")
+	eq(_sent(v, "t_join"), [{"t": "t_join", "id": 7, "pack": v.game_hash()}], "no decks to bring (the sub-game named)")
 	eq(_sent(v, "t_draft"), [{"t": "t_draft", "id": 7}], "the draft's state asked for")
 	var heroes := ["HERO_01", "HERO_08", "HERO_06"]
 	v.link.dispatch({"t": "t_draft", "tournament": 7.0, "draft": {"deck": 0.0, "of": 2.0, "heroes": heroes, "hero": "", "cards": [], "offer": [], "done": false}})

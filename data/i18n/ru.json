@@ -1133,7 +1133,6 @@
 "any target": "любая цель",
 "Standard": "Стандартный",
 "Wild": "Вольный",
-"A Wild deck: it has cards that are not in Standard": "Вольная колода: в ней есть карты не из стандартного формата",
 "This deck has cards that are not in this format": "В колоде есть карты не из этого формата",
 "A server address looks like wss://example.org:7377 or https://example.org/s/friends, with no spaces": "Адрес сервера выглядит как wss://example.org:7377 или https://example.org/s/friends, без пробелов",
 "Chat": "Чат",

@@ -98,5 +98,6 @@ func test_an_icon_stays_in_the_middle_of_a_button_placed_by_hand() -> void:
 	var v: Control = b.find_child("Icon", false, false)
 	eq(v.position + v.size / 2.0, b.size / 2.0, "in the middle")
 	b.text = "Back"
+	await (Engine.get_main_loop() as SceneTree).process_frame  # (a button's new minimum size reaches it deferred)
 	eq(v.position.x, 8.0, "left of a text")
 	c.free()

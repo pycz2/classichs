@@ -9,6 +9,9 @@ extends CanvasLayer
 ## the panel has a tab per server. Works with an older server too: no presence
 ## pushes, no `chats` or `read`.
 
+## The invite's deck window asks for the Collection (main opens it and comes back to the screen; the invite with it).
+signal edit_decks
+
 ## Presence: the dot's colour and the words.
 const STATUS := {"online": [Color("5fd35a"), "Online"], "searching": [Color("f2c94c"), "Looking for a game"],
 	"in_game": [Color("ff9d3a"), "In a game"], "offline": [Color("7d7468"), "Offline"]}
@@ -224,7 +227,11 @@ func screen_changed(s: Node) -> void:
 			minimized[k] = true
 	show_panel(false)
 	_place()
-	if invite_from != "" and not in_match:
+	if s is DeckListView:  # the Collection (the invite's deck window's way to it): the invite waits for the way back
+		if _dialog:
+			_dialog.queue_free()
+			_dialog = null
+	elif invite_from != "" and not in_match:
 		_show_invite()
 
 
@@ -808,7 +815,9 @@ func _choose_invite_deck() -> void:
 		dim.queue_free()
 		_show_invite())
 	c.back.connect(dim.queue_free)
-	c.edit_decks.connect(dim.queue_free)
+	c.edit_decks.connect(func():
+		dim.queue_free()
+		edit_decks.emit())
 	dim.add_child(c)
 
 

@@ -2854,7 +2854,7 @@ func _shatter_losers() -> void:
 		var v: EntityView = _views.get(hero.id)
 		if v:
 			var arch := Rect2(v.position + Vector2(10, 6), HeroView.SIZE - Vector2(20, 14))
-			for sh in _Shard.cut(arch, Art.texture(hero.card_id)):
+			for sh in _Shard.cut(arch, hero.card_id):
 				_fx.add_child(sh)
 			TableFx.spawn(_fx, "hurt", arch.get_center(), Color("ffb347"))
 			v.modulate.a = 0.0
@@ -3789,8 +3789,11 @@ class _Shard:
 	var life := 1.5
 	var _t := 0.0
 
-	## Cuts rect into jagged triangles (a grid with shaken corners), each a shard.
-	static func cut(rect: Rect2, tex: Texture2D) -> Array:
+	## Cuts the hero's portrait rect into jagged triangles (a grid with shaken corners), each a shard of its picture
+	## framed as the portrait has it (Art.square, the "hero" window).
+	static func cut(rect: Rect2, card_id: String) -> Array:
+		var tex := Art.texture(card_id)
+		var pic := Art.square(rect, card_id, "hero")
 		var out := []
 		var cols := 6
 		var rows := 7
@@ -3816,7 +3819,7 @@ class _Shard:
 					sh.position = rect.position + mid * rect.size
 					for q in tri:
 						sh.pts.append((q - mid) * rect.size)
-						sh.uv.append(q)
+						sh.uv.append((rect.position + q * rect.size - pic.position) / pic.size)
 					sh.tex = tex
 					var away := (sh.position - c).normalized()
 					sh.vel = away * randf_range(140, 420) + Vector2(0, randf_range(-260, -60))

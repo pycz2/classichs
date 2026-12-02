@@ -35,8 +35,8 @@ func _report(now: String) -> void:
 		f.close()
 
 
-## Tests run in the first frame: only then is root inside the tree, so UI tests
-## can add nodes and get _ready() calls.
+## Tests start in the first frame: only then is root inside the tree, so UI tests
+## can add nodes and get _ready() calls (a test that awaits frames goes on in the next ones).
 func _process(_delta: float) -> bool:
 	if not _started:
 		_started = true
@@ -154,7 +154,8 @@ func _run_all() -> void:
 			_fresh_settings()  # (a test may have saved its own)
 			Settings.load_settings()
 			Locale.set_language("en")
-			t.call(name)
+			Anim.instant = true  # (a test that stopped half-way may have left it off)
+			await t.call(name)  # a test that waits for frames ends before the next one starts (its state never leaks)
 			H.cleanup()
 			if errors.count > before + t.allowed_errors:
 				t.failures.append("script error: " + errors.last)

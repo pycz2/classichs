@@ -89,18 +89,10 @@ func _show() -> void:
 	_next.disabled = _page >= _pages.size() - 1
 
 
-## An icon button with its tooltip (contract 1: Icons.button); a text button until Icons has it.
+## An icon button with its tooltip (Icons.button).
 static func _icon_button(kind: String, tip: String, node_name: String) -> Button:
-	var b: Button
-	var icons: Script = Icons
-	if Icons.new().has_method("button"):
-		b = icons.call("button", kind, tip)
-	else:
-		b = Palette.button(tip)
-		b.custom_minimum_size = Vector2(0, 40)
-		b.add_theme_font_size_override("font_size", 16)
+	var b := Icons.button(kind, tip)
 	b.name = node_name
-	b.tooltip_text = tip
 	return b
 
 
