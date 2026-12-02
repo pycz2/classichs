@@ -1418,5 +1418,19 @@
 "Its game is not on this device: %s": "Le jeu correspondant n’est pas sur cet appareil : %s",
 "This server does not have the game for these pictures and sounds: upload the game first": "Ce serveur n'a pas le jeu de ces images et sons : envoyez d'abord le jeu",
 "Older versions": "Versions plus anciennes",
-"Newer versions": "Versions plus récentes"
+"Newer versions": "Versions plus récentes",
+"Compare": "Comparer",
+"Favourite": "Version favorite",
+"Favourites only": "Favorites uniquement",
+"Gameplay changes only": "Changements de jeu uniquement",
+"History of changes": "Historique des changements",
+"Newer version: one earlier": "Version récente : une plus tôt",
+"Newer version: one later": "Version récente : une plus tard",
+"Older version: one earlier": "Version ancienne : une plus tôt",
+"Older version: one later": "Version ancienne : une plus tard",
+"Next pair": "Paire suivante",
+"Previous pair": "Paire précédente",
+"No favourite versions yet: press the star on a version to mark it": "Aucune version favorite pour l'instant : appuyez sur l'étoile d'une version pour la marquer",
+"Pick two versions": "Choisissez deux versions",
+"Show the differences": "Voir les différences"
 }

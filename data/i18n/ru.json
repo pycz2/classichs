@@ -1418,5 +1418,19 @@
 "Its game is not on this device: %s": "Игры, для которой они сделаны, нет на этом устройстве: %s",
 "This server does not have the game for these pictures and sounds: upload the game first": "На этом сервере нет игры для этих картинок и звуков: сначала загрузите игру",
 "Older versions": "Более ранние версии",
-"Newer versions": "Более поздние версии"
+"Newer versions": "Более поздние версии",
+"Compare": "Сравнить",
+"Favourite": "Избранная версия",
+"Favourites only": "Только избранные",
+"Gameplay changes only": "Только игровые изменения",
+"History of changes": "История изменений",
+"Newer version: one earlier": "Новая версия: на одну раньше",
+"Newer version: one later": "Новая версия: на одну позже",
+"Older version: one earlier": "Старая версия: на одну раньше",
+"Older version: one later": "Старая версия: на одну позже",
+"Next pair": "Следующая пара",
+"Previous pair": "Предыдущая пара",
+"No favourite versions yet: press the star on a version to mark it": "Избранных версий пока нет: нажмите на звезду у версии, чтобы отметить её",
+"Pick two versions": "Выберите две версии",
+"Show the differences": "Показать различия"
 }

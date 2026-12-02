@@ -144,12 +144,15 @@ func test_a_version_is_entered_from_the_versions_screen() -> void:
 	v = m.screen as VersionsView
 	check(v != null and v.find_child("Version_6024", true, false).chosen, "leaving the version: the Versions, it chosen")
 	_press(v, "Compare")
-	eq([v.page, v.b.version_id], ["compare", "6024"], "Compare versions: the one before the chosen one and it")
-	_press(v, "From")
-	_press(v, "Version_" + p.default_version())
-	eq(v.a.version_id, p.default_version(), "any two versions")
+	eq([v.mode, v.pair()], ["compare", ["5314", "6024"]], "Compare versions: the one before the chosen one and it")
+	_press(v, "ShowDifferences")
+	eq([v.page, v.a.version_id, v.b.version_id], ["compare", "5314", "6024"], "their differences")
+	_press(v, "ToLater")
+	eq(v.b.version_id, "6485", "an end moved")
 	_press(v, "Back")
-	eq([m.screen, v.page], [v, "choose"], "Back: the Versions")
+	eq([m.screen, v.page, v.mode], [v, "choose", "compare"], "Back: the Versions, still comparing")
+	_press(v, "Back")
+	eq([m.screen, v.mode], [v, "play"], "Back: play mode")
 	_press(v, "Back")
 	check(m.screen is GamesView, "Back: the library")
 	m.free()
@@ -297,7 +300,8 @@ func test_compare_versions_lists_filters_and_goes_back() -> void:
 	var v := VersionsView.new()
 	v.pack = p
 	root().add_child(v)
-	(v.find_child("Compare", true, false) as Button).pressed.emit()
+	_press(v, "Compare")
+	_press(v, "ShowDifferences")
 	eq([v.a.version_id, v.b.version_id], ["6024", "6485"], "the previous version and the chosen one")
 	var n: int = Versions.diff(p.version_view("6024"), p.version_view("6485"), "en").changed.size()
 	eq((v.find_child("Summary", true, false) as Label).text, "%d changed, 0 added, 0 removed" % n, "the summary")
@@ -313,19 +317,15 @@ func test_compare_versions_lists_filters_and_goes_back() -> void:
 		CardDb.end()
 		eq([CardDb.card("VAN_EX1_116").cost, CardDb.has("FP1_001")], [4, false], "the active pack's cards stay (Classic)")
 		eq(old.get_child(0).fields, ["cost"], "its cost marked")
-	var field: OptionButton = v.find_child("FieldFilter", true, false)
-	field.select(Array(range(field.item_count)).map(field.get_item_text).find("Attack"))
-	field.item_selected.emit(field.selected)
+	var field := (v.find_child("FieldFilter", true, false) as MenuButton).get_popup()
+	field.id_pressed.emit(10 + VersionsView.KINDS.find("attack"))
 	eq(v.shown().changed.map(func(c): return c.id), ["VAN_CS2_237"], "only the Attack changes")
-	field.select(0)
-	field.item_selected.emit(0)
+	field.id_pressed.emit(0)
 	var search: LineEdit = v.find_child("Search", true, false)
 	search.text_changed.emit("leeroy")
 	eq(v.shown().changed.map(func(c): return c.id), ["VAN_EX1_116"], "found by name")
 	search.text_changed.emit("")
-	var cls: OptionButton = v.find_child("ClassFilter", true, false)
-	cls.select(Array(range(cls.item_count)).map(cls.get_item_text).find("Hunter"))
-	cls.item_selected.emit(cls.selected)
+	(v.find_child("Class_HUNTER", true, false) as Button).button_pressed = true
 	eq(v.shown().changed.map(func(c): return c.id), ["VAN_CS2_237"], "a class")
 	(v.find_child("Back", true, false) as Button).pressed.emit()
 	eq(v.page, "choose", "Back: the version choice")
@@ -380,13 +380,257 @@ func test_the_screens_at_desktop_and_phone_sizes() -> void:
 			eq(v.size, Vector2(1280, 720), "the Versions fill the screen at %s" % size)
 			var play := v.find_child("PlayVersion", true, false) as Button
 			check(play != null and Rect2(Vector2.ZERO, v.size).encloses(play.get_rect()), "Play this version in view at %s" % size)
+			await (Engine.get_main_loop() as SceneTree).process_frame
+			for t in ["Timeline", "VersionList", "FavouritesOnly", "Compare", "History", "Back"]:
+				var c := v.find_child(t, true, false) as Control
+				check(c != null and v.get_global_rect().encloses(c.get_global_rect()), "%s in view at %s" % [t, size])
 			(v.find_child("Compare", true, false) as Button).pressed.emit()
+			(v.find_child("ShowDifferences", true, false) as Button).pressed.emit()
 			check((v.find_child("Summary", true, false) as Label).text.contains(" changed, "), "the comparison at %s" % size)
-			(v.find_child("From", true, false) as Button).pressed.emit()
-			eq(v.page, "from", "the first version's choice")
-			(v.find_child("Version_" + p.default_version(), true, false) as Button).pressed.emit()
-			eq([v.page, v.a.version_id], ["compare", p.default_version()], "picked")
-			eq((v.find_child("Summary", true, false) as Label).text, "0 changed, 0 added, 0 removed", "the same version")
+			await (Engine.get_main_loop() as SceneTree).process_frame
+			for t in ["FromEarlier", "FromLater", "ToEarlier", "ToLater", "FieldFilter", "ClassFilter", "Search", "Summary"]:
+				var c := v.find_child(t, true, false) as Control
+				check(c != null and v.get_global_rect().encloses(c.get_global_rect()), "%s in view at %s" % [t, size])
 		m.free()
 	root().size = size0
 	TouchInput.phone = was
+
+
+static func _frame() -> void:
+	await (Engine.get_main_loop() as SceneTree).process_frame
+
+
+func _view(p: Pack, vid := "6485") -> VersionsView:
+	Settings.data.pack_versions = {"hs-eras": vid}
+	var v := VersionsView.new()
+	v.pack = p
+	root().add_child(v)
+	return v
+
+
+func _ids(v: VersionsView) -> Array:
+	return v.find_children("Version_*", "Button", true, false).map(func(r): return r.id)
+
+
+## A star on each version marks it a favourite (kept on this device per pack and version); Favourites only shows
+## only them (the list, the timeline, compare mode and its moves), and says how to mark one when there are none.
+func test_favourite_versions_and_favourites_only() -> void:
+	var p := _eras()
+	if p == null:
+		return
+	Settings.data.favourite_versions = {}
+	var v := _view(p)
+	var row: VersionsView.VersionRow = v.find_child("Version_6024", true, false)
+	check(not row.favourite, "none at first")
+	row.star.pressed.emit()
+	(v.find_child("Version_7234", true, false) as VersionsView.VersionRow).star.pressed.emit()
+	eq(Versions.favourites(p), ["6024", "7234"], "marked, oldest first")
+	Settings.load_settings()
+	eq(Settings.data.favourite_versions, {"hs-eras": ["6024", "7234"]}, "kept on the device per pack and version")
+	var tl: VersionsView.Timeline = v.find_child("Timeline", true, false)
+	eq(tl.dots.filter(func(d): return d.fav).map(func(d): return d.id), ["6024", "7234"], "the timeline marks them")
+	_press(v, "FavouritesOnly")
+	eq(_ids(v), ["6024", "7234"], "Favourites only: only they")
+	tl = v.find_child("Timeline", true, false)
+	eq(tl.dots.filter(func(d): return d.on).map(func(d): return d.id), ["6024", "7234"], "only they on the timeline")
+	check((v.find_child("FavouritesOnly", true, false) as Button).button_pressed, "the filter shown on")
+	_press(v, "Compare")
+	eq([v.mode, _ids(v)], ["compare", ["6024", "7234"]], "with compare mode")
+	_press(v, "Version_7234")
+	_press(v, "Version_6024")
+	_press(v, "ShowDifferences")
+	eq([v.a.version_id, v.b.version_id], ["6024", "7234"], "two favourites compared")
+	check(not v.can_move(0, 1) and not v.can_move(1, -1), "adjacent among the favourites")
+	check(not v.can_move(0, -1) and not v.can_move(1, 1), "the first and the last favourite")
+	_press(v, "Back")
+	_press(v, "Back")
+	eq([v.mode, v.only_favourites], ["play", true], "play mode, the filter kept")
+	(v.find_child("Version_6024", true, false) as VersionsView.VersionRow).star.pressed.emit()
+	eq(_ids(v), ["7234"], "unmarked: gone from the list")
+	(v.find_child("Version_7234", true, false) as VersionsView.VersionRow).star.pressed.emit()
+	eq(_ids(v), [], "none left")
+	check(v.find_child("NoFavourites", true, false) != null, "it says how to mark one")
+	_press(v, "FavouritesOnly")
+	eq(_ids(v).size(), p.versions().size(), "the filter off: every version")
+	v.free()
+	Settings.data.favourite_versions = {}
+	Settings.data.pack_versions.erase("hs-eras")
+	Settings.save()
+	p.close()
+
+
+## Compare mode: clicks pick two versions in a ring (a third drops the first chosen, a fourth the second), Show the
+## differences opens them, the older always on the left; buttons move each end until the two are adjacent or at the
+## first or last version.
+func test_compare_mode_picks_two_in_a_ring_older_left_and_moves_each_end() -> void:
+	var p := _eras()
+	if p == null:
+		return
+	var v := _view(p)
+	_press(v, "Compare")
+	eq([v.mode, v.pair()], ["compare", ["6024", "6485"]], "starts with the version before the chosen one and it")
+	check(v.find_child("PlayVersion", true, false) == null, "no Play this version")
+	eq((v.find_child("ShowDifferences", true, false) as Button).text, "Show the differences", "Show the differences instead")
+	_press(v, "Version_7234")
+	eq(v.pair(), ["6485", "7234"], "a third click drops the first chosen")
+	_press(v, "Version_4944")
+	eq(v.pair(), ["4944", "7234"], "a fourth the second")
+	eq(v.find_children("Version_*", "Button", true, false).filter(func(r): return r.chosen).map(func(r): return r.id),
+		["4944", "7234"], "the rows show them")
+	var tl: VersionsView.Timeline = v.find_child("Timeline", true, false)
+	eq([tl.marks, tl.span], [["7234", "4944"], true], "the timeline: both and the time between them")
+	_press(v, "Version_4944")
+	eq(v.pair(), ["7234"], "a chosen one clicked again: dropped")
+	check((v.find_child("ShowDifferences", true, false) as Button).disabled, "one is not enough")
+	_press(v, "Version_5314")
+	eq(v.page, "choose", "the differences open only on the button")
+	_press(v, "ShowDifferences")
+	eq([v.page, v.a.version_id, v.b.version_id], ["compare", "5314", "7234"], "the older on the left, though clicked last")
+	eq([(v.find_child("From", true, false) as Label).text, (v.find_child("To", true, false) as Label).text],
+		[Versions.label(p, "5314"), Versions.label(p, "7234")], "named")
+	_press(v, "FromEarlier")
+	eq(v.a.version_id, "4944", "the older end one earlier")
+	check((v.find_child("FromEarlier", true, false) as Button).disabled, "the first version: no earlier")
+	_press(v, "ToEarlier")
+	_press(v, "ToEarlier")
+	_press(v, "ToEarlier")
+	eq(v.b.version_id, "5314", "the newer end one earlier, three times")
+	check((v.find_child("ToEarlier", true, false) as Button).disabled and (v.find_child("FromLater", true, false) as Button).disabled,
+		"adjacent: no narrower")
+	_press(v, "ToLater")
+	_press(v, "FromLater")
+	eq([v.a.version_id, v.b.version_id], ["5314", "6024"], "each end later")
+	var ids := v.all_ids()
+	v.compare(v.view(ids[-2]), v.view(ids[-1]))
+	check((v.find_child("ToLater", true, false) as Button).disabled, "the last version: no later")
+	_press(v, "Back")
+	eq([v.page, v.mode, v.picks], ["choose", "compare", ["7234", "5314"]], "Back: the list, the two still chosen")
+	v.free()
+	Settings.data.pack_versions.erase("hs-eras")
+	p.close()
+
+
+## History mode: one version picked, Compare shows it and the next one; buttons step the pair back and forth.
+func test_history_mode_steps_through_pairs() -> void:
+	var p := _eras()
+	if p == null:
+		return
+	var v := _view(p)
+	_press(v, "History")
+	eq(v.mode, "history", "history mode")
+	_press(v, "Version_6024")
+	_press(v, "ComparePair")
+	eq([v.page, v.a.version_id, v.b.version_id], ["compare", "6024", "6485"], "it and the next one")
+	eq((v.find_child("Title", true, false) as Label).text, "History of changes", "named")
+	check(v.find_child("FromEarlier", true, false) == null and v.find_child("ToLater", true, false) == null, "the pair moves as one")
+	_press(v, "PairLater")
+	eq([v.a.version_id, v.b.version_id], ["6485", "7234"], "the next pair")
+	_press(v, "PairEarlier")
+	_press(v, "PairEarlier")
+	_press(v, "PairEarlier")
+	eq([v.a.version_id, v.b.version_id], ["4944", "5314"], "back to the first pair")
+	check((v.find_child("PairEarlier", true, false) as Button).disabled, "nothing before the first")
+	_press(v, "Back")
+	_press(v, "Version_" + v.all_ids()[-1])
+	check((v.find_child("ComparePair", true, false) as Button).disabled, "the last version has no next one")
+	_press(v, "Back")
+	eq(v.mode, "play", "Back: play mode")
+	v.free()
+	Settings.data.pack_versions.erase("hs-eras")
+	p.close()
+
+
+## The kinds of change are checkboxes (any of them), with Gameplay changes only (cost, stats, what a card does; not
+## its wording); the class filter is class crests (any of them); moving an end keeps the filters.
+func test_change_filters_are_checkboxes_with_gameplay_changes_only() -> void:
+	var p := _eras()
+	if p == null:
+		return
+	var v := _view(p)
+	v.mode = "compare"
+	v.compare(v.view("6024"), v.view("6485"))
+	var kinds := v.find_child("FieldFilter", true, false) as MenuButton
+	var menu := kinds.get_popup()
+	eq(kinds.text, "All changes", "every change at first")
+	check(v.shown().changed.size() > 2, "with the texts' new wording")
+	menu.id_pressed.emit(1)
+	eq(v.shown().changed.map(func(c): return c.id), ["VAN_EX1_116", "VAN_CS2_237"], "Gameplay changes only: Leeroy and Buzzard")
+	eq(kinds.text, "Gameplay changes only", "named")
+	check(menu.is_item_checked(menu.get_item_index(10 + VersionsView.KINDS.find("cost"))), "its kinds checked")
+	menu.id_pressed.emit(0)
+	menu.id_pressed.emit(10 + VersionsView.KINDS.find("attack"))
+	eq(v.shown().changed.map(func(c): return c.id), ["VAN_CS2_237"], "Attack")
+	menu.id_pressed.emit(10 + VersionsView.KINDS.find("cost"))
+	eq(v.shown().changed.map(func(c): return c.id), ["VAN_EX1_116", "VAN_CS2_237"], "Attack and Cost")
+	eq(kinds.text, "Cost, Attack", "both named")
+	check(v.find_child("Class_HUNTER", true, false) != null and v.find_child("Class_NEUTRAL", true, false) != null,
+		"the classes of the changes as crests")
+	(v.find_child("Class_HUNTER", true, false) as Button).button_pressed = true
+	eq(v.shown().changed.map(func(c): return c.id), ["VAN_CS2_237"], "Hunter")
+	check((v.find_child("Class_NEUTRAL", true, false) as Control).modulate.a < 1.0, "the other crests dimmed")
+	(v.find_child("Class_NEUTRAL", true, false) as Button).button_pressed = true
+	eq(v.shown().changed.map(func(c): return c.id), ["VAN_EX1_116", "VAN_CS2_237"], "Hunter and neutral")
+	v.move(0, -1)
+	eq([v.a.version_id, (v.find_child("FieldFilter", true, false) as MenuButton).text], ["5314", "Cost, Attack"], "moved, the filters kept")
+	check((v.find_child("Class_HUNTER", true, false) as Button).button_pressed, "the classes kept")
+	v.free()
+	Settings.data.pack_versions.erase("hs-eras")
+	p.close()
+
+
+## Each era's versions are over that era's own background (its menu picture in the game).
+func test_each_era_has_its_own_background() -> void:
+	var p := _eras()
+	if p == null:
+		return
+	var v := _view(p)
+	var pics := {}
+	for era in ["classic", "naxx", "gvg"]:
+		var box: Control = v.find_child("EraBox_" + era, true, false)
+		var pic: TextureRect = box.find_child("EraPicture", true, false) if box else null
+		check(pic != null and pic.texture != null, era + ": a background")
+		if pic and pic.texture:
+			pics[era] = pic.texture.get_image().get_data()
+	eq(pics.size(), 3, "three")
+	check(pics.get("classic") != pics.get("naxx") and pics.get("naxx") != pics.get("gvg"), "each its own")
+	v.free()
+	Settings.data.pack_versions.erase("hs-eras")
+	p.close()
+
+
+## The timeline: a dot per version from the first date to the last (hover: its name and date), the chosen one
+## marked; a click on a dot picks it; a window shows the versions the list shows, follows the scrolling, and
+## dragging it scrolls the list.
+func test_the_timeline() -> void:
+	var p := _eras()
+	if p == null:
+		return
+	var v := _view(p, "4944")
+	var tl: VersionsView.Timeline = v.find_child("Timeline", true, false)
+	eq(tl.dots.map(func(d): return d.id), v.all_ids(), "a dot per version")
+	eq(tl.marks, ["4944"], "the chosen one marked")
+	var places := tl.places()
+	check(places[0].x < places[-1].x and places[0].x >= 0 and places[-1].x <= tl.size.x, "first to last, in time")
+	var i := v.all_ids().find("7234")
+	eq(tl._get_tooltip(places[i]), Versions.label(p, "7234"), "hover: its name and date")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = places[i]
+	tl._gui_input(click)
+	eq([v.chosen, tl.marks], ["7234", ["7234"]], "a click on a dot picks it")
+	for k in 3:
+		await _frame()
+	var list: ScrollContainer = v.find_child("VersionList", true, false)
+	list.scroll_vertical = 0
+	v._update_window()
+	var top := tl.window
+	check(top.x == VersionsView.Timeline.day("2014-03-11") and top.y > top.x, "the window: the first versions (%s)" % top)
+	tl.dragged.emit(VersionsView.Timeline.day("2017-01-01"))
+	check(list.scroll_vertical > 0 and tl.window.x > top.y, "dragged: the list scrolled to later versions (%s)" % tl.window)
+	list.scroll_vertical = 0
+	v._update_window()
+	eq(tl.window, top, "the list scrolled back: the window too")
+	v.free()
+	Settings.data.pack_versions.erase("hs-eras")
+	p.close()
