@@ -144,6 +144,27 @@ func test_cards_destroyed_in_a_deck_come_out_and_burn() -> void:
 	v.free()
 
 
+## A minion shuffled from the board into a deck (Recycle: taken off, a new card in the deck): it flies from its
+## place, face up (both saw it), and leaves the board as it goes.
+func test_a_minion_shuffled_from_the_board_flies_from_its_place() -> void:
+	var v := _view({"hero": "HERO_08"}, {"hero": "HERO_01", "board": [YETI, H.WISP]})
+	var yeti: int = v.g.players[1].board[0].id
+	var snap: Dictionary = v.controller.game.snapshot.duplicate(true)
+	var ents: Dictionary = snap.entities
+	ents[str(yeti) if ents.has(str(yeti)) else yeti].zone = "SETASIDE"
+	snap.players[1].board = [v.g.players[1].board[1].id]
+	var evs := [{"type": "add_to_deck", "player": 1, "entity": 900, "card": YETI, "by": "", "by_id": 77, "seen": [0, 1]}]
+	var at := v._center_of(yeti)
+	v._begin_batch({"events": evs, "snap": snap, "hist": v.controller.game.history.size()})
+	var st: Dictionary = MatchView.steps(evs)[0]
+	var plan := v._shuffle_plan(st)
+	eq([plan[0].from, plan[0].card], [at, YETI], "from where the Yeti stood, face up")
+	v._shuffle(st)
+	check(not v._views.has(yeti), "off the board")
+	v._end_batch()
+	v.free()
+
+
 func test_a_deck_swap_comes_from_the_other_deck() -> void:
 	var v := _view({"hero": "HERO_08", "deck": [YETI, YETI]})
 	var evs := [{"type": "to_deck", "player": 1, "entity": 7, "card": "", "by": "", "by_id": -1}]

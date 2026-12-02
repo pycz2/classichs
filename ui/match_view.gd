@@ -3113,11 +3113,22 @@ func _shuffle_origin(ev: Dictionary) -> Vector2:
 	return _center_of(g.players[src.controller if src else p].hero.id)
 
 
-## The flights of a shuffle step: [{from, to, card, player}], card "" for a card the viewer may not see.
+## The flights of a shuffle step: [{from, to, card, player, leave}], card "" for a card the viewer may not see;
+## leave: a minion of that card taken off the board for it (Recycle: a new card goes in), -1 none.
 func _shuffle_plan(st: Dictionary) -> Array:
 	var out := []
+	var taken := {}
 	for ev in st.evs:
-		out.append({"from": _shuffle_origin(ev), "to": _pile_center(int(ev.player)), "card": HistoryText._deck_card(ev), "player": int(ev.player)})
+		var card := HistoryText._deck_card(ev)
+		var f := {"from": _shuffle_origin(ev), "to": _pile_center(int(ev.player)), "card": card, "player": int(ev.player), "leave": -1}
+		for id in _stage.board[0] + _stage.board[1] if not _stage.is_empty() and ev.type == "add_to_deck" and card != "" else []:
+			var e := g.ent(id)
+			if not taken.has(id) and _views.get(id) is MinionView and _views[id].s.card_id == card and (e == null or e.zone != "PLAY"):
+				taken[id] = true
+				f.from = _center_of(id)
+				f.leave = id
+				break
+		out.append(f)
 	return out
 
 
@@ -3125,6 +3136,13 @@ func _shuffle_plan(st: Dictionary) -> Array:
 ## another; a card hidden from the viewer flies as a card back.
 func _shuffle(st: Dictionary) -> void:
 	var plan := _shuffle_plan(st)
+	var off := plan.filter(func(f): return f.leave >= 0)
+	for f in off:  # a minion taken off the board: its flight takes its place
+		for p in 2:
+			_stage.board[p].erase(f.leave)
+		_quiet[f.leave] = true
+	if not off.is_empty():
+		_stage_refresh()
 	_step_apply(st)  # a card that left a hand: its flight takes its place
 	_step_sounds(st)
 	var n := mini(plan.size(), 12)  # (a deck swapped whole: a dozen show it)
