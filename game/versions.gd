@@ -9,13 +9,36 @@ const ERA_SETS := {"classic": "VANILLA", "naxx": "NAXX", "gvg": "GVG", "brm": "B
 	"og": "OG", "kara": "KARA", "msg": "GANGS", "ungoro": "UNGORO", "icc": "ICECROWN", "loot": "LOOTAPALOOZA",
 	"gil": "GILNEAS", "boom": "BOOMSDAY", "trl": "TROLL", "dal": "DALARAN"}
 ## What a card can differ in between versions, in the order a change lists them: [field, its name (an English key)].
-## name and text are in the interface language; art: the picture a card points at.
+## name and text are in the interface language; effect: what the card's script does; art: the picture a card points at.
 const FIELDS := [["name", "Name"], ["cost", "Cost"], ["attack", "Attack"], ["health", "Health"],
-	["durability", "Durability"], ["text", "Text"], ["keywords", "Keywords"], ["race", "Tribe"], ["rarity", "Rarity"],
-	["class", "Class"], ["set", "Set"], ["art", "Picture"]]
+	["durability", "Durability"], ["text", "Text"], ["effect", "Effect"], ["keywords", "Keywords"], ["race", "Tribe"],
+	["rarity", "Rarity"], ["class", "Class"], ["set", "Set"], ["art", "Picture"]]
+## "Gameplay changes only": the kinds of change that change the game (cards added and removed, cost, stats, what the
+## card does), not its wording or looks.
+const GAMEPLAY := ["added", "removed", "cost", "attack", "health", "durability", "effect", "keywords", "race", "class"]
 ## A text's markup (<b>…</b>, <i>, [x]) and its spaces (ordinary, non-breaking, narrow and the like; line breaks).
 static var _markup := RegEx.create_from_string("</?[A-Za-z][^>]*>|\\[/?[A-Za-z]+\\]")
 static var _spaces := RegEx.create_from_string("[\\s\\x{00A0}\\x{2000}-\\x{200B}\\x{202F}\\x{205F}\\x{3000}]+")
+static var _blank := RegEx.create_from_string("\\s+")
+
+
+## The player's favourite versions of a pack, oldest first: kept on this device (Settings "favourite_versions":
+## pack id -> [version ids]), the same locally and on every server.
+static func favourites(p: Pack) -> Array:
+	var all = Settings.data.get("favourite_versions")
+	var mine = all.get(p.id(), []) if all is Dictionary else []
+	return p.versions().map(func(v): return str(v.get("id", ""))).filter(func(id): return mine is Array and mine.has(id))
+
+
+## Marks (on) or unmarks a version as a favourite, and saves.
+static func set_favourite(p: Pack, vid: String, on: bool) -> void:
+	if not Settings.data.get("favourite_versions") is Dictionary:
+		Settings.data.favourite_versions = {}
+	var mine := favourites(p).filter(func(id): return id != vid)
+	if on:
+		mine.append(vid)
+	Settings.data.favourite_versions[p.id()] = mine
+	Settings.save()
 
 
 ## A version's manifest entry ({} when the pack has no such version).
@@ -95,16 +118,24 @@ static func diff(a: Pack, b: Pack, lang := "") -> Dictionary:
 	return out
 
 
-## A version's cards by id: the pack's fields, its keywords in order, name and text in the language.
+## A version's cards by id: the pack's fields, its keywords in order, name and text in the language, effect: its
+## script's block without spaces and comments.
 static func _cards(p: Pack, lang: String) -> Dictionary:
 	var l := p.lang_for(lang if lang != "" else TranslationServer.get_locale())
 	var texts = p.locale(l).get("cards", {})
 	var base = p.locale(p.default_locale()).get("cards", {}) if l != p.default_locale() else texts
 	var out := {}
+	var scripts := {}  # script file -> {card key: its block}
 	for c in p.cards():
 		if not c is Dictionary or not c.has("id"):
 			continue
 		var d: Dictionary = c.duplicate()
+		var s := str(c.get("script", ""))
+		if s.contains("#"):  # ponytail: the card's own block only; a helper it calls that changed is not seen
+			var f := s.get_slice("#", 0)
+			if not scripts.has(f):
+				scripts[f] = CardDb._script_chunks(p, f)[0]
+			d.effect = _blank.sub(str(scripts[f].get(s.get_slice("#", 1), "")), "", true)
 		var t: Dictionary = texts.get(c.id, base.get(c.id, {})) if texts is Dictionary else {}
 		d.name = str(t.get("name", c.id))
 		d.text = plain(str(t.get("text", "")))

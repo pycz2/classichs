@@ -1416,5 +1416,19 @@
 "Pictures and sounds": "Bilder und Klänge",
 "Pictures and sounds for %s": "Bilder und Klänge für %s",
 "Its game is not on this device: %s": "Das Spiel dazu ist nicht auf diesem Gerät: %s",
-"This server does not have the game for these pictures and sounds: upload the game first": "Dieser Server hat das Spiel zu diesen Bildern und Klängen nicht: lade zuerst das Spiel hoch"
+"This server does not have the game for these pictures and sounds: upload the game first": "Dieser Server hat das Spiel zu diesen Bildern und Klängen nicht: lade zuerst das Spiel hoch",
+"Compare": "Vergleichen",
+"Favourite": "Lieblingsversion",
+"Favourites only": "Nur Favoriten",
+"Gameplay changes only": "Nur Spieländerungen",
+"History of changes": "Verlauf der Änderungen",
+"Newer version: one earlier": "Neuere Version: eine früher",
+"Newer version: one later": "Neuere Version: eine später",
+"Older version: one earlier": "Ältere Version: eine früher",
+"Older version: one later": "Ältere Version: eine später",
+"Next pair": "Nächstes Paar",
+"Previous pair": "Vorheriges Paar",
+"No favourite versions yet: press the star on a version to mark it": "Noch keine Lieblingsversionen: Tippe auf den Stern einer Version, um sie zu markieren",
+"Pick two versions": "Wähle zwei Versionen",
+"Show the differences": "Unterschiede zeigen"
 }
