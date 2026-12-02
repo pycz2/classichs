@@ -20,6 +20,7 @@ const SCENE := {"current": 0, "turn": 9, "seed": 4, "players": [
 		"deck": ["VAN_CS2_108", "VAN_EX1_400", "VAN_CS2_106", "VAN_CS2_182", "VAN_CS2_182"]}]}
 const SHOTS := ["01_library", "02_versions", "03_menu", "04_collection", "05_deckbuilder", "06_tournament", "07_match",
 	"08_match_hover", "09_match_target", "10_observe", "11_victory", "12_phone"]
+const BOARD_SEED := 8  # the match's board is random (§20): the same one (Classic's tavern) in every shot
 const WAIT := 2.4  # animations (the turn banner) end
 
 var variant := "current"
@@ -115,8 +116,10 @@ func move(at: Vector2) -> void:
 	e.position = at
 	e.global_position = at
 	root.push_input(e)
-	if m and m.screen is MatchView:
-		m.screen.set_meta("mouse", at)
+	if m:
+		for v in [m.screen, m.watch_view]:
+			if v is MatchView and is_instance_valid(v):
+				v.set_meta("mouse", at)
 
 
 func button(at: Vector2, down: bool) -> void:
@@ -176,6 +179,7 @@ func _match() -> void:
 	await _open()
 	m.enter_game(_version())
 	await _wait(0.5)
+	seed(BOARD_SEED)
 	m.start_match({"scenario": SCENE}, [false, true], false)
 	await _wait(1.0)
 	move(Vector2(640, 300))  # the mouse on the empty table
@@ -211,6 +215,7 @@ func _observe() -> void:
 	m.mode = "server"
 	m.enter_game(_version())
 	Rules.request({"op": "new", "game": "concept_watch", "scenario": SCENE})
+	seed(BOARD_SEED)
 	m.server_link.dispatch({"t": "spectating", "game": "w1", "mode": "casual", "pack": Packs.active().rules_hash(),
 		"players": ["Jaina", "Garrosh"], "seat": 0, "full": true, "elapsed": 425})
 	var msg := FakeLink.state("w1", "concept_watch", 0)
@@ -220,6 +225,8 @@ func _observe() -> void:
 		if not msg.view.entities.has(id) or msg.view.entities[id].card == "":
 			msg.view.entities[id] = other[id]
 	m.server_link.dispatch(JSON.parse_string(JSON.stringify(msg)))
+	await _wait(0.3)
+	move(Vector2(640, 300))  # no card under the mouse: both hands as they lie
 
 
 func _victory() -> void:
