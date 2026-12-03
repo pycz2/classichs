@@ -296,7 +296,8 @@ static func rules_lines(t: Dictionary) -> Array:
 		out.append([_tr("%d drafted decks") % n if n != 1 else _tr("One drafted deck"), _tr("No bans"), "bo%d" % int(opt(t, "best_of", 1))])
 	else:
 		out.append([_tr("%d decks of different classes") % n if n != 1 else _tr("One deck"),
-			_tr("Each player bans one of the opponent's decks") if bans > 0 else _tr("No bans"), "bans" if bans > 0 else "no_bans"])
+			[_tr("No bans"), _tr("Each player bans one of the opponent's decks"), _tr("Each player bans two of the opponent's decks")][clampi(bans, 0, 2)],
+			["no_bans", "bans", "bans2"][clampi(bans, 0, 2)]])
 	out.append([_tr("%d–%d players") % [int(opt(t, "min_players", 2)), int(opt(t, "max_players", 8))],
 		_tr("Fewer than %d ten minutes before the start: the tournament is closed") % int(opt(t, "min_players", 2)), "players"])
 	out.append([_tr("Open decklists"), _tr("Everyone sees every deck from 10 minutes before the start"), "decklists_open"] if opt(t, "deck_reveal", false) == true
@@ -1283,9 +1284,13 @@ static func form_of(t: Dictionary) -> Dictionary:
 
 
 ## Why the form can't be sent ("" = it can). mode: "create", "edit" or "reschedule" (later only).
-static func check_form(f: Dictionary, mode := "create", old_start := 0) -> String:
+## classes: the game's (-1: the active one's): the decks each player brings are of different classes.
+static func check_form(f: Dictionary, mode := "create", old_start := 0, classes := -1) -> String:
 	var now := now_ms()
 	if mode != "reschedule":
+		var c := classes if classes >= 0 else Decks.classes().size()
+		if str(f.get("mode", "")) != "arena" and decks_needed(f) > c:
+			return _tr("Each player would bring %d decks of different classes, but this game has %d classes: fewer bans or a shorter series") % [decks_needed(f), c]
 		var n := str(f.get("name", "")).strip_edges().length()
 		if n < 3 or n > 40:
 			return _tr("The name needs 3 to 40 letters")
@@ -1402,7 +1407,7 @@ func _build_form() -> void:
 			form.series = "conquest"
 			form.bans = 0
 		_field(left, tr("Mode"), _mode_line() if form_mode == "create" else tr("Fixed after creation"),
-			_mode_tabs(fixed))
+			_icon_tabs("mode", MODES.keys().map(func(m): return [m, tr(MODES[m]), m]), fixed))
 		_field(left, tr("Format"), _format_line(), _segment("format", [["elimination", tr("Elimination"), "elimination"], ["swiss", tr("Swiss"), "swiss"],
 			["round_robin", tr("Round robin"), "round_robin"], ["scheveningen", tr("Teams"), "scheveningen"]]))
 		match str(form.format):
@@ -1424,8 +1429,9 @@ func _build_form() -> void:
 		_field(right, tr("Series"), series_note, series)
 		_field(right, tr("Length"), tr("Wins needed: %d") % ((int(form.best_of) + 1) / 2) if not fixed else tr("Fixed after creation"),
 			_segment("best_of", [[1, tr("Bo1"), "bo1"], [3, tr("Bo3"), "bo3"], [5, tr("Bo5"), "bo5"], [7, tr("Bo7"), "bo7"]], fixed))
-		_field(right, tr("Bans"), tr("Each player bans one of the opponent's decks before the games") if not arena else tr("No bans in an Arena tournament"),
-			_segment("bans", [[0, tr("No bans"), "no_bans"], [1, tr("One ban"), "bans"]], arena))
+		var ban_note := tr("Each player bans two of the opponent's decks before the games") if int(form.bans) == 2 else tr("Each player bans one of the opponent's decks before the games")
+		_field(right, tr("Bans"), ban_note if not arena else tr("No bans in an Arena tournament"),
+			_icon_tabs("bans", [[0, tr("No bans"), "no_bans"], [1, tr("One ban"), "bans"], [2, tr("Two bans"), "bans2"]], arena))
 		var k := decks_needed(form)
 		var need_text := (tr("Each player drafts %d decks before the first round") % k if k != 1 else tr("Each player drafts one deck before the first round")) if arena \
 			else (tr("Each player brings %d decks of different classes") % k if k != 1 else tr("Each player brings one deck"))
@@ -1497,16 +1503,27 @@ func _field(parent: Control, title: String, note: String, control: Control) -> v
 	_wrap(_lbl(note, 15, Palette.MUTED, box), 560)
 
 
-func _name_edit() -> LineEdit:
+## The name's field and the dice beside it (a random name: RandomNames).
+func _name_edit() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
 	var e := LineEdit.new()
 	e.name = "NameEdit"
 	e.text = str(form.name)
 	e.max_length = 40
 	e.placeholder_text = tr("Friday night cup")
-	e.custom_minimum_size = Vector2(560, 52)
+	e.custom_minimum_size = Vector2(500, 52)
 	e.add_theme_font_size_override("font_size", 20)
 	e.text_changed.connect(func(s): form.name = s)
-	return e
+	row.add_child(e)
+	var dice := Icons.button("dice", "A random name", 52)
+	dice.name = "RandomName"
+	dice.pressed.connect(func():
+		Sound.play("click")
+		form.name = RandomNames.make()
+		e.text = form.name)
+	row.add_child(dice)
+	return row
 
 
 ## A row of toggle buttons for one option (one is on); fixed: shown, not changeable.
@@ -1536,18 +1553,21 @@ func _segment(k: String, items: Array, fixed := false) -> HFlowContainer:
 	return row
 
 
-## The mode as icon tabs (as the lobby's and the Scoreboard's): Standard, Wild, Arena; fixed: the others greyed out.
-func _mode_tabs(fixed: bool) -> HBoxContainer:
+## One option as icon tabs (as the lobby's and the Scoreboard's modes): items [[value, tooltip, icon]]; the chosen one
+## in the gold outline; fixed: the others greyed out.
+func _icon_tabs(k: String, items: Array, fixed := false) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.name = "Opt_mode"
+	row.name = "Opt_" + k
 	row.add_theme_constant_override("separation", 10)
-	for m: String in MODES:
-		var on: bool = str(form.get("mode", "")) == m
-		var b := Icons.tab(m, MODES[m], on, 50)
-		b.name = "mode_" + m
+	for it in items:
+		var on: bool = str(form.get(k, "")) == str(it[0])
+		var b := TournamentIcons.button(it[2], it[1], 50)
+		b.name = "%s_%s" % [k, str(it[0])]
+		b.toggle_mode = true
+		Icons.select(b, on)
 		b.disabled = fixed and not on
 		b.pressed.connect(func():
-			form.mode = m
+			form[k] = it[0]
 			_build_form())
 		row.add_child(b)
 	return row
@@ -1631,16 +1651,23 @@ func _start_picker(parent: Control) -> void:
 		form.start_at = local_to_ms(d[0], d[1], d[2], cur.hour, cur.minute)
 		_build_form())
 	row.add_child(day)
-	for unit in [["hour", 3600000, "%02d" % cur.hour], ["minute", 5 * 60000, "%02d" % cur.minute]]:
-		var minus := _btn("−", "Start_%s_minus" % unit[0], _shift_start.bind(-int(unit[1])), 64, 52, row)
-		minus.add_theme_font_size_override("font_size", 24)
+	# the hour − +, the minutes −5 −1 +1 +5 (any exact minute)
+	for unit in [["hour", [["", 3600000]], "%02d" % cur.hour], ["minute", [["", 5 * 60000], ["1", 60000]], "%02d" % cur.minute]]:
+		var steps: Array = unit[1]
+		for st in steps:
+			var minus := _btn("−" + ("5" if steps.size() > 1 and st[0] == "" else st[0]), "Start_%s_minus%s" % [unit[0], st[0]],
+				_shift_start.bind(-int(st[1])), 64 if steps.size() == 1 else 58, 52, row)
+			minus.add_theme_font_size_override("font_size", 24 if steps.size() == 1 else 20)
 		var l := _lbl(unit[2], 28, Palette.ATTACK, row)
 		l.name = "Start_" + unit[0]
 		l.custom_minimum_size = Vector2(56, 52)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		var plus := _btn("+", "Start_%s_plus" % unit[0], _shift_start.bind(int(unit[1])), 64, 52, row)
-		plus.add_theme_font_size_override("font_size", 24)
+		for j in range(steps.size() - 1, -1, -1):
+			var st: Array = steps[j]
+			var plus := _btn("+" + ("5" if steps.size() > 1 and st[0] == "" else st[0]), "Start_%s_plus%s" % [unit[0], st[0]],
+				_shift_start.bind(int(st[1])), 64 if steps.size() == 1 else 58, 52, row)
+			plus.add_theme_font_size_override("font_size", 24 if steps.size() == 1 else 20)
 		if unit[0] == "hour":
 			_lbl(":", 28, Palette.ATTACK, row).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var left := int(form.start_at) - now
@@ -1651,7 +1678,7 @@ func _start_picker(parent: Control) -> void:
 
 func _shift_start(d: int) -> void:
 	var s := int(form.start_at) + d
-	s = s - s % (5 * 60000)
+	s = s - s % 60000  # (whole minutes)
 	form.start_at = s
 	_build_form()
 

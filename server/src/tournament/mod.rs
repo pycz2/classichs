@@ -141,6 +141,15 @@ fn deck_count(t: &tour::Model) -> usize {
     (wins_needed(t.best_of) + t.bans) as usize
 }
 
+/// A tournament's decks, each of another class, fit in the game's classes (two bans and a long series need many).
+fn enough_classes(t: &tour::Model, rs: &classichs_engine::ruleset::Ruleset) -> Res<()> {
+    let classes = rs.classes.iter().filter(|c| c.playable && !c.neutral && !c.champion.is_empty()).count();
+    if t.mode != "arena" && deck_count(t) > classes {
+        return Err(TErr("tournament", format!("Each player would bring {} decks of different classes, but this game has {classes} classes: fewer bans or a shorter series", deck_count(t))));
+    }
+    Ok(())
+}
+
 // --- the series ---------------------------------------------------------------------------
 
 /// A match's series between its sides a (0) and b (1): `t_matches.state`.
@@ -149,7 +158,8 @@ fn deck_count(t: &tour::Model) -> usize {
 pub struct Series {
     /// Accepted the coming game.
     pub acc: [bool; 2],
-    /// The index of the opponent's deck each side banned (once a match).
+    /// The index of the opponent's deck each side banned last (bans: before the first game; how many each side has
+    /// made is `banned_by`).
     pub ban: [Option<usize>; 2],
     /// The deck each side plays the coming game with.
     pub pick: [Option<usize>; 2],
@@ -168,6 +178,11 @@ pub struct Series {
 impl Series {
     fn of(m: &tmatch::Model) -> Series {
         serde_json::from_str(&m.state).unwrap_or_default()
+    }
+
+    /// The bans side has made: the opponent's decks banned (0.78.1: a tournament may have two).
+    pub(crate) fn banned_by(&self, side: usize) -> i64 {
+        self.decks[1 - side].iter().filter(|d| *d == "banned").count() as i64
     }
 
     fn usable(&self, side: usize) -> Vec<usize> {
@@ -417,7 +432,7 @@ fn t_match_msg(t: &T, m: &tmatch::Model, side: usize, names: &HashMap<i64, Strin
     let phase = match m.status.as_str() {
         _ if t.t.status != "running" => "done",
         "accept" if !s.acc[side] => "accept",
-        "ban" if s.ban[side].is_none() => "ban",
+        "ban" if s.banned_by(side) < t.t.bans => "ban",
         "pick" if s.pick[side].is_none() => "pick",
         "done" => "done",
         _ => "wait",
@@ -766,8 +781,8 @@ async fn step(app: &AppRef, t: &mut T, i: usize, now: i64) -> Res<()> {
         "ban" if now >= m.deadline => {
             let mut s = Series::of(&m);
             for x in 0..2 {
-                if s.ban[x].is_none() {
-                    let d = *s.usable(1 - x).choose(&mut rand::thread_rng()).unwrap_or(&0);
+                while s.banned_by(x) < t.t.bans {
+                    let Some(&d) = s.usable(1 - x).choose(&mut rand::thread_rng()) else { break };
                     ban(&mut s, x, d);
                 }
             }
@@ -1154,7 +1169,7 @@ fn apply(t: &mut tour::Model, v: &Value) -> Res<()> {
         t.options = options(&t.format, &o)?;
     }
     if v.get("bans").is_some() {
-        t.bans = num(v, "bans").filter(|b| (0..=1).contains(b)).ok_or_else(|| no("Bans: 0 or 1"))?;
+        t.bans = num(v, "bans").filter(|b| (0..=2).contains(b)).ok_or_else(|| no("Bans: 0, 1 or 2"))?;
         if t.mode == "arena" && t.bans > 0 {
             return Err(no("An Arena tournament has no bans: every drafted deck plays"));
         }
@@ -1313,7 +1328,7 @@ fn act(m: &mut tmatch::Model, s: &mut Series, side: usize, kind: &str, deck: Opt
         ("t_accept", "accept") => {
             s.acc[side] = true;
             if s.acc == [true, true] {
-                if bans > 0 && s.ban.iter().any(Option::is_none) {
+                if (0..2).any(|x| s.banned_by(x) < bans) {
                     m.status = "ban".into();
                     m.deadline = now + STEP_MS;
                 } else {
@@ -1322,12 +1337,12 @@ fn act(m: &mut tmatch::Model, s: &mut Series, side: usize, kind: &str, deck: Opt
             }
         }
         ("t_ban", "ban") => {
-            if s.ban[side].is_some() {
-                return Err(no("You already banned a deck"));
+            if s.banned_by(side) >= bans {
+                return Err(no("You already banned your decks"));
             }
             let d = deck.filter(|d| s.usable(1 - side).contains(d)).ok_or_else(|| no("No such deck to ban"))?;
             ban(s, side, d);
-            if s.ban.iter().all(Option::is_some) {
+            if (0..2).all(|x| s.banned_by(x) >= bans) {
                 to_pick(m, now);
             }
         }
@@ -1390,6 +1405,9 @@ async fn change(app: &AppRef, me: i64, kind: &str, v: &Value, id: i64, now: i64)
             apply(&mut t.t, v)?;
             if t.t.bans != orig.t.bans && !t.es.is_empty() {
                 return Err(no("Bans can't change once players have joined (their decks count on them)"));
+            }
+            if t.t.bans != orig.t.bans {
+                enough_classes(&t.t, rules_of(app, &orig.t).await?.rs)?;
             }
             if t.es.len() as i64 > t.t.max_players {
                 return Err(no("More players have joined than that"));
@@ -1562,6 +1580,7 @@ async fn create(app: &AppRef, sub: i64, me: i64, v: &Value, now: i64) -> Res<()>
         created: now, ended: 0,
     };
     apply(&mut t, v)?;
+    enough_classes(&t, rules.rs)?;
     let _g = app.tour.lock.lock().await;
     let not_over = tour::Entity::find()
         .filter(tour::Column::Creator.eq(me))

@@ -747,6 +747,11 @@ class _Pen:
 	func i_rarity_legendary() -> void:
 		gem(Color("fd7e14"))
 
+	func i_dice() -> void:  # a die showing five (a random name)
+		poly([0.14, 0.2, 0.2, 0.14, 0.8, 0.14, 0.86, 0.2, 0.86, 0.8, 0.8, 0.86, 0.2, 0.86, 0.14, 0.8], Icons.GOLD)
+		for c in [[0.32, 0.32], [0.68, 0.32], [0.5, 0.5], [0.32, 0.68], [0.68, 0.68]]:
+			circle(c[0], c[1], 0.08, Icons.DARK)
+
 	func i_star_full() -> void:
 		rank_star(false)
 

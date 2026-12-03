@@ -606,7 +606,9 @@ human `text` (`server` for a database error).
   1–5 match losses), `elimination` (`losses` 1 single | 2 double: a losers' bracket, then a
   grand final, no reset), `scheveningen` (two random balanced teams, everyone plays everyone of
   the other team). `series`: `conquest` | `lhs`; `best_of` 1|3|5|7 (wins needed = (bo+1)/2);
-  `bans` 0|1. Decks per entrant = wins needed + bans, each another class, each valid in the pack.
+  `bans` 0|1|2 (0.78.1: two). Decks per entrant = wins needed + bans, each another class, each valid in the
+  pack; more than the game's playable classes is refused ("Each player would bring n decks of different classes,
+  but this game has c classes: …"). An Arena tournament has no bans.
   Limits: 3 not over (open … running) per creator, 10 created a day per account.
 - Only the creator: `t_edit {id, …}` (name, format, options, bans (not once someone joined),
   max/min players (not below the entrants), deck_reveal, spectators, start_at (later only);
@@ -646,8 +648,8 @@ human `text` (`server` for a database error).
   other; both null: nobody). `winner`: the entrant's name or null.
 - Matches: ready when both sides are free (no other match of theirs in this tournament is
   under way). Each game: `accept` (60 s; who does not accept loses that game; both: one of
-  them at random), once a match `ban` (60 s, when bans: each bans one of the opponent's decks;
-  timeout = a random one), `pick` (60 s; timeout = the first usable deck), then the game: the
+  them at random), once a match `ban` (60 s, when bans: each bans `bans` of the opponent's decks, one `t_ban`
+  each; the step stays `ban` for a side until it has banned them all; timeout = random ones for what is left), `pick` (60 s; timeout = the first usable deck), then the game: the
   usual `match` (`mode: "tournament"`, plus `tournament`, `match`, `tournament_name`) and
   game messages; no rating change; a side offline or in another game at the start loses that
   game; a game without a winner (or lost in a server restart) is played again. Conquest: a deck

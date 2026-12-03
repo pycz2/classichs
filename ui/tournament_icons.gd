@@ -102,6 +102,10 @@ static func paint(ci: CanvasItem, kind: String, rect: Rect2, col := GOLD) -> voi
 		"bans", "cancel":
 			ring.call(0.5, 0.5, 0.38, RED, w * 1.2)
 			line.call([[0.24, 0.76], [0.76, 0.24]], RED, w * 1.2)
+		"bans2":  # two bans: two smaller signs, one over the other
+			for c in [[0.33, 0.36], [0.67, 0.64]]:
+				ring.call(c[0], c[1], 0.25, RED, w)
+				line.call([[c[0] - 0.17, c[1] + 0.17], [c[0] + 0.17, c[1] - 0.17]], RED, w)
 		"no_bans", "decks":
 			for i in 3:
 				var d := 0.08 * i
