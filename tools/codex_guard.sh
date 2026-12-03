@@ -6,9 +6,13 @@
 # weekly one, of 300 the 5-hour one) every GUARD_EVERY seconds (default 180), and also stops the generation when
 # the limits cannot be read 5 times in a row. Exits when the generation ends. The generation may start it itself
 # (subprocess.Popen: it is then this script's parent; macOS's pgrep leaves a process's parents out, so ps finds it).
+# The generation is a process that runs the script PROCESS (python3 [options] tools/PROCESS ..., or PROCESS itself),
+# not a shell whose command line only names it (an agent's Bash tool: zsh -c '... PROCESS ...').
+# Codex: CODEX, else ChatGPT.app's codex-cli/bin/codex, else its older place (CODEX_APP: the app's Resources folder).
 # Self-check: python3 tools/test_codex_guard.py (CODEX_GUARD_ANSWER: the app-server's answer, instead of Codex).
 # Usage: tools/codex_guard.sh [MAX_USED] [PROCESS]
-C=${CODEX:-/Applications/ChatGPT.app/Contents/Resources/codex}
+APP=${CODEX_APP:-/Applications/ChatGPT.app/Contents/Resources}
+if [ -x "$APP/codex-cli/bin/codex" ]; then C=${CODEX:-$APP/codex-cli/bin/codex}; else C=${CODEX:-$APP/codex}; fi
 MAX=${1:-90}
 export P=${2:-gen_art_styles.py}
 FIVE_MAX=${FIVE_MAX:-95}
@@ -30,9 +34,17 @@ for l in sys.stdin:
         w={x.get("windowDurationMins"):x["usedPercent"] for x in m["result"]["rateLimits"].values() if isinstance(x,dict) and "usedPercent" in x}
         print(int(w[10080]), int(w.get(300,0))); break' 2>/dev/null
 }
-# the generation's processes (not this script or its subshells, whose arguments name it; the pattern is in awk's
-# environment, not its arguments)
-gen() { ps -Ao pid=,ppid=,command= | awk -v me=$$ '$1 != me && $2 != me && index($0, ENVIRON["P"]) {print $1}'; }
+# the generation's processes: the program, or the first word after an interpreter and its options, is the script P
+# (not this script or its subshells; not a shell that only names P in its command; P is in awk's environment)
+gen() {
+  ps -Ao pid=,ppid=,command= | awk -v me=$$ '$1 != me && $2 != me {
+    for (i = 3; i <= NF && i <= 6; i++) {
+      n = split($i, part, "/")
+      if (part[n] == ENVIRON["P"]) { print $1; break }
+      if (i > 3 && substr($i, 1, 1) != "-") break
+    }
+  }'
+}
 stop() {
   for p in $(gen); do
     kids=$(ps -Ao pid=,ppid= | awk -v p="$p" -v me=$$ '$2 == p && $1 != me {print $1}')

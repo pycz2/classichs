@@ -688,3 +688,99 @@ func test_page_icons_chat_players_and_stages() -> void:
 	_press(v, "Tab_bracket")
 	check(not v.chat.is_visible_in_tree(), "the bracket takes the width")
 	_free(v)
+
+
+## 0.78.1: two bans. The form's bans are icon tabs (none, one, two); the decks to bring follow them; a combination
+## that needs more decks of different classes than the game has is refused; the rules say two; the ban step takes
+## two bans, one at a time.
+func test_two_bans() -> void:
+	var v := _view()
+	_press(v, "Tab_create")
+	for n in ["bans_0", "bans_1", "bans_2"]:
+		var b := v.find_child(n, true, false) as Button
+		check(b != null and b.text == "" and b.tooltip_text != "" and b.toggle_mode, n + ": an icon tab with its tooltip")
+	_press(v, "bans_2")
+	eq(int(v.form.bans), 2)
+	check((v.find_child("bans_2", true, false) as Button).has_theme_stylebox_override("normal"), "the chosen one outlined")
+	eq((v.find_child("DecksNeeded", true, false) as Label).text, "Each player brings 4 decks of different classes", "Bo3 + two bans")
+	var f := TournamentsView.default_form()
+	f.name = "Cup"
+	f.mode = "standard"
+	f.best_of = 3
+	f.bans = 2
+	eq(TournamentsView.check_form(f, "create", 0, 3), "Each player would bring 4 decks of different classes, but this game has 3 classes: fewer bans or a shorter series",
+		"not enough classes for the decks")
+	f.bans = 1
+	eq(TournamentsView.check_form(f, "create", 0, 3), "", "one ban: 3 decks fit")
+	f.bans = 2
+	eq(TournamentsView.check_form(f, "create"), "", "Classic's nine classes take four")
+	var lines := TournamentsView.rules_lines(full("elimination", 4, {"bans": 2.0, "best_of": 3.0}))
+	check(lines.any(func(l): return l[1] == "Each player bans two of the opponent's decks"), "the rules say two: " + str(lines))
+	_free(v)
+	var p := TournamentPanel.new()
+	root().add_child(p)
+	var l := _link()
+	var m := {"t": "t_match", "tournament": 7.0, "name": "Cup", "match": 31.0, "opponent": "bob", "score": [0.0, 0.0], "phase": "ban", "bans": 2.0,
+		"deadline": float(TournamentsView.now_ms() + 60000), "mine": [{"hero": "HERO_08", "name": "Fire", "state": "ok"}],
+		"theirs": [{"hero": "HERO_02", "state": "ok"}, {"hero": "HERO_03", "state": "ok"}, {"hero": "HERO_04", "state": "ok"}, {"hero": "HERO_05", "state": "ok"}]}
+	p.show_match(m, l)
+	check(p.find_child("BanNote", true, false).text.contains("2"), "two to ban")
+	_press(p, "Theirs0")
+	var m2 := m.duplicate(true)
+	m2.theirs[0].state = "banned"
+	p.show_match(m2, l)
+	check(p.find_child("BanNote", true, false).text.contains("one more"), "one more")
+	_press(p, "Theirs2")
+	eq(l.of("t_ban"), [{"t": "t_ban", "match": 31, "deck": 0}, {"t": "t_ban", "match": 31, "deck": 2}], "two bans sent")
+	p.free()
+	l.free()
+
+
+## 0.78.1: the dice beside the name: three random English words, title-cased, a new name each press, within 3–40.
+func test_a_random_name() -> void:
+	var v := _view()
+	_press(v, "Tab_create")
+	var dice := v.find_child("RandomName", true, false) as Button
+	check(dice != null and dice.text == "" and dice.tooltip_text != "", "an icon button with its tooltip")
+	var seen := {}
+	for i in 30:
+		_press(v, "RandomName")
+		var n := str(v.form.name)
+		var words := Array(n.split(" "))
+		check(words.size() == 3 and words.all(func(w): return w.length() > 1 and w[0] == w[0].to_upper() and w.substr(1) == w.substr(1).to_lower()),
+			"three title-cased words: " + n)
+		check(n.length() >= 3 and n.length() <= 40, "3 to 40 letters: " + n)
+		eq((v.find_child("NameEdit", true, false) as LineEdit).text, n, "in the field")
+		seen[n] = true
+	check(seen.size() >= 28, "a new one each press: %d of 30" % seen.size())
+	eq(TournamentsView.check_form(_named(v.form)), "", "a valid name")
+	_free(v)
+
+
+## 0.78.1: the start's minutes: −5 −1 +1 +5, so any exact minute can be set.
+func test_exact_start_minutes() -> void:
+	var v := _view()
+	_press(v, "Tab_create")
+	var t := TournamentsView.now_ms() + 3 * 3600000
+	v.form.start_at = t - t % 60000
+	v._build_form()
+	var start := int(v.form.start_at)
+	_press(v, "Start_minute_plus1")
+	eq(int(v.form.start_at), start + 60000, "a minute later")
+	_press(v, "Start_minute_plus")
+	eq(int(v.form.start_at), start + 6 * 60000, "five more, the exact minute kept")
+	_press(v, "Start_minute_minus1")
+	_press(v, "Start_minute_minus1")
+	eq(int(v.form.start_at), start + 4 * 60000, "two minutes earlier")
+	_press(v, "Start_minute_minus")
+	eq(int(v.form.start_at), start - 60000, "five earlier")
+	var shown: int = Time.get_datetime_dict_from_unix_time(int(v.form.start_at / 1000) + TournamentsView.tz_s()).minute
+	eq((v.find_child("Start_minute", true, false) as Label).text, "%02d" % shown, "the minute shown")
+	_free(v)
+
+
+func _named(f: Dictionary) -> Dictionary:
+	var g := f.duplicate()
+	g.mode = "standard"
+	g.start_at = TournamentsView.now_ms() + 3600000
+	return g

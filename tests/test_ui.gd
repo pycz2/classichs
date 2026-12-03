@@ -324,6 +324,15 @@ func test_online_without_webrtc_offers_the_server() -> void:
 	m.show_game_menu("multi")
 	var codes := m.screen.find_child("CodePlay", true, false) as Button
 	eq(codes.disabled, not WebRtcTransport.available(), "code play needs WebRTC (the browser)")
+	check(WebRtcTransport.available() or OS.has_feature("web"), "this build has it (tools/fetch_webrtc.sh): every platform offers code play")
+	check(m.screen.find_child("CodePlayNote", true, false) == null, "no note while it works")
+	# 0.78.1: a build without the library says so in words under the button (a phone shows no tooltips)
+	WebRtcTransport.lib_class = "NoSuchPeerConnection"
+	m.show_game_menu("multi")
+	codes = m.screen.find_child("CodePlay", true, false) as Button
+	var note := m.screen.find_child("CodePlayNote", true, false) as Label
+	check(codes.disabled and note != null and note.text == tr("Code play needs WebRTC, which this build does not have"), "greyed out, with why in words")
+	WebRtcTransport.lib_class = "WebRTCLibPeerConnection"
 	m.free()
 
 

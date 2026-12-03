@@ -606,7 +606,9 @@ human `text` (`server` for a database error).
   1–5 match losses), `elimination` (`losses` 1 single | 2 double: a losers' bracket, then a
   grand final, no reset), `scheveningen` (two random balanced teams, everyone plays everyone of
   the other team). `series`: `conquest` | `lhs`; `best_of` 1|3|5|7 (wins needed = (bo+1)/2);
-  `bans` 0|1. Decks per entrant = wins needed + bans, each another class, each valid in the pack.
+  `bans` 0|1|2 (0.78.1: two). Decks per entrant = wins needed + bans, each another class, each valid in the
+  pack; more than the game's playable classes is refused ("Each player would bring n decks of different classes,
+  but this game has c classes: …"). An Arena tournament has no bans.
   Limits: 3 not over (open … running) per creator, 10 created a day per account.
 - Only the creator: `t_edit {id, …}` (name, format, options, bans (not once someone joined),
   max/min players (not below the entrants), deck_reveal, spectators, start_at (later only);
@@ -646,8 +648,8 @@ human `text` (`server` for a database error).
   other; both null: nobody). `winner`: the entrant's name or null.
 - Matches: ready when both sides are free (no other match of theirs in this tournament is
   under way). Each game: `accept` (60 s; who does not accept loses that game; both: one of
-  them at random), once a match `ban` (60 s, when bans: each bans one of the opponent's decks;
-  timeout = a random one), `pick` (60 s; timeout = the first usable deck), then the game: the
+  them at random), once a match `ban` (60 s, when bans: each bans `bans` of the opponent's decks, one `t_ban`
+  each; the step stays `ban` for a side until it has banned them all; timeout = random ones for what is left), `pick` (60 s; timeout = the first usable deck), then the game: the
   usual `match` (`mode: "tournament"`, plus `tournament`, `match`, `tournament_name`) and
   game messages; no rating change; a side offline or in another game at the start loses that
   game; a game without a winner (or lost in a server restart) is played again. Conquest: a deck
@@ -657,10 +659,13 @@ human `text` (`server` for a database error).
 - The steps: `t_accept {match}`, `t_ban {match, deck: index into the opponent's decks}`,
   `t_pick {match, deck: own index}`. Pushed to both sides on every change of their match:
   `t_match {tournament, name, match, phase: "accept"|"ban"|"pick"|"wait"|"done", status,
-  deadline, opponent, score: [mine, theirs], mine: [{hero, name, state}], theirs: [{hero,
-  state}], pick (my deck for the coming game, or null), game (while playing), series,
+  deadline, opponent, score: [mine, theirs], mine: [{hero, name, state, format}], theirs: [{hero,
+  state, format?}], pick (my deck for the coming game, or null), game (while playing), series,
   best_of, bans, winner}`; deck `state`: `ok` | `banned` | `won` (Conquest: spent) | `lost`
-  (LHS: out).
+  (LHS: out); `format` (0.78.1): `standard` | `wild` (null for decks given before 0.78.1 and Arena
+  decks), the opponent's only once the decks are open (`deck_reveal`, 10 minutes before the start).
+  `t_join` / `t_decks` decks may carry `format: "wild"` (a deck made Wild; ignored in a Standard
+  tournament); the server keeps each deck's format with it.
 - Rounds: round robin (circle method, an odd count sits one out per round) and Scheveningen are
   made at seeding; Swiss pairs a round when the previous one is over (same points first, no
   rematch when avoidable, a bye = a match won for the lowest without one); elimination: a

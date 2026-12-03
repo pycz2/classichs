@@ -40,8 +40,12 @@ var _retry_t := 0.0
 var _round := 0
 
 
+## The native plugin's class (tests name a missing one to see a build without the library).
+static var lib_class := "WebRTCLibPeerConnection"
+
+
 static func available() -> bool:
-	return OS.has_feature("web") or ClassDB.class_exists("WebRTCLibPeerConnection")
+	return OS.has_feature("web") or ClassDB.class_exists(lib_class)
 
 
 ## The ICE servers for this build: the native plugin (libjuice) has TURN over UDP only.
