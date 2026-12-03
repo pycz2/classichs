@@ -435,6 +435,15 @@ pub fn snapshot(g: &Game, view: i64) -> Value {
         if let Some(f) = e.card.hooks.text {
             s["text_args"] = json!(g.fx_text(f, e.id)); // its text's {0}, {1}… now (a Jade card's next Golem)
         }
+        if matches!(e.kind(), "SPELL" | "POWER") {
+            // its text's damage ($n) and healing (#n) now, as its script reckons them (Spell Damage, Prophet Velen):
+            // [d, dk, h, hk] for d + n*dk and h + n*hk; left out when they are n
+            let dmg = |n| if e.kind() == "POWER" { g.hp_dmg(e.id, n) } else { g.spell_dmg(e.id, n) };
+            let nums = [dmg(0), dmg(1) - dmg(0), g.heal_amt(e.id, 0), g.heal_amt(e.id, 1) - g.heal_amt(e.id, 0)];
+            if nums != [0, 1, 0, 1] {
+                s["text_nums"] = json!(nums);
+            }
+        }
         let src: Map<String, Value> = e.aura.src.iter().map(|(k, v)| (k.to_string(), json!(v))).collect();
         s["aura"] = json!({"atk": e.aura.atk, "hp": e.aura.hp, "tags": e.aura.tags.to_value(), "src": src});
         ents.insert(e.id.to_string(), s);
