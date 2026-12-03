@@ -4,6 +4,36 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versionen: [Se
 
 ## [Unreleased]
 
+## [0.78.0] - 2026-12-03
+
+### Hinzugefügt
+- Ein neues Spielmenü, kürzer und in jeder Version gleich: „Spielen“ (Einzelspieler: Training und Tutorial; Mehrspieler: Server, Spiel per Code, Turniere), „Sammlung“, „Bestenliste“, „Wiederholungen“, „Einstellungen“, „Spiel verlassen“. Menüs, Modi, Server, Freunde und Filter haben einen gemeinsamen Satz gezeichneter Symbole, jedes mit einem Hinweis in der Sprache des Spiels.
+- Jede Spielversion hat jetzt das Tutorial, mit denselben Karten wie in Klassik. Überall, wo du ein Deck wählst, auch für ein Turnier oder ein Freundschaftsspiel, führt ein Knopf „Sammlung“ zum Bauen oder Importieren eines Decks und wieder zurück. Die Einladung eines Freundes wartet, solange du in der Sammlung bist.
+- Ein Deck entsteht jetzt im Format Standard oder Wild und behält es. Ein Wild-Deck hat einen Rahmen aus Ranken und lässt sich in einem Standard-Spiel nicht wählen. Ein Standard-Deck wird mit einem Knopf zum Wild-Deck und nur dann wieder Standard, wenn keine seiner Karten Wild ist.
+- Bildschirm der Spielversionen: ein Stern markiert deine Lieblingsversionen, jede Erweiterung hat ihren eigenen Hintergrund, und eine Zeitleiste oben zeigt alle Versionen. Wähle zwei Versionen und drücke „Unterschiede zeigen“, oder blättere im „Verlauf der Änderungen“ durch benachbarte Paare. Die Filter der Änderungen sind Kästchen zum Ankreuzen, mit der fertigen Auswahl „Nur Spieländerungen“.
+- Jede Spielversion hat ihre eigene Arena: ein Lauf in einer Version blockiert die Arena einer anderen nicht mehr. Bei der Kartenwahl erscheinen dieselben Hinweise wie in einer Partie, und die gewählte Karte fliegt in die Deckliste.
+- Turniere gehören jetzt zu einer Spielversion, und jedes hat einen Modus: Standard, Wild oder Arena. In einem Arena-Turnier bringt niemand ein Deck mit: Spieler und Bots stellen ihre Decks vor Runde 1 nach den Arena-Regeln zusammen. Bots jeder Stufe lassen sich hinzufügen, solange Plätze frei sind.
+- Jeder Spieler hat ein Bild, einen von 20 legendären Helden der Klassik (Leeroy, Ragnaros, Ysera und andere). Es erscheint überall, wo ein Spieler gezeigt wird, und in der Freundesleiste lässt es sich ändern. In einem gewerteten Spiel stehen die Ränge beider Spieler neben ihren Namen.
+- Unter deinem Kürzel stehen jetzt das Emblem deines Rangs, seine Nummer und echte Sterne, gefüllt und leer. Nach einem gewerteten Spiel zeigt ein großer Bildschirm den gewonnenen oder verlorenen Stern oder den Auf- oder Abstieg im Rang. Während der Gegnersuche dreht sich ein goldenes Portal um deinen Helden, und darunter laufen erfundene lustige Namen, bis die Walze beim Namen des Gegners stehen bleibt.
+- Die Freundesliste zeigt, wer online ist und wann die anderen zuletzt online waren. Du kannst auch einem Freund schreiben, der offline ist, er liest die Nachricht bei der nächsten Anmeldung.
+- Neue Kartenrücken: sechs allgemeine (Herd, Runen, Drache, Hain, Schmiede, Flut) und einer für jede Erweiterung, jeder mit einem großen geprägten Zeichen auf ruhigem Grund. In den Einstellungen zeigst du auf einen Kartenrücken, um ihn groß zu sehen (am Handy hältst du den Finger darauf).
+- Das Spielfeld einer Partie wird zufällig aus den Spielfeldern der Ära dieser Version und aller früheren Ären gewählt. Ebenso die Musik, nie zweimal hintereinander dasselbe Stück.
+- Das Bild einer Karte lässt sich eigens für ihre Zeile in der Deckliste zuschneiden und das Bild eines Helden für sein Porträt. Im Studio gibt es dafür eine Fensterauswahl.
+
+### Geändert
+- Aus der Rangliste wird die Bestenliste, mit den Reitern „Gewertet“ und „Arena“ und darunter „Standard“ und „Wild“. Legenden stehen als Erste in der einen Liste, und ein Strich zeigt, wo die Legende endet.
+- In der Sammlung stehen die Blätterpfeile links und rechts der Karten, und das Blättern läuft von Klasse zu Klasse bis zu den neutralen Karten weiter. Typ, Seltenheit und Set sind Auswahllisten, in denen man mehrere ankreuzen kann.
+- Der Turnierbildschirm ist neu gestaltet: Symbole auf Reitern, Knöpfen und bei den Regeln, der Chat rechts in der „Übersicht“ und ein Countdown bis zu jeder Phase. Im Adminbereich lässt sich einstellen, wie viele Bot-Spiele in Turnieren gleichzeitig laufen.
+- Die Knöpfe „Freunde“ und „Problem melden“ stehen zusammen unten links auf jedem Bildschirm, in einer Partie steht dein Name darüber. Die Knöpfe des Serverbildschirms, der Lobby und der Freundesleiste sind jetzt Symbole.
+- Das Änderungsprotokoll öffnet sich mit den neuesten 10 Versionen, die Knöpfe unten blättern zu älteren. Im Adminbereich öffnet es die Versionsnummer in der Ecke.
+- Die Oberfläche hat Tiefe. Knöpfe und Leisten sind von oben beleuchtet, Karten, Diener und das Deck werfen weiche Schatten, über dem Spielfeld hängt eine warme Lampe, und eine Karte unter dem Zeiger dreht sich leicht und fängt einen Lichtschein. Auf schwachen Geräten schaltet „Weniger Effekte“ in den Einstellungen das ab.
+- Das Deck steht hochkant in einem Schlitz im Tisch und wird beim Ziehen dünner, eine gezogene Karte steigt aus dem Schlitz. Eine ins Deck gemischte Karte fliegt von ihrem Platz dorthin, und im Deck zerstörte Karten kommen heraus und verbrennen. Der Decktracker zeigt die gemischten Karten, die du kennst, mit einem eigenen Abschnitt für das Deck des Gegners.
+- Eine veränderte Karte in der Hand wird kurz größer statt einer grünen Spur, Karten, die sich jeden Zug verwandeln, schimmern, und Zaubersteine zeigen, wie weit es bis zur Aufwertung ist. Ein Diener, der mehrere Diener herbeiruft, stellt sie auf beide Seiten neben sich. Zuschauer sehen beide Hände dort, wo sie in der Partie liegen.
+
+### Behoben
+- Das Zeichen für „Giftig“ ist wieder auf Dienern zu sehen. „Zug beenden“ dreht sich nur einmal um, wenn der Gegner seinen Zug beendet, und die Zeichen von Geheimnissen und Quests bleiben über einem neuen Helden.
+- Die Musik verstummt nicht mehr nach Sieg oder Niederlage, in der Lobby oder in Turnieren. Der Schalter Standard/Wild im Training bleibt auf dem Bildschirm, die Arena-Knöpfe im Spiel per Code verdecken die Freunde-Ecke nicht mehr, und die Splitter eines zerschmetterten Helden zeigen das Porträt so, wie es auf dem Tisch aussah.
+
 ## [0.77.1] - 2026-12-01
 
 ### Behoben

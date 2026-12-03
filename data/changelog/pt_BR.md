@@ -4,6 +4,36 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões: 
 
 ## [Unreleased]
 
+## [0.78.0] - 2026-12-03
+
+### Adicionado
+- Um novo menu do jogo, mais curto e igual em todas as versões: "Jogar" (um jogador: treino e tutorial; multijogador: em um servidor, partida por código, torneios), "Coleção", "Classificação", "Replays", "Configurações", "Sair do jogo". Menus, modos, servidores, amigos e filtros usam o mesmo conjunto de ícones desenhados, cada um com uma dica no idioma do jogo.
+- Toda versão do jogo agora tem o tutorial, com as mesmas cartas do Clássico. Onde quer que você escolha um deck, inclusive para um torneio ou uma partida amistosa, há um botão "Coleção" para montar ou importar um deck e voltar. O convite de um amigo espera enquanto você está na coleção.
+- Um deck agora é criado no formato Padrão ou Livre e fica com ele. Um deck Livre tem moldura de trepadeiras e não pode ser escolhido numa partida Padrão. Um deck Padrão vira Livre com um botão e só volta a ser Padrão se nenhuma das cartas for Livre.
+- Tela de versões do jogo: uma estrela marca suas versões favoritas, cada expansão tem seu próprio fundo e uma linha do tempo no alto mostra todas as versões. Escolha duas versões e toque em "Ver as diferenças", ou percorra pares vizinhos em "Histórico de mudanças". Os filtros de mudanças são caixas de seleção, com a opção pronta "Só mudanças de jogo".
+- Cada versão do jogo tem a sua própria Arena: uma campanha em uma versão não impede mais começar a Arena em outra. Na escolha de cartas aparecem as mesmas dicas de uma partida, e a carta escolhida voa para a lista do deck.
+- Os torneios pertencem a uma versão do jogo, e cada um tem um modo: Padrão, Livre ou Arena. Num torneio de Arena ninguém traz deck: jogadores e bots montam os seus pelas regras da Arena antes da primeira rodada. Dá para adicionar bots de qualquer nível enquanto houver vagas.
+- Cada jogador tem uma imagem, um dos 20 heróis lendários do Clássico (Leeroy, Ragnaros, Ysera e outros). Ela aparece em todo lugar onde um jogador é mostrado, e pode ser trocada no painel de amigos. Numa partida ranqueada, o ranque dos dois jogadores aparece ao lado dos nomes.
+- Sob a sua tag aparecem o emblema do seu ranque, o número dele e estrelas de verdade, cheias e vazias. Depois de uma partida ranqueada, uma tela grande mostra a estrela ganha ou perdida, ou o ranque subindo ou descendo. Enquanto o jogo procura um oponente, um portal dourado gira em volta do seu herói e nomes engraçados inventados passam embaixo, até o tambor parar no nome do oponente.
+- A lista de amigos mostra quem está online e quando os outros estiveram online pela última vez. Dá para escrever também para um amigo offline, e ele lê a mensagem quando entrar.
+- Novos versos de carta: seis comuns (Lareira, Runas, Dragão, Bosque, Forja, Maré) e um para cada expansão, cada um com um grande emblema em relevo sobre um fundo calmo. Nas configurações, aponte para um verso para vê-lo grande (no celular, segure o dedo sobre ele).
+- O tabuleiro de uma partida é sorteado entre os da época da versão e de todas as épocas anteriores. A música também, sem tocar a mesma faixa duas vezes seguidas.
+- A imagem de uma carta pode ser enquadrada à parte para a sua linha numa lista de deck, e a de um herói para o seu retrato. O Estúdio tem uma escolha de janela para isso.
+
+### Alterado
+- O ranking virou a Classificação, com as abas "Ranqueada" e "Arena", e "Padrão" e "Livre" sob "Ranqueada". Não há mais um "Top 100 Lenda" à parte: os jogadores Lenda vêm primeiro na lista, e uma linha marca onde a Lenda termina.
+- Na coleção, as setas de página ficam dos lados das cartas, e as páginas seguem de classe em classe até as cartas neutras. Tipo, raridade e expansão são listas onde dá para marcar várias opções.
+- A tela do torneio foi refeita: ícones nas abas, nos botões e nas regras, o chat à direita na "Visão geral" e uma contagem regressiva até cada etapa. O painel de administração define quantas partidas de bots de torneio rodam ao mesmo tempo.
+- Os botões "Amigos" e "Relatar um problema" ficam juntos no canto inferior esquerdo de toda tela, e numa partida o seu nome aparece acima deles. Os botões da tela de servidores, do saguão e do painel de amigos agora são ícones.
+- O registro de alterações abre nas 10 versões mais recentes, e os botões embaixo levam às mais antigas. No painel de administração, o número da versão no canto o abre.
+- A interface ganhou relevo. Botões e painéis recebem luz de cima, cartas, lacaios e o deck projetam sombras suaves, uma lâmpada quente fica sobre o tabuleiro, e uma carta sob o cursor gira um pouco e pega um brilho. Em aparelhos fracos, "Menos efeitos" nas configurações desliga isso.
+- O deck fica de pé numa fenda da mesa e afina conforme você compra, e a carta comprada sobe da fenda. Uma carta embaralhada num deck voa até lá de onde estava, e cartas destruídas no deck saem dele e queimam. O rastreador de deck mostra as cartas embaralhadas que você conhece, com uma seção para o deck do oponente.
+- Uma carta alterada na sua mão cresce um pouco em vez de deixar um rastro verde, cartas que se transformam a cada turno brilham, e as pedras de feitiço mostram quanto falta para a melhoria. Um lacaio que invoca vários lacaios os coloca dos dois lados. Os espectadores veem as duas mãos onde elas ficam na partida.
+
+### Corrigido
+- A marca de Venenoso volta a aparecer nos lacaios. "Finalizar Turno" vira uma só vez quando o oponente encerra o turno, e as marcas de Segredo e de missão ficam por cima de um novo herói.
+- A música não para mais depois de uma vitória ou derrota, no saguão ou nos torneios. O seletor Padrão/Livre do treino fica na tela, os botões da Arena na partida por código não cobrem mais o canto dos amigos, e os estilhaços de um herói despedaçado mostram o retrato como ele estava na mesa.
+
 ## [0.77.1] - 2026-12-01
 
 ### Corrigido

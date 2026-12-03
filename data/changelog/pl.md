@@ -4,6 +4,36 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Wersjonowanie:
 
 ## [Unreleased]
 
+## [0.78.0] - 2026-12-03
+
+### Dodano
+- Nowe menu gry, krótsze i takie samo w każdej wersji: „Graj” (gra jednoosobowa: trening i samouczek; gra wieloosobowa: na serwerze, gra przez kody, turnieje), „Kolekcja”, „Tabela wyników”, „Powtórki”, „Ustawienia”, „Wyjdź z gry”. Menu, tryby, serwery, znajomi i filtry mają jeden wspólny zestaw rysowanych ikon, każda z podpowiedzią w języku gry.
+- Każda wersja gry ma teraz samouczek, z tymi samymi kartami co w Klasyce. Wszędzie, gdzie wybierasz talię, także do turnieju albo gry towarzyskiej, jest przycisk „Kolekcja”: zbudujesz lub zaimportujesz talię i wrócisz. Zaproszenie od znajomego czeka, dopóki jesteś w kolekcji.
+- Talię tworzy się teraz w formacie Standardowym albo Dzikim i zostaje przy nim. Dzika talia ma ramkę z pnączy i nie da się jej wybrać w grze Standardowej. Talia Standardowa staje się Dzika jednym przyciskiem, a z powrotem Standardowa tylko wtedy, gdy nie ma w niej Dzikich kart.
+- Ekran wersji gry: gwiazdka oznacza ulubione wersje, każdy dodatek ma własne tło, a oś czasu u góry pokazuje wszystkie wersje. Wybierz dwie wersje i naciśnij „Pokaż różnice” albo przeglądaj sąsiednie pary w „Historii zmian”. Filtry zmian to pola do zaznaczania, z gotowym wyborem „Tylko zmiany w rozgrywce”.
+- Każda wersja gry ma własną Arenę: przebieg w jednej wersji nie blokuje już Areny w innej. Przy wyborze kart widać te same podpowiedzi co w meczu, a wybrana karta wlatuje na listę talii.
+- Turnieje należą do wersji gry i każdy ma tryb: Standardowy, Dziki albo Arena. W turnieju Areny nikt nie przynosi talii: gracze i boty składają swoje według zasad Areny przed pierwszą rundą. Boty dowolnego poziomu można dodawać, dopóki są wolne miejsca.
+- Każdy gracz ma obrazek, jednego z 20 legendarnych bohaterów Klasyki (Leeroy, Ragnaros, Ysera i inni). Widać go wszędzie, gdzie pokazany jest gracz, a zmienić go można w panelu znajomych. W grze rankingowej obok imion obu graczy widać ich rangi.
+- Pod twoim tagiem widać godło rangi, jej numer i prawdziwe gwiazdki, pełne i puste. Po grze rankingowej duży ekran pokazuje zdobytą lub utraconą gwiazdkę albo awans lub spadek rangi. Podczas szukania przeciwnika wokół bohatera kręci się złoty portal i przewijają się zmyślone zabawne imiona, aż bęben zatrzyma się na imieniu przeciwnika.
+- Lista znajomych pokazuje, kto jest w sieci, a kiedy inni byli w niej ostatnio. Można też napisać do znajomego, który jest offline, a on przeczyta wiadomość, gdy się zaloguje.
+- Nowe rewersy: sześć wspólnych (Palenisko, Runy, Smok, Gaj, Kuźnia, Przypływ) i po jednym dla każdego dodatku, każdy z jednym dużym wytłoczonym znakiem na spokojnym tle. W ustawieniach wskaż rewers kursorem, by zobaczyć go w dużym rozmiarze (na telefonie przytrzymaj na nim palec).
+- Plansza meczu jest losowana spośród plansz epoki danej wersji i wszystkich wcześniejszych epok. Muzyka też, i nigdy ten sam utwór dwa razy z rzędu.
+- Obrazek karty można osobno wykadrować dla jej wiersza na liście talii, a obrazek bohatera dla jego portretu. W Studiu jest do tego wybór okna.
+
+### Zmieniono
+- Ranking stał się „Tabelą wyników” z kartami „Rankingowa” i „Arena”, a pod „Rankingową” są „Standardowy” i „Dziki”. Nie ma już osobnej listy „Top 100 Legendy”: gracze Legendy są pierwsi na wspólnej liście, a kreska pokazuje, gdzie Legenda się kończy.
+- W kolekcji strzałki stron są po bokach kart, a przewijanie idzie dalej od klasy do klasy aż do kart neutralnych. Typ, rzadkość i zestaw wybiera się z list, w których można zaznaczyć kilka pozycji.
+- Ekran turnieju jest przebudowany: ikony na kartach, przyciskach i przy zasadach, czat po prawej w „Przeglądzie” i odliczanie do każdego etapu. W panelu administratora można ustawić, ile gier botów w turniejach toczy się naraz.
+- Przyciski „Znajomi” i „Zgłoś problem” stoją razem w lewym dolnym rogu każdego ekranu, a w meczu nad nimi jest twoje imię. Przyciski ekranu serwerów, lobby i panelu znajomych są teraz ikonami.
+- Dziennik zmian otwiera się na 10 najnowszych wersjach, a przyciski na dole przechodzą do starszych. W panelu administratora otwiera go numer wersji w rogu.
+- Interfejs ma głębię. Przyciski i panele są oświetlone z góry, karty, stronnicy i talia rzucają miękkie cienie, nad planszą wisi ciepła lampa, a karta pod kursorem lekko się obraca i łapie odblask. Na słabszych urządzeniach wyłączy to „Mniej efektów” w ustawieniach.
+- Talia stoi na krawędzi w szczelinie w stole i chudnie, gdy dobierasz, a dobrana karta wysuwa się ze szczeliny. Karta wtasowana do talii leci tam z miejsca, w którym była, a karty zniszczone w talii wychodzą z niej i płoną. Deck tracker pokazuje wtasowane karty, które znasz, z osobną sekcją dla talii przeciwnika.
+- Zmieniona karta w ręce lekko się powiększa zamiast zostawiać zielony ślad, karty, które co turę zmieniają się w inne, mienią się, a kamienie zaklęć pokazują, ile brakuje do ulepszenia. Stronnik, który przyzywa kilku stronników, stawia ich po obu swoich stronach. Widzowie widzą obie ręce tam, gdzie leżą w meczu.
+
+### Naprawiono
+- Znak „Trujący” znów widać na stronnikach. „Koniec tury” obraca się tylko raz, gdy przeciwnik kończy turę, a znaki sekretów i zadań zostają nad nowym bohaterem.
+- Muzyka nie milknie już po zwycięstwie lub porażce, w lobby ani w turniejach. Przełącznik Standardowy/Dziki w treningu zostaje na ekranie, przyciski Areny w grze przez kody nie zasłaniają już rogu ze znajomymi, a odłamki rozbitego bohatera pokazują portret taki, jaki był na stole.
+
 ## [0.77.1] - 2026-12-01
 
 ### Naprawiono

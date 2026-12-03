@@ -4,6 +4,36 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.78.0] - 2026-12-03
+
+### Added
+- A new game menu, shorter and the same in every version: Play (single player: training and the tutorial; multiplayer: a server, code play, tournaments), Collection, Scoreboard, Replays, Settings, Leave the game. Menus, modes, servers, friends and filters share one set of drawn icons, each with a tooltip in the game's language.
+- Every version of the game now has the tutorial, with the same cards as in Classic. Wherever you choose a deck, a tournament or a friendly game included, a Collection button takes you to build or import a deck and back. A friend's invite waits while you are in the Collection.
+- A deck is now made in Standard or Wild and keeps its format. A Wild deck is framed in vines and can't be picked in a Standard game. A Standard deck becomes Wild with one button and goes back only when none of its cards is Wild.
+- Versions screen: a star marks your favourite versions, each expansion has its own background, and a timeline at the top shows every version. Pick two versions and press Show the differences, or page through neighbouring pairs in History of changes. The change filters are checkboxes, with a ready "Gameplay changes only" choice.
+- Each game version has its own Arena, so a run in one version no longer blocks the Arena in another. Picking cards shows the same tips as a match, and a picked card flies into the deck list.
+- Tournaments belong to a game version, and each has a mode: Standard, Wild or Arena. In an Arena tournament nobody brings a deck: players and bots draft theirs by the Arena's rules before round 1. Add bots of any level while there are places.
+- Every player has a picture, one of 20 classic legendaries (Leeroy, Ragnaros, Ysera and others). It shows wherever a player is shown, and you change it in the friends panel. In a ranked game both players' ranks show next to their names.
+- Under your tag you see your rank's emblem, its number and real stars, filled and empty. After a ranked game a big screen shows the star you won or lost, or your rank going up or down. While the game looks for an opponent, a golden portal turns around your hero and made-up funny names roll past until the reel stops on your opponent's name.
+- The friends list shows who is online and when the others were last online. You can write to an offline friend too, and they read it when they log in.
+- New card backs: six common ones (Hearth, Runes, Dragon, Grove, Forge, Tide) and one for each expansion, each with one large embossed emblem on a calm background. In Settings, point at a card back to see it large (on a phone, hold a finger on it).
+- A match's board is picked at random from the boards of the version's era and every earlier era. So is its music, never the same track twice in a row.
+- A card's picture can be framed on its own for its row in a deck list, and a hero's picture for its portrait. The Studio has a window picker for this.
+
+### Changed
+- The Ladder is now the Scoreboard, with Ranked and Arena tabs and Standard and Wild under Ranked. Legend players come first in the one list, and a line marks where Legend ends.
+- In the Collection the page arrows sit at the sides of the cards, and paging runs on from class to class, then to the neutral cards. Type, rarity and set are dropdowns where several can be ticked.
+- The tournament screen is redone: icons on its tabs, buttons and rules, the chat on the right of the Overview, and a countdown to each stage. The admin panel sets how many tournament bot games run at once.
+- The Friends and Report a problem buttons sit together in the bottom left corner of every screen, and in a match your name is above them. The buttons of the servers screen, the lobby and the friends panel are now icons.
+- The changelog opens on the newest 10 versions, and the buttons at the bottom page to older ones. In the admin panel the version number in the corner opens it.
+- The interface has depth. Buttons and panels are lit from above, cards, minions and the deck cast soft shadows, a warm lamp hangs over the board, and a card under the cursor turns slightly and catches a glint. Weak devices can turn this off with "Reduced effects" in Settings.
+- The deck stands on its edge in a slot in the table and gets thinner as you draw, and a drawn card rises out of the slot. A card shuffled into a deck flies there from where it was, and cards destroyed in a deck come out and burn. The deck tracker shows the shuffled cards you know about, with a section for the opponent's deck.
+- A changed card in your hand grows a little instead of leaving a green trail, cards that transform each turn shimmer, and Spellstones show how far they are from their upgrade. A minion that summons several minions puts them on both sides of itself. Spectators see both hands where they are in the match.
+
+### Fixed
+- The Poisonous mark shows on minions again. End Turn flips once when the opponent ends their turn, and Secret and Quest marks stay on top of a new hero.
+- The music no longer goes silent after a victory or defeat, in the lobby or in tournaments. The Standard/Wild switch in Training stays on screen, the Arena's buttons in code play no longer cover the Friends corner, and a shattered hero's shards show the portrait as it looked on the table.
+
 ## [0.77.1] - 2026-12-01
 
 ### Fixed
