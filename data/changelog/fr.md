@@ -4,6 +4,36 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+## [0.78.0] - 2026-12-03
+
+### Ajouté
+- Un nouveau menu du jeu, plus court et le même dans chaque version : « Jouer » (Solo : entraînement et tutoriel ; Multijoueur : sur un serveur, partie par code, tournois), « Collection », « Classement », « Replays », « Paramètres », « Quitter le jeu ». Les menus, les modes, les serveurs, les amis et les filtres partagent un même jeu d’icônes dessinées, chacune avec une infobulle dans la langue du jeu.
+- Chaque version du jeu a maintenant le tutoriel, avec les mêmes cartes que dans Classique. Partout où vous choisissez un deck, y compris pour un tournoi ou une partie amicale, un bouton « Collection » permet de construire ou d’importer un deck puis de revenir. L’invitation d’un ami attend tant que vous êtes dans la collection.
+- Un deck se crée désormais en Standard ou en Libre et garde son format. Un deck Libre a un cadre de lianes et ne peut pas être choisi dans une partie Standard. Un deck Standard passe en Libre d’un seul bouton, et ne redevient Standard que si aucune de ses cartes n’est Libre.
+- Écran des versions du jeu : une étoile marque vos versions favorites, chaque extension a son propre fond, et une frise en haut montre toutes les versions. Choisissez deux versions et appuyez sur « Voir les différences », ou parcourez les paires voisines dans « Historique des changements ». Les filtres des changements sont des cases à cocher, avec un choix tout prêt « Changements de jeu uniquement ».
+- Chaque version du jeu a sa propre Arène : une course dans une version n’empêche plus de commencer l’Arène dans une autre. Le choix des cartes montre les mêmes infobulles qu’en partie, et la carte choisie vole dans la liste du deck.
+- Les tournois appartiennent à une version du jeu, et chacun a un mode : Standard, Libre ou Arène. Dans un tournoi d’Arène, personne n’apporte de deck : joueurs et bots composent les leurs selon les règles de l’Arène avant le premier tour. On peut ajouter des bots de n’importe quel niveau tant qu’il reste des places.
+- Chaque joueur a une image, l’un des 20 héros légendaires de Classique (Leeroy, Ragnaros, Ysera et d’autres). Elle apparaît partout où un joueur est montré, et se change dans le panneau des amis. Dans une partie classée, le rang des deux joueurs s’affiche à côté de leur nom.
+- Sous votre pseudo s’affichent l’emblème de votre rang, son numéro et de vraies étoiles, pleines et vides. Après une partie classée, un grand écran montre l’étoile gagnée ou perdue, ou votre rang qui monte ou descend. Pendant la recherche d’un adversaire, un portail doré tourne autour de votre héros et des noms drôles inventés défilent, jusqu’à ce que le rouleau s’arrête sur le nom de votre adversaire.
+- La liste d’amis montre qui est en ligne et quand les autres l’ont été pour la dernière fois. Vous pouvez aussi écrire à un ami hors ligne, il lira le message à sa prochaine connexion.
+- Nouveaux dos de carte : six communs (Âtre, Runes, Dragon, Bosquet, Forge, Marée) et un pour chaque extension, chacun avec un grand emblème en relief sur un fond calme. Dans les paramètres, pointez un dos de carte pour le voir en grand (sur téléphone, gardez le doigt dessus).
+- Le plateau d’une partie est tiré au hasard parmi ceux de l’époque de la version et de toutes les époques précédentes. La musique aussi, sans jamais jouer deux fois de suite le même morceau.
+- L’image d’une carte peut être cadrée à part pour sa ligne dans une liste de deck, et l’image d’un héros pour son portrait. Le Studio a un choix de fenêtre pour cela.
+
+### Modifié
+- Le classement est refait, avec les onglets « Classé » et « Arène », et « Standard » et « Libre » sous « Classé ». Il n’y a plus de « Top 100 Légende » à part : les joueurs Légende sont en tête de la liste, et un trait marque où finit la Légende.
+- Dans la collection, les flèches de page sont à gauche et à droite des cartes, et les pages continuent de classe en classe jusqu’aux cartes neutres. Le type, la rareté et l’extension se choisissent dans des listes où l’on peut en cocher plusieurs.
+- L’écran du tournoi est refait : des icônes sur les onglets, les boutons et les règles, la discussion à droite de l’« Aperçu », et un compte à rebours jusqu’à chaque étape. Le panneau d’administration règle combien de parties de bots tournent en même temps dans les tournois.
+- Les boutons « Amis » et « Signaler un problème » sont ensemble dans le coin inférieur gauche de chaque écran, et en partie votre nom est au-dessus. Les boutons de l’écran des serveurs, du salon et du panneau des amis sont maintenant des icônes.
+- Le journal des modifications s’ouvre sur les 10 versions les plus récentes, et les boutons du bas mènent aux plus anciennes. Dans le panneau d’administration, le numéro de version dans le coin l’ouvre.
+- L’interface a du relief. Les boutons et les panneaux sont éclairés par le haut, les cartes, les serviteurs et le deck projettent des ombres douces, une lampe chaude est suspendue au-dessus du plateau, et une carte sous le curseur pivote un peu et accroche un reflet. Sur les appareils modestes, « Moins d’effets » dans les paramètres coupe tout cela.
+- Le deck se tient sur la tranche dans une fente de la table et s’amincit à chaque pioche, et la carte piochée sort de la fente. Une carte mélangée dans un deck y vole depuis sa place, et les cartes détruites dans un deck en sortent et brûlent. Le suivi de deck montre les cartes mélangées que vous connaissez, avec une section pour le deck de l’adversaire.
+- Une carte modifiée dans votre main grossit un peu au lieu de laisser une traînée verte, les cartes qui se transforment à chaque tour scintillent, et les pierres de sort montrent où en est leur amélioration. Un serviteur qui invoque plusieurs serviteurs les place des deux côtés de lui. Les spectateurs voient les deux mains à leur place dans la partie.
+
+### Corrigé
+- La marque de Toxicité s’affiche de nouveau sur les serviteurs. « Fin du tour » ne se retourne qu’une fois quand l’adversaire finit son tour, et les marques de Secret et de quête restent par-dessus un nouveau héros.
+- La musique ne s’arrête plus après une victoire ou une défaite, dans le salon ou dans les tournois. L’interrupteur Standard/Libre de l’entraînement reste à l’écran, les boutons de l’Arène en partie par code ne cachent plus le coin des amis, et les éclats d’un héros brisé montrent le portrait tel qu’il était sur la table.
+
 ## [0.77.1] - 2026-12-01
 
 ### Corrigé

@@ -4,6 +4,36 @@ Formato: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versiones: [S
 
 ## [Unreleased]
 
+## [0.78.0] - 2026-12-03
+
+### Añadido
+- Un nuevo menú del juego, más corto e igual en todas las versiones: «Jugar» (un jugador: entrenamiento y tutorial; multijugador: en un servidor, partida por código, torneos), «Colección», «Clasificación», «Repeticiones», «Ajustes», «Salir del juego». Los menús, modos, servidores, amigos y filtros comparten un mismo juego de iconos dibujados, cada uno con su ayuda en el idioma del juego.
+- Cada versión del juego tiene ahora el tutorial, con las mismas cartas que en Clásico. Donde eliges un mazo, también para un torneo o una partida amistosa, hay un botón «Colección» para crear o importar un mazo y volver. La invitación de un amigo espera mientras estás en la colección.
+- Un mazo se crea ahora en formato Estándar o Salvaje y lo conserva. Un mazo Salvaje lleva un marco de enredaderas y no se puede elegir en una partida Estándar. Un mazo Estándar pasa a Salvaje con un botón y solo vuelve a Estándar si ninguna de sus cartas es Salvaje.
+- Pantalla de versiones del juego: una estrella marca tus versiones favoritas, cada expansión tiene su propio fondo y una línea de tiempo arriba muestra todas las versiones. Elige dos versiones y pulsa «Ver las diferencias», o recorre pares vecinos en «Historial de cambios». Los filtros de cambios son casillas, con la opción lista «Solo cambios de juego».
+- Cada versión del juego tiene su propia Arena: una partida en una versión ya no impide empezar la Arena en otra. Al elegir cartas se ven las mismas ayudas que en una partida, y la carta elegida vuela a la lista del mazo.
+- Los torneos pertenecen a una versión del juego, y cada uno tiene un modo: Estándar, Salvaje o Arena. En un torneo de Arena nadie trae su mazo: jugadores y bots los forman con las reglas de la Arena antes de la primera ronda. Se pueden añadir bots de cualquier nivel mientras queden plazas.
+- Cada jugador tiene una imagen, uno de los 20 héroes legendarios de Clásico (Leeroy, Ragnaros, Ysera y otros). Aparece en todas partes donde se muestra a un jugador, y se cambia en el panel de amigos. En una partida clasificatoria se ve el rango de los dos jugadores junto a sus nombres.
+- Bajo tu etiqueta ves el emblema de tu rango, su número y estrellas de verdad, llenas y vacías. Tras una partida clasificatoria, una pantalla grande muestra la estrella ganada o perdida, o tu rango subiendo o bajando. Mientras se busca rival, un portal dorado gira alrededor de tu héroe y pasan nombres graciosos inventados, hasta que el tambor se detiene en el nombre del rival.
+- La lista de amigos muestra quién está conectado y cuándo se conectaron los demás por última vez. También puedes escribir a un amigo desconectado, y lo leerá cuando entre.
+- Nuevos reversos: seis comunes (Hogar, Runas, Dragón, Arboleda, Forja, Marea) y uno por cada expansión, cada uno con un gran emblema en relieve sobre un fondo tranquilo. En los ajustes, señala un reverso para verlo en grande (en el móvil, mantén el dedo sobre él).
+- El tablero de una partida se elige al azar entre los de la época de la versión y de todas las anteriores. La música también, sin repetir el mismo tema dos veces seguidas.
+- La imagen de una carta se puede encuadrar aparte para su fila en una lista de mazo, y la de un héroe para su retrato. El Estudio tiene un selector de ventana para ello.
+
+### Cambiado
+- La clasificación se rehace con las pestañas «Clasificatoria» y «Arena», y «Estándar» y «Salvaje» bajo «Clasificatoria». Ya no hay un «Top 100 Leyenda» aparte: los jugadores Leyenda van primero en la lista, y una línea marca dónde acaba la Leyenda.
+- En la colección las flechas de página están a los lados de las cartas, y las páginas siguen de clase en clase hasta las cartas neutrales. Tipo, rareza y expansión se eligen en listas donde se pueden marcar varios.
+- La pantalla del torneo está rehecha: iconos en pestañas, botones y reglas, el chat a la derecha del «Resumen» y una cuenta atrás hasta cada etapa. El panel de administración fija cuántas partidas de bots de torneo se juegan a la vez.
+- Los botones «Amigos» e «Informar de un problema» están juntos en la esquina inferior izquierda de cada pantalla, y en una partida tu nombre aparece encima. Los botones de la pantalla de servidores, de la sala y del panel de amigos son ahora iconos.
+- El registro de cambios se abre en las 10 versiones más recientes, y los botones de abajo pasan a las anteriores. En el panel de administración lo abre el número de versión de la esquina.
+- La interfaz tiene relieve. Botones y paneles reciben luz desde arriba, las cartas, los esbirros y el mazo proyectan sombras suaves, una lámpara cálida cuelga sobre el tablero, y una carta bajo el cursor gira un poco y atrapa un brillo. En dispositivos poco potentes, «Menos efectos» en los ajustes lo apaga.
+- El mazo está de canto en una ranura de la mesa y adelgaza al robar, y la carta robada sale de la ranura. Una carta barajada en un mazo vuela allí desde donde estaba, y las cartas destruidas en un mazo salen de él y arden. El rastreador de mazo muestra las cartas barajadas que conoces, con una sección para el mazo del rival.
+- Una carta cambiada en tu mano crece un poco en vez de dejar un rastro verde, las cartas que se transforman cada turno brillan, y las piedras de hechizo muestran cuánto les falta para mejorar. Un esbirro que invoca varios esbirros los coloca a ambos lados. Los espectadores ven las dos manos donde están en la partida.
+
+### Corregido
+- La marca de Veneno vuelve a verse en los esbirros. «Terminar turno» gira una sola vez cuando el rival termina su turno, y las marcas de Secreto y de misión quedan encima de un héroe nuevo.
+- La música ya no se calla tras una victoria o una derrota, en la sala o en los torneos. El interruptor Estándar/Salvaje del entrenamiento se queda en pantalla, los botones de la Arena en la partida por código ya no tapan la esquina de amigos, y los fragmentos de un héroe destrozado muestran el retrato como se veía en la mesa.
+
 ## [0.77.1] - 2026-12-01
 
 ### Corregido

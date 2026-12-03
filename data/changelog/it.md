@@ -4,6 +4,36 @@ Formato: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+## [0.78.0] - 2026-12-03
+
+### Aggiunto
+- Un nuovo menu del gioco, più corto e uguale in ogni versione: «Gioca» (giocatore singolo: allenamento e tutorial; multigiocatore: su un server, partita con codice, tornei), «Collezione», «Classifica», «Replay», «Impostazioni», «Esci dal gioco». Menu, modalità, server, amici e filtri condividono un unico set di icone disegnate, ognuna con un suggerimento nella lingua del gioco.
+- Ogni versione del gioco ha ora il tutorial, con le stesse carte di Classico. Ovunque scegli un mazzo, anche per un torneo o una partita amichevole, c’è un pulsante «Collezione» per creare o importare un mazzo e tornare indietro. L’invito di un amico aspetta finché sei nella collezione.
+- Un mazzo si crea ora in formato Standard o Selvaggio e lo mantiene. Un mazzo Selvaggio ha una cornice di rampicanti e non si può scegliere in una partita Standard. Un mazzo Standard diventa Selvaggio con un pulsante e torna Standard solo se nessuna delle sue carte è Selvaggia.
+- Schermata delle versioni del gioco: una stella segna le tue versioni preferite, ogni espansione ha il suo sfondo e una linea del tempo in alto mostra tutte le versioni. Scegli due versioni e premi «Mostra le differenze», oppure sfoglia le coppie vicine in «Cronologia delle modifiche». I filtri delle modifiche sono caselle di spunta, con la scelta pronta «Solo modifiche di gioco».
+- Ogni versione del gioco ha la sua Arena: una corsa in una versione non impedisce più di iniziare l’Arena in un’altra. Nella scelta delle carte compaiono gli stessi suggerimenti di una partita, e la carta scelta vola nell’elenco del mazzo.
+- I tornei appartengono a una versione del gioco, e ognuno ha una modalità: Standard, Selvaggio o Arena. In un torneo Arena nessuno porta un mazzo: giocatori e bot li compongono con le regole dell’Arena prima del primo round. Si possono aggiungere bot di qualsiasi livello finché ci sono posti.
+- Ogni giocatore ha un’immagine, uno dei 20 eroi leggendari di Classico (Leeroy, Ragnaros, Ysera e altri). Compare ovunque sia mostrato un giocatore, e si cambia nel pannello amici. In una partita classificata il grado di entrambi i giocatori appare accanto ai loro nomi.
+- Sotto il tuo tag vedi l’emblema del tuo grado, il suo numero e stelle vere, piene e vuote. Dopo una partita classificata una grande schermata mostra la stella vinta o persa, o il grado che sale o scende. Mentre il gioco cerca un avversario, un portale dorato gira attorno al tuo eroe e scorrono nomi buffi inventati, finché il rullo si ferma sul nome dell’avversario.
+- L’elenco amici mostra chi è online e quando gli altri lo sono stati l’ultima volta. Puoi scrivere anche a un amico offline, e leggerà il messaggio quando entra.
+- Nuovi dorsi: sei comuni (Focolare, Rune, Drago, Boschetto, Fucina, Marea) e uno per ogni espansione, ognuno con un grande emblema in rilievo su uno sfondo calmo. Nelle impostazioni, punta un dorso per vederlo in grande (sul telefono, tieni il dito sopra).
+- Il tabellone di una partita è scelto a caso tra quelli dell’epoca della versione e di tutte le epoche precedenti. Anche la musica, senza mai lo stesso brano due volte di fila.
+- L’immagine di una carta si può inquadrare a parte per la sua riga in un elenco del mazzo, e quella di un eroe per il suo ritratto. Lo Studio ha una scelta della finestra per questo.
+
+### Modificato
+- La classifica è rifatta, con le schede «Classificata» e «Arena», e «Standard» e «Selvaggio» sotto «Classificata». Non c’è più un «Top 100 Leggenda» a parte: i giocatori Leggenda vengono prima nell’elenco, e una linea segna dove finisce la Leggenda.
+- Nella collezione le frecce di pagina stanno ai lati delle carte, e le pagine proseguono di classe in classe fino alle carte neutrali. Tipo, rarità e set si scelgono in elenchi dove se ne possono spuntare diversi.
+- La schermata del torneo è rifatta: icone su schede, pulsanti e regole, la chat a destra nella «Panoramica» e un conto alla rovescia fino a ogni fase. Il pannello di amministrazione stabilisce quante partite di bot dei tornei si giocano insieme.
+- I pulsanti «Amici» e «Segnala un problema» stanno insieme nell’angolo in basso a sinistra di ogni schermata, e in partita il tuo nome è sopra di loro. I pulsanti della schermata dei server, della sala e del pannello amici ora sono icone.
+- Il registro delle modifiche si apre sulle 10 versioni più recenti, e i pulsanti in basso portano a quelle precedenti. Nel pannello di amministrazione lo apre il numero di versione nell’angolo.
+- L’interfaccia ha rilievo. Pulsanti e pannelli sono illuminati dall’alto, carte, servitori e mazzo proiettano ombre morbide, una lampada calda è appesa sopra il tabellone, e una carta sotto il cursore ruota un po’ e cattura un riflesso. Sui dispositivi deboli «Meno effetti» nelle impostazioni spegne tutto questo.
+- Il mazzo sta in piedi in una fessura del tavolo e si assottiglia man mano che peschi, e la carta pescata sale dalla fessura. Una carta mescolata in un mazzo ci vola dal punto in cui era, e le carte distrutte in un mazzo ne escono e bruciano. Il tracker del mazzo mostra le carte mescolate che conosci, con una sezione per il mazzo dell’avversario.
+- Una carta cambiata nella tua mano si ingrandisce un po’ invece di lasciare una scia verde, le carte che si trasformano ogni turno scintillano, e le pietre incantate mostrano quanto manca al potenziamento. Un servitore che evoca più servitori li mette su entrambi i lati. Gli spettatori vedono le due mani dove stanno in partita.
+
+### Corretto
+- Il segno di Tossicità si vede di nuovo sui servitori. «Fine turno» si gira una sola volta quando l’avversario finisce il turno, e i segni di Segreto e di missione restano sopra un nuovo eroe.
+- La musica non si zittisce più dopo una vittoria o una sconfitta, nella sala o nei tornei. L’interruttore Standard/Selvaggio dell’allenamento resta sullo schermo, i pulsanti dell’Arena nella partita con codice non coprono più l’angolo degli amici, e le schegge di un eroe infranto mostrano il ritratto com’era sul tavolo.
+
 ## [0.77.1] - 2026-12-01
 
 ### Corretto
