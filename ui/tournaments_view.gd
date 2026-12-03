@@ -315,16 +315,31 @@ static func deck_format(d: Deck) -> String:
 
 
 ## The player's decks of the tournament's game that its mode takes (valid ones; the server checks them again):
-## Standard: Standard decks only; Wild: any; Arena: none (drafted).
-func decks_for(t: Dictionary) -> Array:
+## Standard: Standard decks only; Wild: any; Arena: none (drafted). every: the Wild ones of a Standard one too (shown
+## greyed out in the picker).
+func decks_for(t: Dictionary, every := false) -> Array:
 	var p := Packs.find_rules(str(t.get("pack", "")))
 	if p == null or is_arena(t):
 		return []
 	var all: Array = link.decks_of(p) if link.has_decks else DeckStore.load_local(DeckStore.key(p))
 	if Packs.is_active(p):
-		var fmt := "standard" if str(t.get("mode", "")) == "standard" else ""
-		all = all.filter(func(d: Deck): return d.validate() == "" and (fmt == "" or deck_format(d) == "standard" and Rules.deck_error(d.to_dict(), fmt) == ""))
+		all = all.filter(func(d: Deck): return d.validate() == "" and (every or refused(t, d) == ""))
 	return all
+
+
+## Why a finished deck of the active game can't be brought to a tournament ("": it can): a Standard one takes no Wild deck.
+static func refused(t: Dictionary, d: Deck) -> String:
+	if str(t.get("mode", "")) == "standard" and (deck_format(d) != "standard" or Rules.deck_error(d.to_dict(), "standard") != ""):
+		return _tr("A Wild deck: it can't be played in Standard")
+	return ""
+
+
+## A deck's format to mark it by (a deck of the tournament's game, the active one with Standard and Wild), else "".
+func format_mark(d: Variant) -> String:
+	var dk: Deck = d if d is Deck else (Deck.from_dict(d) if d is Dictionary else null)
+	if dk == null or dk.arena or CardDb.formats().size() < 2 or not Packs.is_active(Packs.find_rules(str(page.get("pack", "")))):
+		return ""
+	return deck_format(dk)
 
 
 ## The sub-game's rules_hash on this server: its tournaments and its list chat are its own.
@@ -745,6 +760,7 @@ func _entry_card(parent: Control) -> void:
 			var tile := DeckChip.new()
 			tile.hero = str(d.get("hero", ""))
 			tile.title = str(d.get("name", ""))
+			tile.format = format_mark(d)
 			tile.custom_minimum_size = Vector2(190, 64)
 			tile.pressed.connect(show_deck.bind(d))
 			row.add_child(tile)
@@ -1143,6 +1159,7 @@ func show_decks_of(e: Dictionary) -> void:
 			var tile := DeckChip.new()
 			tile.hero = str(d.get("hero", ""))
 			tile.title = str(d.get("name", ""))
+			tile.format = format_mark(d)
 			tile.custom_minimum_size = Vector2(190, 64)
 			tile.pressed.connect(show_deck.bind(d))
 			flow.add_child(tile)
@@ -1156,7 +1173,7 @@ var chosen: Array = []
 
 func pick_decks(change: bool) -> void:
 	var n := decks_needed(page)
-	var all := decks_for(page)
+	var all := decks_for(page, true)
 	chosen = []
 	if change:  # the decks given before, found again by name and class
 		var had = _my_entrant().get("decks")
@@ -1171,7 +1188,7 @@ func _build_picker(change: bool, n: int, all: Array) -> void:
 	var v := _dialog(tr("Choose %d decks of different classes") % n if n != 1 else tr("Choose a deck"), Vector2(1100, 200 + list_h), "DeckPicker")
 	if Packs.find_rules(str(page.get("pack", ""))) == null:
 		_wrap(_lbl(tr("You don't have this game: get it in the server's home first."), 20, Palette.DANGER, v), 1060)
-	elif all.is_empty():
+	elif all.all(func(d: Deck): return refused(page, d) != ""):
 		var none := tr("You have no finished Standard decks of this game: build them in the Collection.") if str(page.get("mode", "")) == "standard" else tr("You have no finished decks of this game: build them in the Collection.")
 		_wrap(_lbl(none, 20, Palette.DANGER, v), 1060)
 	var s := ScrollContainer.new()
@@ -1190,8 +1207,14 @@ func _build_picker(change: bool, n: int, all: Array) -> void:
 		tile.name = "Deck%d" % i
 		tile.hero = d.hero
 		tile.title = d.name
+		tile.format = format_mark(d)
 		tile.selected = chosen.has(d)
 		tile.custom_minimum_size = Vector2(258, 84)
+		var why := refused(page, d)
+		if why != "":  # shown, but it can't be brought (as the deck choice's)
+			tile.disabled = true
+			tile.modulate = Color(0.55, 0.55, 0.55)
+			tile.tooltip_text = d.name + "\n" + why
 		tile.pressed.connect(func():
 			if chosen.has(d):
 				chosen.erase(d)
@@ -1379,7 +1402,7 @@ func _build_form() -> void:
 			form.series = "conquest"
 			form.bans = 0
 		_field(left, tr("Mode"), _mode_line() if form_mode == "create" else tr("Fixed after creation"),
-			_segment("mode", [["standard", tr("Standard"), "standard"], ["wild", tr("Wild"), "wild"], ["arena", tr("Arena"), "arena"]], fixed))
+			_mode_tabs(fixed))
 		_field(left, tr("Format"), _format_line(), _segment("format", [["elimination", tr("Elimination"), "elimination"], ["swiss", tr("Swiss"), "swiss"],
 			["round_robin", tr("Round robin"), "round_robin"], ["scheveningen", tr("Teams"), "scheveningen"]]))
 		match str(form.format):
@@ -1510,6 +1533,23 @@ func _segment(k: String, items: Array, fixed := false) -> HFlowContainer:
 			var sp := b.get_theme_font("font").get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 			b.text = " ".repeat(ceili(36.0 / maxf(sp, 1.0))) + str(it[1])
 			b.tooltip_text = str(it[1])
+	return row
+
+
+## The mode as icon tabs (as the lobby's and the Scoreboard's): Standard, Wild, Arena; fixed: the others greyed out.
+func _mode_tabs(fixed: bool) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "Opt_mode"
+	row.add_theme_constant_override("separation", 10)
+	for m: String in MODES:
+		var on: bool = str(form.get("mode", "")) == m
+		var b := Icons.tab(m, MODES[m], on, 50)
+		b.name = "mode_" + m
+		b.disabled = fixed and not on
+		b.pressed.connect(func():
+			form.mode = m
+			_build_form())
+		row.add_child(b)
 	return row
 
 
@@ -1875,10 +1915,17 @@ class DeckChip:
 	var title := ""
 	var selected := false
 	var state := "ok"
+	var format := ""  # "standard" or "wild": marked (its icon; a Wild deck in vines); "": not
 
 	func _init() -> void:
 		flat = true
 		focus_mode = Control.FOCUS_NONE
+
+	func _ready() -> void:
+		if format == "wild":  # a Wild deck in vines (contract 2), as in the deck choice
+			var vines: Control = DeckFrames.wild(Rect2())
+			add_child(vines)
+			vines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 2)
 
 	func _draw() -> void:
 		var cls := Decks.card_class(hero)
@@ -1897,7 +1944,7 @@ class DeckChip:
 		var ps := 13 if small else 14
 		var pw := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, ps).x + 22 if state != "ok" else 0.0
 		# a small tile's state sits at its right, beside the name (not over it)
-		var tw := size.x - tx - 12 - (pw + 6 if small and state != "ok" else 0.0)
+		var tw := size.x - tx - 12 - (pw + 6 if small and state != "ok" else 0.0) - (26.0 if format != "" else 0.0)
 		DeckTiles.text(self, Vector2(tx, size.y / 2.0 - 2), title, fs, Color("f4ead5"), tw)
 		DeckTiles.text(self, Vector2(tx, size.y / 2.0 + fs + 2), TournamentsView.class_name_of(hero), fs - 4, col.lightened(0.5), tw)
 		if state != "ok":
@@ -1909,6 +1956,8 @@ class DeckChip:
 			TournamentsView.pill(self, at, word, tc, ps, true)
 		var edge := Palette.SELECTED if selected else (Color("c9a74a", 0.8) if is_hovered() and not disabled else Color(0, 0, 0, 0))
 		draw_style_box(Palette.raw_box(Color(0, 0, 0, 0), 12, edge, 4 if selected else 2), r)
+		if format != "":  # its format's mark at the top right (left of the tick when chosen)
+			draw_texture_rect(Icons.texture(format, 20), Rect2(Vector2(size.x - (60 if selected else 30), 8), Vector2(20, 20)), false)
 		if selected:
 			var c := Vector2(size.x - 22, 22)
 			draw_circle(c, 14, Palette.SELECTED)

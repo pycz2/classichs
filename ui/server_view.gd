@@ -388,26 +388,21 @@ func _build_lobby() -> void:
 	bar.add_theme_stylebox_override("panel", Tactile.panel(st))
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.add_child(bar)
-	var tw := 184.0
-	for i in TABS.size():
+	for i in TABS.size():  # Play and the Arena: icon tabs
 		var t: String = TABS[i]
-		var b := Palette.button(tr(t), "Tab" + t)
-		b.position = Vector2(20 + i * (tw + 12), 8)
-		b.custom_minimum_size = Vector2(tw, 46)
-		b.add_theme_font_size_override("font_size", 24)
-		b.toggle_mode = true
-		b.button_pressed = t == tab
-		b.modulate = Color.WHITE if t == tab else Color(0.68, 0.64, 0.6)
+		var b := Icons.tab("play" if t == "Play" else "arena", t, t == tab, 46)
+		b.name = "Tab" + t
+		b.position = Vector2(20 + i * 58, 8)
 		b.pressed.connect(func():
 			tab = t
 			link.remember({"tab": t})
 			_go("lobby"))
 		_body.add_child(b)
-	var gx := 412.0
+	var gx := 160.0
 	var games := Marquee.make(_game_line(), 20, Palette.ATTACK if link.has_game(Packs.active()) else Palette.OPPONENT)
 	games.name = "GameName"  # (a long name slides back and forth)
 	games.position = Vector2(gx, 8)
-	games.size = Vector2(196, 46)
+	games.size = Vector2(448, 46)
 	games.tooltip_text = link.game_problem(Packs.active())
 	games.mouse_filter = Control.MOUSE_FILTER_PASS
 	_body.add_child(games)
@@ -551,31 +546,24 @@ func _build_play() -> void:
 	if decks.is_empty():
 		var none := _centered(tr("No finished deck yet: build one in the Collection"), 22, Vector2(60, 300), 720)
 		none.name = "NoDecks"
+	var standard := queue_format(CardDb.formats(), game_format) == "standard"
 	for i in decks.size():
 		var d: Deck = decks[i]
 		var b := DeckBox.new(d)
 		b.name = "Deck%d" % i
 		b.selected = deck != null and d.name == deck.name and d.hero == deck.hero
+		if standard and d.wild_only():  # shown, but it can't be played in Standard (as the deck choice's)
+			b.disabled = true
+			b.modulate = Color(0.55, 0.55, 0.55)
+			b.tooltip_text = d.name + "\n" + tr("A Wild deck: it can't be played in Standard")
 		b.pressed.connect(func(): choose_deck(d))
 		b.gui_input.connect(func(ev):  # a double click searches at once
-			if ev is InputEventMouseButton and ev.double_click and queued == "":
+			if ev is InputEventMouseButton and ev.double_click and queued == "" and not b.disabled:
 				choose_deck(d)
 				queue(mode))
 		grid.add_child(b)
+	# the right column: casual or ranked and Standard or Wild (icon tabs), the hero, the rank, Play
 	_game_choice()
-	# the right column: casual or ranked, the hero, the rank, Play
-	for i in MODES.size():
-		var m: String = MODES[i]
-		var b := Palette.button(tr("Casual") if m == "casual" else tr("Ranked"), "Mode_" + m)
-		b.position = Vector2(848 + i * 208, 76)
-		b.custom_minimum_size = Vector2(200, 50)
-		b.add_theme_font_size_override("font_size", 22)
-		b.toggle_mode = true
-		b.button_pressed = m == mode
-		b.modulate = Color.WHITE if m == mode else Color(0.62, 0.58, 0.55)
-		b.disabled = queued != ""
-		b.pressed.connect(func(): set_mode(m))
-		_body.add_child(b)
 	var plate := HeroPlate.new()
 	plate.name = "HeroPlate"
 	plate.deck = deck
@@ -668,28 +656,37 @@ static func queue_format(formats: Array, want: String) -> String:
 	return want if formats.has(want) else str(formats[0])
 
 
-## Above the decks: Standard or Wild (a version with both; the version is chosen before entering the game).
+## Above the hero, icon tabs: Casual or Ranked, then Standard or Wild (a version with both; the version is chosen
+## before entering the game).
 func _game_choice() -> void:
 	var row := HBoxContainer.new()
 	row.name = "GameChoice"
-	row.position = Vector2(300, 82)
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 12)
 	_body.add_child(row)
+	for m in MODES:
+		var b := Icons.tab(m, "Casual" if m == "casual" else "Ranked", m == mode, 52)
+		b.name = "Mode_" + m
+		b.disabled = queued != ""
+		b.pressed.connect(func(): set_mode(m))
+		row.add_child(b)
 	var formats := CardDb.formats()
 	if formats.size() > 1:
 		var now := queue_format(formats, game_format)
-		var fg := ButtonGroup.new()
+		var gap := Control.new()
+		gap.custom_minimum_size.x = 16
+		row.add_child(gap)
 		for f in formats:
-			var b := Palette.button({"standard": tr("Standard"), "wild": tr("Wild")}[f], "Format_" + f)
-			b.toggle_mode = true
-			b.button_group = fg
-			b.button_pressed = f == now
+			var b := Icons.tab(f, "Standard" if f == "standard" else "Wild", f == now, 52)
+			b.name = "Format_" + f
 			b.disabled = queued != ""
 			b.pressed.connect(func():
 				game_format = f
 				link.remember({"format": f})
-				link.request_me())  # the rank in that format
+				link.request_me()  # the rank in that format
+				_go("lobby"))  # (the Wild decks greyed out or not)
 			row.add_child(b)
+	var w := row.get_combined_minimum_size().x
+	row.position = Vector2(848 + (408 - w) / 2.0, 76)
 
 
 ## The version and the format searched in, for the search line ("" for a one-version game with one format).
@@ -1144,16 +1141,6 @@ static func portrait(ci: CanvasItem, r: Rect2, hero: String) -> void:
 	Frames.crest(ci, Vector2(r.get_center().x, r.position.y + 6), r.size.x * 0.62)
 
 
-## A star of the rank (filled or empty).
-static func star(ci: CanvasItem, c: Vector2, r: float, filled: bool) -> void:
-	var pts := PackedVector2Array()
-	for i in 10:
-		var a := -PI / 2 + PI * i / 5.0
-		pts.append(c + Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * 0.45))
-	ci.draw_colored_polygon(pts, Color("ffd75e") if filled else Color(0.1, 0.07, 0.04, 0.9))
-	Frames.ring(ci, pts, Color("8a6d2a") if filled else Color("6b5320"), 1.5)
-
-
 ## A deck box: the hero's portrait, the class crest and the deck's name on a plate.
 class DeckBox:
 	extends Button
@@ -1169,6 +1156,10 @@ class DeckBox:
 		pressed.connect(Sound.play.bind("click"))
 		mouse_entered.connect(queue_redraw)
 		mouse_exited.connect(queue_redraw)
+		if d.wild_only():  # a Wild deck in vines (contract 2), as in the deck choice
+			var vines: Control = DeckFrames.wild(Rect2())
+			add_child(vines)
+			vines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
 
 	func _draw() -> void:
 		var r := Rect2(Vector2(4, 4), size - Vector2(8, 8))
@@ -1186,7 +1177,9 @@ class DeckBox:
 		draw_line(plate.position, plate.position + Vector2(plate.size.x, 0), Frames.GOLD.darkened(0.2), 2)
 		ServerView.ctext(self, size.x / 2.0, plate.position.y + 27, deck.name, 19, Palette.SELECTED if selected else Palette.TEXT, plate.size.x - 16)
 		Icons.paint(self, cls, Rect2(r.position + Vector2(8, 8), Vector2(36, 36)))
-		if is_hovered() and not selected:
+		if not deck.arena and CardDb.formats().size() > 1:  # the format's mark, as on a deck row
+			draw_texture_rect(Icons.texture(deck.format, 26), Rect2(Vector2(r.end.x - 36, r.position.y + 10), Vector2(26, 26)), false)
+		if is_hovered() and not selected and not disabled:
 			draw_style_box(Palette.box(Color(0, 0, 0, 0), 12, Color("e8cc78", 0.8), 3), r)
 
 
@@ -1253,7 +1246,7 @@ class RankInfo:
 			return
 		var need := ServerView.stars_needed(n)
 		for i in need:
-			ServerView.star(self, Vector2(118 + i * 30, 62), 12, i < int(rank.get("stars", 0)))
+			Icons.paint(self, "star_full" if i < int(rank.get("stars", 0)) else "star_empty", Rect2(Vector2(104 + i * 30, 48), Vector2(28, 28)))
 
 
 ## The rank's emblem in a gold ring, from the active pack: a card's art, a picture, or the

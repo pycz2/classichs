@@ -368,3 +368,147 @@ func test_the_training_format_is_remembered() -> void:
 	eq(t.format, "", "a game with one format: none")
 	t.free()
 	_teardown()
+
+
+## 0.78.1: the server lobby's deck boxes show the format as the deck choice does: a Wild deck in vines, greyed out
+## (with why) while Standard is chosen, playable in Wild.
+func test_the_lobby_marks_wild_decks() -> void:
+	_setup()
+	var basic := Decks.basic("MAGE", "standard")
+	DeckStore.save_all([_deck("Std", basic), _deck("Wild", basic.slice(0, 29) + ["FP1_002"])])
+	var v := ServerView.new()
+	var l := FakeLink.new()
+	l.url = "ws://localhost:7499"
+	ServerLink.remember_for(l.url, {"format": "standard"})
+	v.link = l
+	l.dispatch({"t": "auth", "ok": true, "token": "x", "me": ME})
+	root().add_child(v)
+	var wild := _box(v, "Wild")
+	var std := _box(v, "Std")
+	check(wild != null and wild.find_child("WildFrame", false, false) != null, "the Wild deck in vines")
+	check(std != null and std.find_child("WildFrame", false, false) == null, "the Standard deck without")
+	check(wild.disabled and wild.tooltip_text.contains(tr("A Wild deck: it can't be played in Standard")), "Standard: the Wild deck greyed out, with why")
+	check(not std.disabled, "the Standard deck can be played")
+	(v.find_child("Format_wild", true, false) as Button).pressed.emit()
+	wild = _box(v, "Wild")
+	check(not wild.disabled and wild.find_child("WildFrame", false, false) != null, "Wild: it can be played, still in vines")
+	v.free()
+	l.free()
+	ServerLink.remember_for("ws://localhost:7499", {"format": null})
+	_teardown()
+
+
+const ME := {"user": "anna", "tag": null, "arena": null, "rank": {}}
+
+
+## 0.78.1: the game modes are icon tabs everywhere (the lobby, Training, a tournament's form, the Scoreboard): no
+## words (the same size in every language), a translated tooltip, the chosen one in the gold outline.
+func test_mode_tabs_are_icons() -> void:
+	_setup()
+	ServerLink.remember_for("ws://localhost:7499", {"format": "standard", "mode": "casual", "tab": "Play"})
+	for lang in ["en", "ru"]:
+		TranslationServer.set_locale(lang)
+		var l := FakeLink.new()
+		l.url = "ws://localhost:7499"
+		l.dispatch({"t": "auth", "ok": true, "token": "x", "me": ME})
+		var s := ServerView.new()
+		s.link = l
+		root().add_child(s)
+		_tabs(s, {"TabPlay": "Play", "TabArena": "Arena", "Mode_casual": "Casual", "Mode_ranked": "Ranked",
+			"Format_standard": "Standard", "Format_wild": "Wild"}, ["TabPlay", "Mode_casual", "Format_standard"], lang)
+		s.free()
+		var t := TrainingSetup.new()
+		Settings.data.training_format = "wild"
+		root().add_child(t)
+		_tabs(t, {"Format_standard": "Standard", "Format_wild": "Wild"}, ["Format_wild"], lang)
+		(t.find_child("Format_standard", true, false) as Button).button_pressed = true
+		_tabs(t, {"Format_standard": "Standard", "Format_wild": "Wild"}, ["Format_standard"], lang + " (switched)")
+		t.free()
+		var lv := LadderView.new()
+		lv.link = l
+		root().add_child(lv)
+		_tabs(lv, {"Tab_ranked": "Ranked", "Tab_arena": "Arena", "Format_standard": "Standard", "Format_wild": "Wild"},
+			["Tab_ranked", "Format_standard"], lang)
+		lv.free()
+		TournamentsView.cache = {}
+		var tv := TournamentsView.new()
+		tv.link = l
+		root().add_child(tv)
+		(tv.find_child("Tab_create", true, false) as Button).pressed.emit()
+		(tv.find_child("mode_wild", true, false) as Button).pressed.emit()
+		_tabs(tv, {"mode_standard": "Standard", "mode_wild": "Wild", "mode_arena": "Arena"}, ["mode_wild"], lang)
+		tv.free()
+		l.free()
+	TranslationServer.set_locale("en")
+	ServerLink.remember_for("ws://localhost:7499", {"format": null, "mode": null, "tab": null})
+	_teardown()
+
+
+static var _sizes := {}
+
+
+## Each tab: an icon without words, its tooltip translated, the same size in every language; `on` ones outlined.
+func _tabs(screen: Node, tips: Dictionary, on: Array, lang: String) -> void:
+	for n in tips:
+		var b := screen.find_child(n, true, false) as Button
+		check(b != null, "%s %s: shown" % [lang, n])
+		if b == null:
+			continue
+		check(b.text == "" and b.icon == null and b.find_child("Icon", false, false) is IconView, "%s %s: an icon, no words" % [lang, n])
+		eq(b.tooltip_text, str(TranslationServer.translate(tips[n])), "%s %s: its tooltip" % [lang, n])
+		eq(b.has_theme_stylebox_override("normal"), on.has(n), "%s %s: outlined when chosen" % [lang, n])
+		eq(b.button_pressed, on.has(n), "%s %s: pressed when chosen" % [lang, n])
+		var key: String = screen.get_script().resource_path + n
+		if _sizes.has(key):
+			eq(b.get_combined_minimum_size(), _sizes[key], "%s %s: the same size as in English" % [lang, n])
+		_sizes[key] = b.get_combined_minimum_size()
+
+
+func _box(v: ServerView, deck_name: String) -> ServerView.DeckBox:
+	for b in v.find_child("Decks", true, false).get_children():
+		if b is ServerView.DeckBox and b.deck.name == deck_name:
+			return b
+	return null
+
+
+## 0.78.1: a tournament's deck picker and its decks show the format too: a Wild deck in vines, greyed out for a
+## Standard tournament (shown, not hidden), playable in a Wild one.
+func test_tournament_decks_mark_wild_decks() -> void:
+	_setup()
+	var basic := Decks.basic("MAGE", "standard")
+	DeckStore.save_all([_deck("Std", basic), _deck("Wild", basic.slice(0, 29) + ["FP1_002"])])
+	for mode in ["standard", "wild"]:
+		TournamentsView.cache = {}
+		var v := TournamentsView.new()
+		var l := FakeLink.new()
+		l.url = "ws://localhost:7499"
+		l.dispatch({"t": "auth", "ok": true, "token": "x", "me": ME})
+		v.link = l
+		v.page_id = 7
+		v.page_ms = 0
+		root().add_child(v)
+		var wild_deck := {"name": "Wild", "hero": Decks.hero("MAGE"), "cards": basic.slice(0, 29) + ["FP1_002"]}
+		var t := {"id": 7.0, "name": "Cup", "creator": "bob", "pack": Packs.active().rules_hash(), "pack_name": "Formats",
+			"format": "elimination", "series": "conquest", "best_of": 1.0, "bans": 0.0, "mode": mode,
+			"start_at": float(TournamentsView.now_ms() + 3600000), "status": "open", "max_players": 8.0, "min_players": 2.0,
+			"deck_reveal": false, "spectators": true, "options": {}, "matches": [],
+			"entrants": [{"name": "anna", "seed": 0.0, "team": -1.0, "eliminated": false, "place": null, "points": 0.0,
+				"wins": 0.0, "losses": 0.0, "decks": [wild_deck]}],
+			"can": {"join": false, "leave": true, "decks": true, "edit": false, "cancel": false, "reschedule": false, "spectate": false}}
+		l.dispatch({"t": "tournament", "tournament": t})
+		var mine := v.find_children("*", "Button", true, false).filter(func(b): return b.get("title") == "Wild")
+		check(not mine.is_empty() and mine[0].find_child("WildFrame", false, false) != null, mode + ": the deck brought in vines")
+		v.pick_decks(true)
+		var chips := v.find_child("DeckPicker", true, false).find_child("Decks", true, false).get_children()
+		var w := chips.filter(func(c): return c.get("title") == "Wild")
+		var s := chips.filter(func(c): return c.get("title") == "Std")
+		check(w.size() == 1 and w[0].find_child("WildFrame", false, false) != null, mode + ": the Wild deck shown, in vines")
+		check(s.size() == 1 and s[0].find_child("WildFrame", false, false) == null and not s[0].disabled, mode + ": the Standard deck playable")
+		if w.size() == 1 and mode == "standard":
+			check(w[0].disabled and w[0].tooltip_text.contains(tr("A Wild deck: it can't be played in Standard")), "greyed out in Standard, with why")
+			eq(v.decks_for(v.page).map(func(d): return d.name), ["Std"], "and not taken")
+		elif w.size() == 1:
+			check(not w[0].disabled, "playable in Wild")
+		v.free()
+		l.free()
+	_teardown()
