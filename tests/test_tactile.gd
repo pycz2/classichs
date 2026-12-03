@@ -66,6 +66,39 @@ func test_a_card_turns_towards_the_cursor_and_back() -> void:
 	b.free()
 
 
+## 0.78.1: the card's paper and cloth are faint seamless textures made once, rounded like the card (nothing outside
+## its corners); its shadow and glow are a layer behind it with its material, so a playable card's pulsing glow does not
+## draw the whole card every frame.
+func test_card_textures_and_the_glow_layer() -> void:
+	var cloth := Frames.cloth()
+	check(cloth == Frames.cloth() and Frames.paper() == Frames.paper(), "made once")
+	eq(Vector2(cloth.get_size()), CardView.SIZE, "the cloth: the card's size")
+	var img := cloth.get_image()
+	eq(img.get_pixel(0, 0).a, 0.0, "nothing outside the rounded corner")
+	var alpha := 0.0
+	for x in range(20, 100):
+		alpha += img.get_pixel(x, 85).a
+	check(alpha > 0.0, "a weave inside")
+	var c := CardView.make("VAN_CS2_029")
+	root().add_child(c)
+	var halo: Control = c.get_child(0, true)
+	check(halo.name == "Halo" and halo.show_behind_parent and halo.use_parent_material, "the glow's layer behind the card, its material")
+	eq(c.get_child_count(), 0, "(an internal child)")
+	c.set_glow(Palette.PLAYABLE)
+	c._process(0.016)  # (its shared material put on)
+	for i in 2:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	var drawn := [0, 0]
+	c.draw.connect(func(): drawn[0] += 1)
+	halo.draw.connect(func(): drawn[1] += 1)
+	for i in 3:
+		c._process(0.016)
+		await (Engine.get_main_loop() as SceneTree).process_frame
+	eq(drawn[0], 0, "the card is not drawn again while its glow pulses")
+	check(drawn[1] >= 2, "its glow's layer is")
+	c.free()
+
+
 ## Settings' "Reduced effects": off by default; on, cards, the deck and the board have no shaders.
 func test_reduced_effects_turn_the_shaders_off() -> void:
 	eq(Settings.DEFAULTS.reduced_fx, false, "off by default: the look is on")
