@@ -150,19 +150,19 @@ void fragment() {
 			alpha = body * (0.06 + fres * 0.22) + rim * 0.35;
 		} else {
 			// dark amber: the portrait darkened under warm resin; light drifting inside, flecks caught in it
-			vec3 amber = mix(vec3(0.32, 0.13, 0.02), vec3(0.75, 0.38, 0.06), z * 0.6);
+			vec3 amber = mix(vec3(0.42, 0.16, 0.01), vec3(0.95, 0.48, 0.06), z * 0.6);
 			vec2 w = p * 0.06;
 			float caust = pow(0.5 + 0.25 * sin(w.x * 3.1 + t * 0.5 + sin(w.y * 2.3 - t * 0.37) * 1.7)
 				+ 0.25 * sin(w.y * 3.7 - t * 0.41 + sin(w.x * 2.9 + t * 0.29) * 1.5), 3.0);
 			vec2 fc = p / 9.0 + seed;
 			vec2 fi = floor(fc);
 			vec2 fo = fract(fc) - 0.5 - (hash2(fi) - 0.5) * 0.6;
-			float fleck = step(0.8, hash(fi + 2.7)) * (1.0 - smoothstep(0.05, 0.14 + 0.06 * hash(fi), length(fo)));
-			col = amber * (0.55 + caust * 0.9) * body
-				+ vec3(1.0, 0.75, 0.4) * fleck * 0.55 * body
+			float fleck = step(0.9, hash(fi + 2.7)) * (1.0 - smoothstep(0.05, 0.14 + 0.06 * hash(fi), length(fo)));
+			col = amber * (0.26 + caust * 0.34) * body
+				+ vec3(1.0, 0.75, 0.4) * fleck * 0.3 * body
 				+ mix(vec3(0.95, 0.6, 0.2), vec3(1.0, 0.92, 0.75), max(facing, 0.0)) * rim * (0.35 + 0.6 * max(facing, 0.0))
 				+ vec3(1.0, 0.93, 0.8) * (spec * 0.25 + glint * 0.8) * body;
-			alpha = body * (0.72 + 0.12 * e) + rim * 0.2;
+			alpha = body * (0.46 + 0.14 * e) + rim * 0.2;
 		}
 		if (burst > 0.0) {
 			// it breaks: a flash, then cracks spreading and the shards going one by one
@@ -172,7 +172,7 @@ void fragment() {
 			float gone = smoothstep(h * 0.75, h * 0.75 + 0.2, burst * 1.15);
 			float keep = (1.0 - gone) * (1.0 - smoothstep(0.0, 1.0, line * smoothstep(0.0, 0.25, burst)));
 			float flash = exp(-burst * 11.0) * body;
-			col = col * keep + (kind == 0 ? vec3(1.0, 0.92, 0.6) : vec3(1.0, 0.7, 0.3)) * line * body * (1.0 - burst) * 0.8
+			col = col * keep + (kind == 0 ? vec3(1.0, 0.92, 0.6) : vec3(1.0, 0.7, 0.3)) * line * body * (1.0 - burst) * 0.45
 				+ vec3(1.0, 0.95, 0.8) * flash * 0.9;
 			alpha = alpha * keep;
 			// a ring of light running out of it
@@ -198,9 +198,9 @@ void fragment() {
 		float cell = floor(a);
 		vec2 rp = vec2((fract(a) - 0.5) * TAU * rad / count, d);
 		float glyph = rune(rp, hash(vec2(cell, seed))) * (0.6 + 0.4 * sin(t * 1.3 + cell * 1.7));
-		col = silver * (band * 0.28 + lines * 0.7 + glyph * 0.95) * (0.75 + 0.5 * sweep) + vec3(0.9, 0.96, 1.0) * veil * 0.12
-			+ vec3(1.0) * glyph * sweep * 0.4;
-		alpha = band * 0.06 + lines * 0.25 + glyph * 0.3;
+		col = silver * (band * 0.22 + lines * 0.45 + glyph * 0.4) * (0.8 + 0.3 * sweep) + vec3(0.9, 0.96, 1.0) * veil * 0.12
+			+ vec3(1.0) * glyph * sweep * 0.15;
+		alpha = band * 0.06 + lines * 0.15 + glyph * 0.1;
 		col *= come;
 		alpha *= come;
 	} else if (kind == 2) {
@@ -211,11 +211,11 @@ void fragment() {
 		float beat = fract(t * 0.75);
 		float heart = exp(-pow((beat - 0.1) * 14.0, 2.0)) + 0.6 * exp(-pow((beat - 0.32) * 14.0, 2.0));
 		float flicker = 0.7 + 0.3 * sin(ang * 7.0 + t * 1.3) * sin(ang * 3.0 - t * 0.7 + seed);
-		float reach = 6.0 + 3.0 * heart + 6.0 * burst;
+		float reach = 4.5 + 2.0 * heart + 6.0 * burst;
 		float glow = step(0.0, d) * exp(-d / reach) * smoothstep(-0.5, 1.0, d);
 		vec3 ember = mix(vec3(0.85, 0.08, 0.03), vec3(1.0, 0.45, 0.12), heart * 0.6 + burst * 0.4);
-		col = ember * glow * (0.55 + 0.6 * heart + 1.2 * burst) * flicker;
-		alpha = glow * (0.18 + 0.1 * heart);
+		col = ember * glow * (0.8 + 0.6 * heart + 1.2 * burst) * flicker;
+		alpha = glow * (0.25 + 0.08 * heart);
 		col *= come;
 		alpha *= come;
 	} else if (kind == 5) {
@@ -227,7 +227,7 @@ void fragment() {
 		float rim = exp(-max(d, 0.0) / 6.0) * body;
 		vec3 violet = vec3(0.3, 0.1, 0.42);
 		col = violet * (wisp * 0.3 + rim * (0.55 + 0.15 * sin(t * 0.9))) * body + vec3(0.5, 0.2, 0.75) * rim * burst;
-		alpha = body * (0.3 + wisp * 0.25 + burst * 0.3) + rim * 0.12;
+		alpha = body * (0.42 + wisp * 0.25 + burst * 0.3) + rim * 0.12;
 		col *= come;
 		alpha *= come;
 	} else {

@@ -298,18 +298,17 @@ func _still_wards() -> void:
 ## tint), its numbers dimmed, its word under it.
 func _dormant(oval: PackedVector2Array, center: Vector2, still: bool) -> void:
 	if still:
-		draw_colored_polygon(oval, Color(0.3, 0.13, 0.02, 0.72))
+		draw_colored_polygon(oval, Color(0.3, 0.13, 0.02, 0.5))
 		Frames.ring(self, Art.outline("oval", OVAL.grow(-1)), Color(0.95, 0.6, 0.2, 0.6), 2)
 	for g in [[Vector2(16, 98), s.atk(), true], [Vector2(80, 98), s.health(), false]]:
 		if g[2]:
-			Frames.attack(self, g[0], g[1], 15, Color(0.7, 0.66, 0.6))
+			Frames.attack(self, g[0], g[1], 15, Color(0.8, 0.76, 0.7))
 		else:
-			Frames.health(self, g[0], g[1], 15, Color(0.7, 0.66, 0.6))
-		draw_circle(g[0], 15, Color(0.08, 0.04, 0.0, 0.5))
+			Frames.health(self, g[0], g[1], 15, Color(0.8, 0.76, 0.7))
 	var font := ThemeDB.fallback_font
 	var word := KeywordTips.name_of("UNTOUCHABLE")
 	var w := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-	var at := Vector2(center.x - w / 2.0, OVAL.end.y + 4)
+	var at := Vector2(center.x - w / 2.0, OVAL.end.y + 24)  # (under its gems)
 	draw_string_outline(font, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, Color.BLACK)
 	draw_string(font, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.8, 0.5))
 

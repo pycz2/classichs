@@ -76,7 +76,7 @@ static func put(v: EntityView, cur: ColorRect, on: bool, kind: int, portrait: Re
 		v.move_child(r, 0)  # on the portrait, under the other looks
 	elif kind == SHIELD and v.has_node(NAMES[IMMUNE]):
 		v.move_child(r, v.get_node(NAMES[IMMUNE]).get_index())
-	if slow:
+	if slow and (come < 1.0 or kind in [ENRAGE, SHADOW]):
 		var tw := r.create_tween().set_parallel()
 		if come < 1.0:
 			tw.tween_property(r, "color:a", 1.0, Anim.d(IN[kind])).set_trans(Tween.TRANS_SINE)
