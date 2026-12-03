@@ -169,6 +169,18 @@ func test_the_wild_frame() -> void:
 		"the vine goes round the edge, leaves turned outwards")
 
 
+## The concepts' rounded ring: clockwise from the top edge, outward normals, every point on the rounded rect's edge.
+func test_the_concepts_ring() -> void:
+	var r := Rect2(0, 0, 100, 50)
+	var ring := DeckFrames._ring(r, 10)
+	eq([ring[0][0], ring[0][1]], [Vector2(10, 0), Vector2.UP], "it starts at the top edge's left end, facing up")
+	check(ring.all(func(p): return r.grow(0.01).has_point(p[0]) and absf(p[1].length() - 1.0) < 0.001), "on the rect, unit normals")
+	var corner: Array = ring.filter(func(p): return p[0].x > 90 and p[0].y < 10)
+	check(corner.all(func(p): return absf(p[0].distance_to(Vector2(90, 10)) - 10.0) < 0.01), "the corners are round")
+	check(absf(ring.size() * 2.0 - (2 * 80 + 2 * 30 + TAU * 10)) < 8.0, "about 2 px apart")
+	eq(DeckFrames.STYLES[0], "current", "today's vines unless CHS_VINES picks a concept")
+
+
 func test_training_in_standard_or_wild() -> void:
 	_setup()
 	var basic := Decks.basic("MAGE", "standard")
