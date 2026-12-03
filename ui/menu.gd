@@ -236,8 +236,13 @@ func _show_game() -> void:
 			if b and b.disabled:
 				b.tooltip_text = tr("Only through a game server")
 	var codes := _box.find_child("CodePlay", false, false) as Button
-	if codes and ok and codes.disabled:
+	if codes and ok and codes.disabled:  # (in words under it too: a phone shows no tooltips)
 		codes.tooltip_text = tr("Code play needs WebRTC, which this build does not have")
+		var why_not := Palette.label(codes.tooltip_text, 15, Color("ffb070"))
+		why_not.name = "CodePlayNote"
+		why_not.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_box.add_child(why_not)
+		_box.move_child(why_not, codes.get_index() + 1)
 	if not ok:
 		var note := Palette.label(tr(why), 18, Color("ffb070"))
 		note.name = "CannotPlay"
