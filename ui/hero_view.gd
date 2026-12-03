@@ -65,7 +65,26 @@ static func _frost_material() -> ShaderMaterial:
 func _process(delta: float) -> void:
 	super(delta)
 	frost = MinionView.set_frost(self, frost, s != null and s.has("FROZEN"), _frost_material(), FROST_AREA)
+	if s != null:
+		var fx := Tactile.fx()
+		shield = Wards.put(self, shield, fx and s.has("DIVINE_SHIELD"), Wards.SHIELD, PORTRAIT, true, GEMS, not s.has("DIVINE_SHIELD"))
+		immune = Wards.put(self, immune, fx and s.has("IMMUNE"), Wards.IMMUNE, PORTRAIT, true, GEMS)
+		shadow = Wards.put(self, shadow, fx and shadowform(), Wards.SHADOW, PORTRAIT, true, GEMS)
 	_rise_to(delta, PORTRAIT.get_center())
+
+
+const GEMS := [Vector3(112, 108, 19), Vector3(18, 108, 19), Vector3(112, 70, 15)]  # health, attack, armor: left clear
+## Its looks (Wards), null when it has none: Divine Shield (a pack may give a hero one), Immune, Shadowform.
+var shield: ColorRect
+var immune: ColorRect
+var shadow: ColorRect
+
+
+## Its player is in Shadowform: the engine gave its Hero Power Mind Spike or Mind Shatter (Shadowform's spell sets it;
+## nothing else marks it).
+func shadowform() -> bool:
+	var p = g.players[s.controller] if s.controller >= 0 and s.controller < g.players.size() else null
+	return p != null and p.hero_power != null and str(p.hero_power.card_id).begins_with("EX1_625t")
 
 
 func _draw() -> void:
@@ -84,8 +103,14 @@ func _draw() -> void:
 	Art.paint_in(self, r, s.card_id, "arch", "hero")
 	Tactile.light(self, outline, r)
 	Frames.ring(self, outline, Frames.GOLD, 3)
-	if s.has("IMMUNE"):
-		Frames.ring(self, Art.outline("arch", r.grow(4)), Color(1, 0.9, 0.3), 3)
+	if not Tactile.fx():  # Reduced effects: the looks drawn still (else Wards' shaders)
+		if shadowform():
+			draw_colored_polygon(outline, Color(0.16, 0.05, 0.24, 0.42))
+		if s.has("IMMUNE"):
+			Frames.ring(self, Art.outline("arch", r.grow(6)), Color(0.8, 0.9, 1.0, 0.85), 3)
+		if s.has("DIVINE_SHIELD"):
+			draw_colored_polygon(Art.outline("arch", r.grow(3)), Color(1, 0.86, 0.3, 0.2))
+			Frames.ring(self, Art.outline("arch", r.grow(3)), Color(1, 0.88, 0.4, 0.9), 3)
 	if s.has("ELUSIVE"):  # spells and hero powers can't pick it (Kobold Monk): a golden haze, as on an Elusive minion
 		draw_colored_polygon(outline, Color(1.0, 0.85, 0.3, 0.22))
 		Frames.ring(self, Art.outline("arch", r.grow(1)), Color(1.0, 0.85, 0.35, 0.8), 2.5)

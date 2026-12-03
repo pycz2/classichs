@@ -32,8 +32,12 @@ static var _ghost_mat: ShaderMaterial
 var ghost: ColorRect
 ## The pack (a version of the active game) whose card it draws; null: the active pack's.
 var pack: Pack
-## In a hand, it becomes another card each turn (shifts()): it shimmers and trembles a little.
+## In a hand, it becomes another card each turn (shifts()): it sways gently under a faint oil-slick sheen (iris).
 var shifting := false
+const IRIS_SHADER := preload("res://ui/iris.gdshader")
+static var _iris_mats := {}  # size -> the sheen's material (one for the cards of a size)
+## The sheen over a shifting card (iris.gdshader), null when it has none or with Reduced effects (a still tint then).
+var iris: ColorRect
 ## A Spellstone in a hand: (progress, goal) to its upgrade, gems over its name; (0, 0) none.
 var upgrade := Vector2i.ZERO
 var _t := 0.0
@@ -81,6 +85,7 @@ func show_entity(e: GameView.Ent, g: GameView) -> void:
 	if was_hp >= 0 and was_hp != health:
 		pop("hp")
 	shifting = e.zone == "HAND" and shifts(e)
+	_set_iris()
 	var up := upgrade_of(e) if e.zone == "HAND" else Vector2i.ZERO
 	if was >= 0 and up.x > upgrade.x:
 		pop("card")
@@ -109,6 +114,33 @@ static func upgrade_of(e: GameView.Ent) -> Vector2i:
 	var m := RegEx.create_from_string("\\d+").search(en.substr(at))
 	var goal := int(m.get_string()) if m else 1
 	return Vector2i(int(e.tags.get("SPELLSTONE", 0)), goal) if goal > 1 else Vector2i.ZERO
+
+
+func _set_iris() -> void:
+	var on := shifting and face_up and Tactile.fx()
+	if on == (iris != null):
+		return
+	if not on:
+		iris.queue_free()
+		iris = null
+		return
+	if not _iris_mats.has(size):
+		var m := ShaderMaterial.new()
+		m.shader = IRIS_SHADER
+		m.set_shader_parameter("size", size - Vector2(8, 8) * size.x / SIZE.x)
+		_iris_mats[size] = m
+	iris = ColorRect.new()
+	iris.name = "Iris"
+	iris.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	iris.position = Vector2(4, 4) * size.x / SIZE.x
+	iris.size = size - Vector2(8, 8) * size.x / SIZE.x
+	iris.material = _iris_mats[size]
+	add_child(iris)
+
+
+## How far a shifting card leans now (radians): a slow, gentle sway, about 0.4 times a second; none with Reduced effects.
+func sway() -> float:
+	return 0.012 * sin(_t * TAU * 0.4) if shifting and face_up and Tactile.fx() else 0.0
 
 
 func _set_ghost(on: bool) -> void:
@@ -188,13 +220,14 @@ func _draw() -> void:
 	if other:
 		CardDb.begin(pack)
 	var k := 1.0 + (bump("card") - 1.0) * 0.18  # changed in a hand (pop("card")): it grows a little and back, from its bottom
-	var shake := Vector2(sin(_t * 37.0), cos(_t * 29.0)) * 0.7 if shifting and face_up else Vector2.ZERO
-	var moved := k != 1.0 or shake != Vector2.ZERO
-	if moved:
+	var lean := sway()
+	var bob := Vector2(0, 0.8 * sin(_t * TAU * 0.4 + 1.2)) if shifting and face_up and Tactile.fx() else Vector2.ZERO
+	var moved := k != 1.0 or lean != 0.0 or bob != Vector2.ZERO
+	if moved:  # (about its bottom's middle)
 		var foot := Vector2(size.x / 2.0, size.y)
-		draw_set_transform(foot * (1.0 - k) + shake, 0.0, Vector2(k, k))
+		draw_set_transform(foot - (foot * k).rotated(lean) + bob, lean, Vector2(k, k))
 	_draw_card()
-	if shifting and face_up:
+	if shifting and face_up and not Tactile.fx():
 		_draw_shimmer()
 	if upgrade.y > 1 and face_up:
 		_draw_upgrade()
@@ -206,7 +239,8 @@ func _draw() -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
-	if shifting and face_up:
+	_set_iris()  # (face_up and the setting change by themselves)
+	if shifting and face_up and Tactile.fx():
 		_t += delta
 		queue_redraw()
 	var up := clampf((scale.x - 1.0) * 2.5, 0.0, 1.0)  # (a hand's card raised under the mouse is 1.45 times as big)
@@ -241,15 +275,12 @@ func _lean(delta: float) -> void:
 	material = _own
 
 
-## A card that changes each turn: a band of pale, many-coloured light passes over it, again and again.
+## A card that changes each turn, with Reduced effects: a faint still oil-slick tint (else iris.gdshader's sheen).
 func _draw_shimmer() -> void:
-	var w := size.x
-	var k := w / SIZE.x
-	var x := fmod(_t * 0.7, 1.3) * (w + 50.0 * k) - 40.0 * k
-	for i in 3:
-		var band := Rect2(Vector2(x + i * 10.0 * k, 4.0 * k), Vector2(10.0 * k, size.y - 8.0 * k)).intersection(Rect2(Vector2(4, 4) * k, size - Vector2(8, 8) * k))
-		if band.size.x > 0.0:
-			draw_rect(band, Color.from_hsv(fmod(_t * 0.25 + i * 0.15, 1.0), 0.45, 1.0, 0.3 - 0.1 * absf(i - 1)))
+	var k := size.x / SIZE.x
+	var r := Rect2(Vector2(4, 4) * k, size - Vector2(8, 8) * k)
+	draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]),
+		PackedColorArray([Color(1.0, 0.55, 0.85, 0.1), Color(0.5, 0.9, 1.0, 0.1), Color(1.0, 0.95, 0.5, 0.1), Color(0.6, 0.6, 1.0, 0.1)]))
 
 
 ## A Spellstone's way to its upgrade: a gem per step over the name, the ones done lit.
