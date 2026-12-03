@@ -336,6 +336,7 @@ func _build_deck_side() -> void:
 	for it in session.draft.deck().sorted_counts():
 		var t := DeckTiles.DeckTile.new(it[0], it[1])
 		t.custom_minimum_size.x = 280
+		t.preview = true
 		list.add_child(t)
 	curve = ManaCurve.new()
 	curve.name = "Curve"

@@ -73,6 +73,13 @@ func test_a_pick_goes_to_the_deck_list_and_the_curve() -> void:
 	_offer(v, 2).clicked.emit(_offer(v, 2))
 	eq(p[1].draft.cards, [id] as Array[String], "the card is in the deck")
 	check(v.find_child("Entry_" + id, true, false) != null, "and in the list on the right")
+	var row := v.find_child("Entry_" + id, true, false) as DeckTiles.DeckTile
+	row.notification(Control.NOTIFICATION_MOUSE_ENTER)
+	var big := row.get_viewport().find_child("CardPreview", false, false)
+	check(big != null and big.find_children("*", "CardView", true, false).any(func(c): return c.card_id == id),
+		"hovering its row shows the card big")
+	row.notification(Control.NOTIFICATION_MOUSE_EXIT)
+	check(not is_instance_valid(big) or big.is_queued_for_deletion(), "and the mouse leaving hides it")
 	eq((v.find_child("Picks", true, false) as Label).text, "1 / 30", "the count")
 	var cost := mini(int(CardDb.card(id).get("cost", 0)), 7)
 	eq(v.curve.counts[cost], 1, "the curve has it")

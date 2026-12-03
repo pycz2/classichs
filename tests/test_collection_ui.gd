@@ -65,6 +65,33 @@ func test_search_by_tribe_and_keyword() -> void:
 	c.free()
 
 
+## A deck row with preview: the card big beside it (and its tips) while hovered or held (a long press), gone after.
+func test_a_deck_row_previews_its_card() -> void:
+	var t := DeckTiles.DeckTile.new("VAN_EX1_556", 1)
+	t.preview = true
+	t.position = Vector2(960, 200)
+	t.size = Vector2(280, 34)
+	root().add_child(t)
+	t.notification(Control.NOTIFICATION_MOUSE_ENTER)
+	var big := root().find_child("CardPreview", false, false) as Control
+	check(big != null, "hovered: the card big")
+	if big:
+		var cv: CardView = big.find_children("*", "CardView", true, false)[0]
+		eq(cv.card_id, "VAN_EX1_556", "that card")
+		check(cv.get_global_rect().end.x <= t.get_global_rect().position.x, "left of a row at the right")
+		check(big.find_children("*", "KeywordTips", true, false).size() > 0, "with its tips (Deathrattle)")
+	t.notification(Control.NOTIFICATION_MOUSE_EXIT)
+	check(big == null or big.is_queued_for_deletion(), "gone when the mouse leaves")
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	t._gui_input(press)
+	t.long_press()
+	check(root().find_child("CardPreview", false, false) != null, "a long press shows it too")
+	t.free()
+	check(root().find_child("CardPreview", false, false) == null or root().find_child("CardPreview", false, false).is_queued_for_deletion(), "and it goes with the row")
+
+
 func test_builder_add_limits_and_remove() -> void:
 	_store_reset()
 	var v := DeckListView.new()

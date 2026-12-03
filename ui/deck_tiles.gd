@@ -34,11 +34,68 @@ static func text(ci: Control, at: Vector2, s: String, size: int, col := Color("f
 	ci.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 
-## A card in a deck list: cost crystal, name over a strip of the card's art, copies.
+## A card in a deck list: cost crystal, name over a strip of the card's art, copies. With preview, hovering the row
+## (or holding a finger on it) shows the card big beside it with its tips, as a card in the Collection does.
 class DeckTile:
 	extends Button
 	var card_id := ""
 	var copies := 1
+	var preview := false
+	var _big: Control
+	var _held := false
+
+	func _notification(what: int) -> void:
+		if not preview:
+			return
+		if what == NOTIFICATION_MOUSE_ENTER:
+			show_preview()
+		elif what == NOTIFICATION_MOUSE_EXIT or what == NOTIFICATION_EXIT_TREE:
+			hide_preview()
+
+	func _gui_input(e: InputEvent) -> void:
+		if preview and e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			_held = e.pressed
+			if not e.pressed:
+				hide_preview()
+			elif is_inside_tree():
+				get_tree().create_timer(0.45).timeout.connect(func():
+					if _held and is_instance_valid(self):
+						long_press())
+
+	## A finger held on the row: the preview (touch has no hover).
+	func long_press() -> void:
+		show_preview()
+
+	## The card big beside the row (left of it when there is no room on the right), its tips beside the card.
+	func show_preview() -> void:
+		hide_preview()
+		if not is_inside_tree():
+			return
+		_big = Control.new()
+		_big.name = "CardPreview"
+		_big.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_big.z_index = 60
+		var cv := CardView.make(card_id, 1.6)
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_big.add_child(cv)
+		var r := get_global_rect()
+		var w := cv.size.x * cv.scale.x
+		var h := cv.size.y * cv.scale.y
+		cv.position = Vector2(r.end.x + 10 if r.end.x + 10 + w < 1270 else r.position.x - w - 10, clampf(r.get_center().y - h / 2.0, 8, 712 - h))
+		var tips := KeywordTips.make(card_id)
+		if tips.get_child_count() > 0:
+			_big.add_child(tips)
+			tips.beside(Rect2(cv.position, Vector2(w, h)))
+			if cv.position.x < r.position.x:  # the card left of the row: its tips further left, off the list
+				tips.position.x = cv.position.x - KeywordTips.WIDTH - 8
+		else:
+			tips.free()
+		get_viewport().add_child(_big)  # (over everything: not clipped by the list's scroll)
+
+	func hide_preview() -> void:
+		if _big and is_instance_valid(_big):
+			_big.queue_free()
+		_big = null
 
 	func _init(id: String, n: int) -> void:
 		card_id = id

@@ -229,6 +229,7 @@ func test_arena_tab_shows_the_run() -> void:
 	offer.clicked.emit(offer)
 	eq((v.link as FakeLink).of("arena_pick"), [{"t": "arena_pick", "i": 2}], "a pick")
 	eq((v.find_child("ArenaDeck", true, false) as VBoxContainer).get_child_count(), 1, "the deck list")
+	check((v.find_child("ArenaDeck", true, false) as VBoxContainer).get_child(0).preview, "its rows show the card on hover")
 	draft.done = true
 	draft.offer = []
 	draft.wins = 4.0
