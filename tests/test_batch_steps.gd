@@ -260,8 +260,18 @@ func test_divine_shield_pops_with_the_hit() -> void:
 	var v2 := _view({"hero": "HERO_08", "board": [YETI]}, {"hero": "HERO_01", "board": [SQUIRE]})
 	steps = MatchView.steps(_attack(v2, false).events)
 	eq(steps[0].evs.map(func(e): return e.type), ["attack", "divine_shield_lost", "damage"], "the defender's shield too")
+	var v3 := _view({"hero": "HERO_01", "weapon": "VAN_CS2_106"}, {"hero": "HERO_01", "board": [SQUIRE]})
+	var item := _attack(v3, false)
+	steps = MatchView.steps(item.events)
+	eq(_kinds(steps), ["attack"], "a hero with a weapon at it: one moment too")
+	var hero: int = v3.g.hero(0).id
+	v3._begin_batch(item)
+	v3._step_apply(steps[0])
+	eq([v3._views[item.d].s.has("DIVINE_SHIELD"), v3._views[hero].s.health()], [false, 29], "the shield goes as the hero is hit")
+	v3._end_batch()
 	v.free()
 	v2.free()
+	v3.free()
 
 
 func test_explosive_trap_goes_off_half_way() -> void:
@@ -393,3 +403,77 @@ func test_a_discarded_card_rises_and_burns() -> void:
 	check(burning.size() == 1 and burning[0].face_up and burning[0].material is ShaderMaterial, "shown and burning")
 	v._end_batch()
 	v.free()
+
+
+## A late Classic version (Knights of the Frozen Throne's Lifesteal cards) is the active pack for f.
+func _in_eras(f: Callable) -> void:
+	var old := Packs.active()
+	var eras := Pack.open(ProjectSettings.globalize_path("res://packs/eras.cardpack"), "imported")
+	check(eras != null, "res://packs/eras.cardpack (tools/build_packs.sh)")
+	if eras:
+		Packs.set_active(eras.version_view("31761"))
+		f.call()
+	Packs.set_active(old)
+
+
+## The health of the views of ids after each step.
+static func _healths(v: MatchView, item: Dictionary, steps: Array, ids: Array) -> Array:
+	var out := []
+	v._begin_batch(item)
+	for st in steps:
+		v._step_apply(st)
+		out.append(ids.map(func(id): return v._views[id].s.health() if v._views.has(id) else -1))
+	v._end_batch()
+	return out
+
+
+## Lifesteal: the damage and its hero's heal land together (Drain Soul, Spirit Lash, Siphon Life; Holy Fire's damage and heal too).
+func test_lifesteal_heals_with_its_damage() -> void:
+	_in_eras(func():
+		var v := _view({"hero": "HERO_08", "hand": ["ICC_055"], "hero_state": {"damage": 10}}, {"hero": "HERO_01", "board": [YETI]})
+		var yeti: int = v.g.players[1].board[0].id
+		var hero: int = v.g.hero(0).id
+		var item := _batch(v, "ICC_055", yeti)
+		var steps := MatchView.steps(item.events)
+		eq(_kinds(steps), ["play", "aim", "hit", "spell_done"], "Drain Soul: one hit step")
+		eq(_healths(v, item, steps, [yeti, hero]), [[5, 20], [5, 20], [3, 22], [3, 22]], "the Yeti and the hero at once")
+		v.free()
+		v = _view({"hero": "HERO_08", "hand": ["ICC_802"], "hero_state": {"damage": 10}}, {"hero": "HERO_01", "board": [YETI, H.WISP]})
+		steps = MatchView.steps(_batch(v, "ICC_802").events)
+		eq(_kinds(steps), ["play", "hit", "death", "spell_done"], "Spirit Lash: the hits and the heal, then the Wisp dies")
+		eq(steps[1].evs.map(func(e): return e.type), ["damage", "damage", "heal"], "one heal for both")
+		v.free()
+		v = _view({"hero": "HERO_08", "hero_power": "ICC_831p", "hero_state": {"damage": 10}}, {"hero": "HERO_01", "board": [YETI]})
+		var r := v.controller._apply({"type": "hero_power", "player": 0, "target": v.g.players[1].board[0].id})
+		eq(_kinds(MatchView.steps(r.events)), ["power", "aim", "hit"], "Siphon Life: the power, its arrow, the hit and the heal")
+		v.free())
+	var v := _view({"hero": "HERO_09", "hand": ["VAN_EX1_624"], "hero_state": {"damage": 10}})
+	eq(_kinds(MatchView.steps(_batch(v, "VAN_EX1_624", v.g.hero(1).id).events)), ["play", "aim", "hit", "spell_done"], "Holy Fire")
+	v.free()
+	# before patch 10.0.0.22611 a heal for each hit: they all land with the hits
+	var evs := [{"type": "damage", "amount": 1, "source": 5, "by_id": 5, "by": FLAMESTRIKE, "target": 6, "player": 1},
+		{"type": "heal", "amount": 1, "source": 5, "by_id": 5, "by": FLAMESTRIKE, "target": 1},
+		{"type": "damage", "amount": 1, "source": 5, "by_id": 5, "by": FLAMESTRIKE, "target": 7, "player": 1},
+		{"type": "heal", "amount": 1, "source": 5, "by_id": 5, "by": FLAMESTRIKE, "target": 1}]
+	eq(_kinds(MatchView.steps(evs)), ["hit"], "one step")
+
+
+## A Lifesteal minion's or weapon's blow heals its hero as it lands (the strike), before the deaths.
+func test_a_lifesteal_attack_heals_with_the_blow() -> void:
+	_in_eras(func():
+		var v := _view({"hero": "HERO_08", "board": ["ICC_905"], "hero_state": {"damage": 10}}, {"hero": "HERO_01", "board": [YETI]})
+		var item := _attack(v, false)
+		var steps := MatchView.steps(item.events)
+		eq(_kinds(steps), ["attack", "death"], "Bloodworm: the blow with the heal, then it dies")
+		eq(steps[0].evs.map(func(e): return e.type), ["attack", "damage", "heal", "damage"])
+		eq(_healths(v, item, steps, [item.d, v.g.hero(0).id]), [[1, 24], [1, 24]], "the Yeti and the hero at once")
+		v.free()
+		v = _view({"hero": "HERO_01", "weapon": "ICC_829t", "hero_state": {"damage": 10}}, {"hero": "HERO_01", "board": [YETI]})
+		eq(_kinds(MatchView.steps(_attack(v, false).events)), ["attack", "death"], "Grave Vengeance")
+		v.free()
+		v = _view({"hero": "HERO_08", "board": ["ICC_905"], "hero_state": {"damage": 10}}, {"hero": "HERO_05", "secrets": [EXPLOSIVE]})
+		item = _attack(v)
+		var st := MatchView.steps(item.events, v._aimed(item))
+		eq(_kinds(st), ["attack", "secret", "hit", "strike"], "half-way: the heal lands with the strike")
+		eq(st[3].evs.map(func(e): return e.type), ["damage", "heal"])
+		v.free())

@@ -174,3 +174,42 @@ func test_drustvar_horror_names_its_spells() -> void:
 	eq(CardText.text(HORROR, "ru", 0, ["name:" + RAY, "name:" + FIREBALL]),
 		"Боевой клич: вы разыгрываете заклинания «%s» и «%s»." % [CardText.name(RAY, "ru"), CardText.name(FIREBALL, "ru")], "in Russian")
 	_classic()
+
+
+## A Twinspell card picked up leaves its copy to come as a ghost in its hand place; put back, the ghost goes; played,
+## the copy the engine adds takes that place at once (no flight, no gap closing and opening).
+func test_a_held_twinspell_card_leaves_its_copy_as_a_ghost() -> void:
+	if not _dal():
+		return
+	var v := _view({"hero": "HERO_08", "hand": [YETI, RAY, YETI]}, {"hero": "HERO_01", "board": [YETI]})
+	var hand: Array = v.g.players[0].hand.map(func(e): return e.id)
+	var ray: int = hand[1]
+	var home: Vector2 = v._views[ray].position
+	var pick := func():
+		v._press = {"id": ray, "at": Vector2(640, 650)}
+		v._start_drag()
+		v._drag_to(Vector2(640, 300))
+	pick.call()
+	check(v._twin.has("view") and is_instance_valid(v._twin.view), "a ghost copy while it is held")
+	if v._twin.has("view"):
+		eq(v._twin.view.card_id, RAY + "ts", "of the copy without Twinspell")
+		eq(v._twin.view.position, home, "where the card was")
+		check(v._twin.view.self_modulate.a < 0.9, "see-through")
+	v._press = {}
+	v._dragging = false
+	v._drop_at(Vector2(640, 700), ray)
+	check(v._twin.is_empty(), "put back: the ghost is gone")
+	pick.call()
+	var item := _play(v, RAY, v.g.players[1].board[0].id)
+	var copy: int = item.events.filter(func(e): return e.type == "add_to_hand")[0].entity
+	v._begin_batch(item)
+	for st in MatchView.steps(item.events):
+		v._step_apply(st)
+		if st.k == "play":
+			eq(v._stage.hand[0], [hand[0], copy, hand[2]], "the copy stands in the ghost's place as the spell goes")
+			check(v._twin.is_empty(), "the ghost became the copy")
+			check(v._views.has(copy) and v._views[copy].position == home, "right there")
+	v._end_batch()
+	eq(v.g.players[0].hand.map(func(e): return e.id), [hand[0], copy, hand[2]], "where the game has it")
+	v.free()
+	_classic()

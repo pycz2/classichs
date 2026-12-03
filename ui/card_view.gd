@@ -63,7 +63,7 @@ func show_entity(e: GameView.Ent, g: GameView) -> void:
 	var was := cost if entity_id == e.id else -1
 	entity_id = e.id
 	card_id = e.card_id
-	text_args = e.text_args
+	text_args = e.text_args + ([{"nums": e.text_nums}] if not e.text_nums.is_empty() else [])  # (CardText.raw)
 	art_id = e.art_id
 	if e.choice >= 0 and str(e.card().get("text", {}).get("enUS", "")).contains("@"):  # (raw() gives one variant)
 		text_args = ["@%d" % (e.choice + 1)]  # the text variant of its option (Fatespinner: only its player knows it)
@@ -143,9 +143,14 @@ func sway() -> float:
 	return 0.012 * sin(_t * TAU * 0.4) if shifting and face_up and Tactile.fx() else 0.0
 
 
+## A copy that goes away (an Echo copy, a Twinspell copy to come): pale and see-through, as the original's ghosts.
+const GHOST_TINT := Color(0.8, 0.88, 1.0, 0.72)
+
+
 func _set_ghost(on: bool) -> void:
 	if on == (ghost != null):
 		return
+	self_modulate = GHOST_TINT if on else Color.WHITE
 	if not on:
 		ghost.queue_free()
 		ghost = null

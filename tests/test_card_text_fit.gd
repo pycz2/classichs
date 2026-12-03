@@ -102,3 +102,34 @@ func test_a_passive_hero_power_shows_no_cost() -> void:
 	bewitch.free()
 	fireblast.free()
 	_classic()
+
+
+## A spell's damage ($n) and healing (#n) in its text as the engine would deal them now (Spell Damage, Prophet Velen),
+## marked *n* as the original game marked them; the plain number without them. The Hero Power's too.
+func test_spell_text_shows_its_damage_now() -> void:
+	var shown := func(card: String, board: Array, lang := "enUS") -> String:
+		var m := H.scene({"hero": "HERO_08", "hand": [card], "board": board})
+		var cv := CardView.make(card)
+		cv.show_entity(m.game.players[0].hand[0], m.game)
+		var s := CardText.text(card, lang, 0, cv.text_args)
+		cv.free()
+		return s
+	const FIREBALL := "VAN_CS2_029"
+	const KOBOLD := "VAN_CS2_142"  # Spell Damage +1
+	const VELEN := "VAN_EX1_350"
+	eq(shown.call(FIREBALL, []), "Deal 6 damage.", "plain")
+	eq(shown.call(FIREBALL, [KOBOLD]), "Deal *7* damage.", "Spell Damage +1")
+	eq(shown.call(FIREBALL, [VELEN]), "Deal *12* damage.", "Prophet Velen")
+	eq(shown.call(FIREBALL, [VELEN, KOBOLD]), "Deal *14* damage.", "(6 + 1) × 2")
+	eq(shown.call(FIREBALL, [VELEN, VELEN]), "Deal *24* damage.", "two Velens")
+	check(shown.call(FIREBALL, [KOBOLD], "ruRU").contains("*7*"), "in Russian too: " + shown.call(FIREBALL, [KOBOLD], "ruRU"))
+	check(shown.call("VAN_CS2_089", [VELEN]).contains("*12*"), "Holy Light's heal doubled")
+	var fire: String = shown.call("VAN_EX1_624", [KOBOLD])
+	check(fire.contains("*6*") and fire.contains(" 5 "), "Holy Fire: only its damage grows: " + fire)
+	var m := H.scene({"hero": "HERO_08", "board": [VELEN]})
+	var cv := CardView.make("")
+	cv.show_entity(m.game.players[0].hero_power, m.game)
+	check(CardText.text(cv.card_id, "enUS", 0, cv.text_args).contains("*2*"), "Fireblast doubled")
+	cv.free()
+	var rich := CardText.rich(FIREBALL, "enUS", 0, [{"nums": [1, 1, 0, 1]}])
+	check(rich.contains("*7*"), "on the card face too: " + rich)

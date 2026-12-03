@@ -1007,9 +1007,12 @@ impl Game {
             return;
         }
         let (cur, n) = (self.current, self.n());
+        // it loses its next attack: frozen in its own turn while it could still attack, that one (it thaws as the turn
+        // ends); frozen when it could not (just played, its attack used, no Attack: FROZEN_THIS_TURN), its next turn's
+        let spent = self.ctrl(e) == cur && !self.can_attack(e);
         let x = self.em(e);
         x.set_tag(n.frozen, true);
-        if x.controller == cur {
+        if spent {
             x.set_tag(n.frozen_this_turn, true);
         }
         // an event a pack's hooks may hear ("whenever another minion is Frozen": Moorabi); no older pack listens to it

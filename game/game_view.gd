@@ -50,6 +50,9 @@ class Ent:
 	var glow := false
 	## The values of its text's "{0}", "{1}"… now (the engine's `text_args`: a Jade card's next Golem, a potion's effects).
 	var text_args := []
+	## A spell's or a Hero Power's damage ($n) and healing (#n) in its text now: [d, dk, h, hk] for d + n*dk and
+	## h + n*hk (the engine's `text_nums`: Spell Damage, Prophet Velen); empty when they are n.
+	var text_nums := []
 	## The card whose picture it shows ("" = its own): a Zombeast shows its first Beast's (the engine's `hooks`).
 	var art_id := ""
 	## The Choose One option it was played with (-1: none, or the view doesn't tell: the opponent's).
@@ -99,7 +102,7 @@ class Ent:
 	func copy() -> Ent:
 		var e := Ent.new()
 		e.set_from(id, {})
-		for k in ["card_id", "controller", "zone", "play_order", "damage", "silenced", "_atk", "_max_health", "_cost", "text_args", "art_id", "choice"]:
+		for k in ["card_id", "controller", "zone", "play_order", "damage", "silenced", "_atk", "_max_health", "_cost", "text_args", "text_nums", "art_id", "choice"]:
 			e.set(k, get(k))
 		e.tags = tags.duplicate(true)
 		e.enchantments = enchantments.duplicate(true)
@@ -131,6 +134,7 @@ class Ent:
 		_cost = int(d.get("cost", card().get("cost", 0)))
 		glow = bool(d.get("glow", false))
 		text_args = d.get("text_args", [])
+		text_nums = d.get("text_nums", [])
 		art_id = str(d.get("hooks", ""))
 		choice = int(d.get("choice", -1))
 
