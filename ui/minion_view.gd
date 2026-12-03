@@ -54,6 +54,7 @@ func _process(delta: float) -> void:
 	super(delta)
 	_show_arcane(s != null and s.spellpower() > 0 and not s.silenced)
 	frost = set_frost(self, frost, s != null and s.has("FROZEN"), _frost_material(), FROST_AREA)
+	_rise_to(delta, OVAL.get_center())
 	if s and _animated():
 		_t += delta
 		queue_redraw()
@@ -140,6 +141,7 @@ func _draw() -> void:
 	var h := Rules.hooks(s.art())
 	var oval := Art.outline("oval", OVAL)
 	var center := OVAL.get_center()
+	_token_shadow(Art.outline("oval", OVAL.grow(2)), center)
 	var gl := shown_glow()
 	if gl.a > 0.0:  # always outside everything else on it
 		var taunt := s.has("TAUNT")
@@ -158,6 +160,7 @@ func _draw() -> void:
 			Frames.ring(self, shield, Color("3b3d3b"), 3)
 	draw_colored_polygon(Art.outline("oval", OVAL.grow(3)), Color("2a2118"))
 	Art.paint_in(self, OVAL, s.art(), "oval")
+	Tactile.light(self, oval, OVAL)
 	if s.silenced:
 		draw_colored_polygon(oval, Color(0.45, 0.35, 0.5, 0.18))
 	if s.has("STEALTH"):  # drifting smoke: two layers of noise moving apart; the portrait shows faintly

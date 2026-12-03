@@ -97,7 +97,7 @@ func _build_bar() -> void:
 	st.set_border_width(SIDE_RIGHT, 0)
 	st.set_border_width(SIDE_BOTTOM, 0)
 	st.shadow_size = 10
-	bar.add_theme_stylebox_override("panel", st)
+	bar.add_theme_stylebox_override("panel", Tactile.panel(st))
 	bar.position = Vector2(0, 720.0 - BAR_H)
 	bar.size = Vector2(1280, BAR_H)
 	add_child(bar)
@@ -158,7 +158,7 @@ func _build_bar() -> void:
 	var ps := Palette.raw_box(Color("3a2a10"), 16, Color("f2c94c"), 2)
 	ps.content_margin_left = 10
 	ps.content_margin_right = 10
-	pill.add_theme_stylebox_override("panel", ps)
+	pill.add_theme_stylebox_override("panel", Tactile.panel(ps))
 	pill.position = Vector2(1092, 54)
 	pill.custom_minimum_size = Vector2(172, 32)
 	pill.size = pill.custom_minimum_size
@@ -188,6 +188,7 @@ func _icon_button(id: String, icon: String, tip: String, fn: Callable) -> Button
 	b.add_theme_stylebox_override("hover", Palette.box(Color(0.22, 0.15, 0.09, 1.0), 12, gold, 2))
 	b.add_theme_stylebox_override("pressed", Palette.box(Color(0.3, 0.2, 0.1, 1.0), 12, Palette.SELECTED, 2))
 	b.add_theme_stylebox_override("disabled", Palette.box(Color(0.1, 0.07, 0.05, 1.0), 12, gold.darkened(0.6), 2))
+	Tactile.dress(b)  # (raised, lit; the tactile look)
 	b.pressed.connect(fn)
 	b.pressed.connect(Sound.play.bind("click"))
 	if icon != "":

@@ -77,7 +77,7 @@ func _build() -> void:
 	_panel.name = "Details"
 	_panel.position = PANEL.position
 	_panel.size = PANEL.size
-	_panel.add_theme_stylebox_override("panel", Palette.frame())
+	_panel.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame()))
 	add_child(_panel)
 	message = Palette.label("", 17, Palette.DANGER)
 	message.name = "Message"
@@ -267,7 +267,7 @@ func _popup(title: String) -> VBoxContainer:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.add_child(center)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", Palette.frame())
+	panel.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame()))
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)

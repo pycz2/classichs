@@ -162,7 +162,7 @@ static func _set_box(mark: Texture2D, title: String) -> PanelContainer:
 	box.name = "SetMark"
 	var st := Palette.box(Color("efe0bd"), 10, Color("8a6d3b"), 2)
 	st.set_content_margin_all(6)
-	box.add_theme_stylebox_override("panel", st)
+	box.add_theme_stylebox_override("panel", Tactile.panel(st))
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -190,7 +190,7 @@ static func _box(title_name: String, title_text: String, body: String, color: Co
 	box.name = title_name if title_name == "Changes" else "Box"
 	var st := Palette.box(color, 10, Color("8a6d3b"), 2)
 	st.set_content_margin_all(8)
-	box.add_theme_stylebox_override("panel", st)
+	box.add_theme_stylebox_override("panel", Tactile.panel(st))
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)

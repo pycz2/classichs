@@ -56,6 +56,7 @@ func _tile(n: int, won: bool, is_next: bool) -> Button:
 	b.add_theme_stylebox_override("disabled", normal)
 	b.add_theme_stylebox_override("hover", Palette.box(Palette.PANEL.lightened(0.12), 14, Palette.ATTACK, 4))
 	b.add_theme_stylebox_override("pressed", Palette.box(Palette.PANEL.lightened(0.2), 14, Palette.ATTACK, 4))
+	Tactile.dress(b)  # (raised, lit; the tactile look)
 	b.disabled = not Progress.unlocked(n)
 	if b.disabled:
 		b.modulate = Color(0.5, 0.5, 0.5)

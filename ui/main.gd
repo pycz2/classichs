@@ -57,6 +57,11 @@ func _ready() -> void:
 		load("res://tools/pack_bench.gd").bench(get_tree())  # (the timings of a big pack: docs/perf/pack-storage.md)
 		return
 	Packs.unpack_all()  # (packs installed before, a new built-in one: in the background)
+	if OS.has_feature("web") and str(JavaScriptBridge.eval("location.search", true)).contains("probe="):
+		var q := str(JavaScriptBridge.eval("location.search", true))
+		Settings.data.reduced_fx = q.contains("reduced")
+		load("res://tools/fps_probe.gd").run(self, "collection" if q.contains("probe=collection") else "match")  # (tools/fps_probe.gd)
+		return
 	if Settings.first_run:
 		show_language_picker()
 	else:

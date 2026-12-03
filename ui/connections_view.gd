@@ -32,7 +32,7 @@ func _build() -> void:
 	add_child(bg)
 	Palette.backdrop(self)
 	var p := Panel.new()
-	p.add_theme_stylebox_override("panel", Palette.frame())
+	p.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame()))
 	p.position = Vector2(190, 50)
 	p.size = Vector2(900, 620)
 	add_child(p)
@@ -126,7 +126,7 @@ func _server_row(i: int, e: Dictionary) -> Control:
 	st.content_margin_right = 8
 	st.content_margin_top = 6
 	st.content_margin_bottom = 6
-	row.add_theme_stylebox_override("panel", st)
+	row.add_theme_stylebox_override("panel", Tactile.panel(st))
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 8)
 	row.add_child(hb)

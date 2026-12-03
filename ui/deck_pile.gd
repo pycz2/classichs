@@ -46,6 +46,7 @@ func _init() -> void:
 	above.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 	add_child(above)
 	_stack = _Stack.new()
+	_stack.material = Tactile.deck_material()  # (the lamp's glint on its back)
 	above.add_child(_stack)
 	add_child(_Lip.new())
 
@@ -89,6 +90,11 @@ func _draw() -> void:
 		var f := cut() + Vector2(t, 0)
 		draw_colored_polygon(PackedVector2Array([f + Vector2(0, 2), f + Vector2(16, 6), f + Vector2(16, 6) + DEPTH * CARD.x,
 			f + DEPTH * CARD.x]), Color(0, 0, 0, 0.28))
+		var z := DEPTH * CARD.x
+		for i in 5:  # its soft edge, away from the lamp (the tactile look)
+			var g := 4.0 + i * 5.0
+			draw_colored_polygon(PackedVector2Array([f + Vector2(-2, 3), f + Vector2(g + 6, 5 + g * 0.3),
+				f + Vector2(g + 6, 5 + g * 0.3) + z, f + z + Vector2(-2, 0)]), Color(0, 0, 0, 0.1))
 	var c := (o[0] + o[2]) / 2.0
 	for g in [9.0, 5.0]:  # a dark bevel round the cut, softer outside
 		var ring := PackedVector2Array()

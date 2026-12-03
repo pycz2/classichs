@@ -394,7 +394,7 @@ func _card(at: Vector2, sz: Vector2, parent: Control = _body) -> VBoxContainer:
 	var p := PanelContainer.new()
 	p.position = at
 	p.size = sz
-	p.add_theme_stylebox_override("panel", Palette.frame(Color(0.09, 0.065, 0.04, 0.94), 12))
+	p.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame(Color(0.09, 0.065, 0.04, 0.94), 12)))
 	parent.add_child(p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
@@ -424,7 +424,7 @@ func _top_bar(title: String) -> void:
 	st.border_width_bottom = 3
 	st.shadow_color = Color(0, 0, 0, 0.5)
 	st.shadow_size = 8
-	bar.add_theme_stylebox_override("panel", st)
+	bar.add_theme_stylebox_override("panel", Tactile.panel(st))
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.add_child(bar)
 	var b := _icon("back", tr("Back"), "Back", _go_back, 52, _body)
@@ -458,6 +458,7 @@ static func mark(b: Button, on: bool) -> void:
 	st.set_content_margin_all(8)
 	for k in ["normal", "hover", "pressed", "disabled", "focus"]:
 		b.add_theme_stylebox_override(k, st)
+	Tactile.dress(b)  # (raised, lit; the tactile look)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color", "font_focus_color"]:
 		b.add_theme_color_override(k, Palette.SELECTED)
 
@@ -691,7 +692,7 @@ func _build_overview() -> void:
 ## A titled card inside the overview's column.
 func _section(parent: Control, title: String) -> VBoxContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Palette.frame(Color(0.09, 0.065, 0.04, 0.94), 12))
+	p.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame(Color(0.09, 0.065, 0.04, 0.94), 12)))
 	parent.add_child(p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
@@ -982,7 +983,7 @@ func _dialog(title: String, sz: Vector2, id: String) -> VBoxContainer:
 	var p := PanelContainer.new()
 	p.position = (Vector2(1280, 720) - sz) / 2.0
 	p.size = sz
-	p.add_theme_stylebox_override("panel", Palette.frame(Color(0.11, 0.075, 0.045, 0.96), 14, true))
+	p.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame(Color(0.11, 0.075, 0.045, 0.96), 14, true)))
 	dim.add_child(p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
@@ -1418,7 +1419,7 @@ func _build_form() -> void:
 	var fst := Palette.box(Color(0.07, 0.045, 0.025, 0.94), 0)
 	fst.border_color = Color("a8863a")
 	fst.border_width_top = 2
-	foot.add_theme_stylebox_override("panel", fst)
+	foot.add_theme_stylebox_override("panel", Tactile.panel(fst))
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.add_child(foot)
 	var bar := HBoxContainer.new()

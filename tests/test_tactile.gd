@@ -1,0 +1,98 @@
+extends TestCase
+## The tactile look (ui/tactile.gd, 0.78 §19): buttons, panels and fields in the theme, cards' shadows, tilt and glint,
+## and Settings' "Reduced effects" for weak devices.
+
+
+static func root() -> Window:
+	return (Engine.get_main_loop() as SceneTree).root
+
+
+func _teardown() -> void:
+	Settings.data.reduced_fx = false
+
+
+func test_buttons_and_fields_in_the_theme_are_tactile() -> void:
+	var t := Fonts.theme()
+	var normal := t.get_stylebox("normal", "Button")
+	var pressed := t.get_stylebox("pressed", "Button")
+	check(normal is Tactile.Box and pressed is Tactile.Box, "the theme's buttons stand up")
+	var base := (pressed as Tactile.Box).base
+	eq(pressed.content_margin_top, base.get_margin(SIDE_TOP) + 2.0, "a pressed button's words sink 2 px with it")
+	eq(normal.content_margin_top, (normal as Tactile.Box).base.get_margin(SIDE_TOP), "a raised one's stay")
+	check((t.get_stylebox("hover", "Button") as Tactile.Box).hover, "the hovered one glows")
+	eq((t.get_stylebox("normal", "LineEdit") as Tactile.Box).kind, Tactile.Box.FIELD, "fields sink into the surface")
+	var b := Button.new()
+	b.add_theme_stylebox_override("normal", Palette.box(Color.DARK_RED, 10))
+	Tactile.dress(b)
+	check(b.get_theme_stylebox("normal") is Tactile.Box, "a screen's own button box made tactile")
+	b.free()
+
+
+## A card turns towards the cursor only a little (the owner: ~5–6°, the concept's 15° was too much), its glint is
+## faint, and its shadow stays close under it, a lifted one too.
+func test_cards_tilt_little_and_their_shadows_stay_close() -> void:
+	check(Tactile.TILT.x <= deg_to_rad(6.0) and Tactile.TILT.y <= deg_to_rad(6.0), "at most 6°: %s" % Tactile.TILT)
+	check(Tactile.TILT.x >= deg_to_rad(4.0), "but it still turns")
+	check(Tactile.GLOSS <= 0.12, "a faint glint")
+	var lying := Tactile.card_shadow(0.0)
+	var lifted := Tactile.card_shadow(1.0)
+	check(lying.offset.length() <= 5.0, "lying: close under it %s" % lying.offset)
+	check(lifted.offset.length() <= 9.0 and lifted.blur <= 14.0, "lifted: still close %s %s" % [lifted.offset, lifted.blur])
+	check(lifted.offset.length() > lying.offset.length(), "a lifted card's shadow falls a little farther")
+	eq(Tactile.card_shadow(1.0, 2.0).offset, lifted.offset * 2.0, "a card twice as big: twice as far")
+	var token := Tactile.token_shadow(1.0)
+	check(token.offset.length() <= 18.0, "an attacking minion's shadow stays close %s" % token.offset)
+
+
+func test_a_card_turns_towards_the_cursor_and_back() -> void:
+	var a := CardView.make("VAN_CS2_029")
+	var b := CardView.make("VAN_CS2_024")
+	root().add_child(a)
+	root().add_child(b)
+	a._process(0.016)
+	b._process(0.016)
+	check(a.material != null and a.material == b.material, "cards of one size share one material (they batch)")
+	a._under_mouse = true
+	a._mouse = a.size  # its bottom right corner
+	for i in 60:
+		a._process(0.05)
+	check(a.material != b.material, "the turned card has its own")
+	eq(a.material.get_shader_parameter("tilt"), Tactile.TILT, "turned as far as it goes, no farther")
+	a._under_mouse = false
+	for i in 60:
+		a._process(0.05)
+	eq(a.material, b.material, "back flat: the shared material again")
+	a.free()
+	b.free()
+
+
+## Settings' "Reduced effects": off by default; on, cards, the deck and the board have no shaders.
+func test_reduced_effects_turn_the_shaders_off() -> void:
+	eq(Settings.DEFAULTS.reduced_fx, false, "off by default: the look is on")
+	Settings.data.reduced_fx = true
+	var c := CardView.make("VAN_CS2_029")
+	root().add_child(c)
+	c._under_mouse = true
+	c._mouse = c.size
+	for i in 10:
+		c._process(0.05)
+	check(c.material == null, "no glint, no tilt")
+	check(Tactile.board_lamp() == null, "no lamp over the board")
+	var d := DeckPile.new()
+	check(d._stack.material == null, "no glint on the deck")
+	d.free()
+	c.free()
+	_teardown()
+
+
+func test_settings_have_the_reduced_effects_switch() -> void:
+	var s := SettingsView.new()
+	root().add_child(s)
+	var cb := s.find_child("ReducedEffects", true, false) as CheckButton
+	check(cb != null, "a switch in the settings")
+	if cb:
+		cb.button_pressed = true
+		eq(Settings.data.reduced_fx, true, "it sets the setting")
+		cb.button_pressed = false
+	s.free()
+	_teardown()

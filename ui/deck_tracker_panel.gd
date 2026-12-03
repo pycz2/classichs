@@ -20,7 +20,7 @@ func _ready() -> void:
 	name = "DeckTracker"
 	position = SPOT
 	size = SIZE
-	add_theme_stylebox_override("panel", Palette.box(Color(0.08, 0.06, 0.05, 0.94), 12, Color("6b5320"), 2))
+	add_theme_stylebox_override("panel", Tactile.panel(Palette.box(Color(0.08, 0.06, 0.05, 0.94), 12, Color("6b5320"), 2)))
 	var box := VBoxContainer.new()
 	box.position = Vector2(10, 8)
 	box.size = size - Vector2(20, 16)

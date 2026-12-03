@@ -356,7 +356,7 @@ func _pack_dialog(text: String, buttons: Array, bar := false) -> void:
 	pack_dialog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(pack_dialog)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", Palette.frame())
+	panel.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame()))
 	panel.position = Vector2(340, 220)
 	panel.custom_minimum_size.x = 600
 	pack_dialog.add_child(panel)

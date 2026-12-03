@@ -208,6 +208,9 @@ static func backdrop(parent: Control, picture := "menu") -> void:
 	pic.modulate = Color(0.4, 0.36, 0.33) if CLASSIC else tc("backdrop")
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(pic)
+	var shade := Tactile.vignette()  # lit in the middle, darker towards the edges (null: reduced effects)
+	if shade:
+		pic.add_child(shade)
 
 
 static var _shell_pic: Texture2D

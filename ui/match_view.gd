@@ -189,6 +189,9 @@ func _ready() -> void:
 	board.offset_top = -12  # its middle line meets the line between the two rows of minions
 	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(board)
+	var lamp := Tactile.board_lamp()  # a warm lamp over the middle, the corners in a cool shadow (null: reduced effects)
+	if lamp:
+		add_child(lamp)
 	_rope.name = "Rope"
 	_rope.visible = false
 	add_child(_rope)
@@ -372,6 +375,7 @@ func _build_watch_bar() -> void:
 	eye_b.focus_mode = Control.FOCUS_NONE
 	for st in ["normal", "hover", "pressed"]:
 		eye_b.add_theme_stylebox_override(st, Palette.box(Color(0.1, 0.07, 0.05, 0.9 if st == "normal" else 1.0), 20, Color("c9a74a") if st != "normal" else Color("6b5320"), 2))
+	Tactile.dress(eye_b)  # (raised, lit; the tactile look)
 	Icons.attach(eye_b, "eye", 28)
 	add_child(eye_b)
 	var bar := PanelContainer.new()
@@ -387,7 +391,7 @@ func _build_watch_bar() -> void:
 	st.content_margin_right = 18
 	st.content_margin_top = 1
 	st.content_margin_bottom = 1
-	bar.add_theme_stylebox_override("panel", st)
+	bar.add_theme_stylebox_override("panel", Tactile.panel(st))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -822,7 +826,7 @@ func _aim_click_mode() -> void:
 	if controller == null:
 		return
 	var stage: String = _sel.get("stage", "")
-	var m := get_local_mouse_position()
+	var m: Vector2 = get_meta("mouse", get_local_mouse_position())  # (a shots driver sets "mouse")
 	if stage == "target" and _placing() >= 0 and m.y > TableLayout.HAND_Y + 30:
 		cancel()  # the arrow led back into the hand: the minion goes back, not played
 		return
@@ -852,7 +856,7 @@ func _aim_click_mode() -> void:
 func _style_end_turn() -> void:
 	_end_halo.visible = end_turn_ready
 	for st in [["normal", 1.0], ["hover", 1.15], ["pressed", 0.85]]:
-		_end_turn.add_theme_stylebox_override(st[0], Fonts.end_turn(end_turn_ready, st[1]))
+		_end_turn.add_theme_stylebox_override(st[0], Tactile.button(Fonts.end_turn(end_turn_ready, st[1]), st[0]))
 	var text := Palette.tc("end_turn.text")
 	if text.a > 0.0:
 		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
@@ -873,7 +877,7 @@ func _track_hand_hover() -> void:
 	if controller == null or _overlay != null or _menu.visible or find_child("SettingsView", false, false):
 		return
 	var hand := g.players[viewer()].hand
-	var m := get_local_mouse_position()
+	var m: Vector2 = get_meta("mouse", get_local_mouse_position())  # (a shots driver sets "mouse")
 	var id := -1
 	if m.y > TableLayout.HAND_Y - (TableLayout.HOVER_LIFT if _hover_hand >= 0 else 10.0) and not hand.is_empty() and not _hand_small():
 		var fan := TableLayout.hand(hand.size(), true)
@@ -912,6 +916,7 @@ func _build_menu() -> void:
 	deck.focus_mode = Control.FOCUS_NONE
 	for st in ["normal", "hover", "pressed"]:
 		deck.add_theme_stylebox_override(st, Palette.box(Color(0.1, 0.07, 0.05, 0.9 if st == "normal" else 1.0), 20, Color("c9a74a") if st != "normal" else Color("6b5320"), 2))
+	Tactile.dress(deck)  # (raised, lit; the tactile look)
 	deck.pressed.connect(func():
 		Settings.data.tracker = not Settings.data.tracker
 		Settings.save()
@@ -923,7 +928,7 @@ func _build_menu() -> void:
 	_menu.name = "GameMenu"
 	_menu.z_index = 100
 	_menu.visible = false
-	_menu.add_theme_stylebox_override("panel", Palette.box(Color(0.1, 0.07, 0.05, 0.95), 10, Color("c9a74a"), 2))
+	_menu.add_theme_stylebox_override("panel", Tactile.panel(Palette.box(Color(0.1, 0.07, 0.05, 0.95), 10, Color("c9a74a"), 2)))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	_menu.add_child(box)
@@ -961,6 +966,7 @@ func _build_emote_wheel() -> void:
 		b.position = OWN_HERO + spots[i]
 		b.add_theme_stylebox_override("normal", Palette.box(Color("f4ead5"), 20, Color("2a2118"), 3))
 		b.add_theme_stylebox_override("hover", Palette.box(Color("fff8e8"), 20, Color("c9a74a"), 3))
+		Tactile.dress(b)  # (raised, lit; the tactile look)
 		b.add_theme_color_override("font_color", Color("2a2118"))
 		b.add_theme_color_override("font_hover_color", Color("2a2118"))
 		var e: String = ids[i]
@@ -3695,6 +3701,7 @@ func _lunge(attacker: int, defender: int, land: Callable) -> void:
 	var home: Vector2 = v.get_meta("leap_home", v.position)
 	v.remove_meta("leap_home")
 	v.z_index = 40
+	v.raised = true  # (it rises off the board: Tactile)
 	_hold[attacker] = true  # the layout leaves it to the leap back
 	if _views.has(defender):
 		var target := _home_of(defender) - v.size * v.scale / 2.0  # (a Defender just summoned is on its way there)
@@ -3712,6 +3719,7 @@ func _lunge(attacker: int, defender: int, land: Callable) -> void:
 	await back.finished
 	_hold.erase(attacker)
 	v.z_index = 0
+	v.raised = false
 
 
 ## The attacker sets off at its target and stops half-way: something happens on its way
@@ -3722,6 +3730,7 @@ func _lunge_half(attacker: int, toward: int) -> void:
 		return
 	v.set_meta("leap_home", v.position)
 	v.z_index = 40
+	v.raised = true
 	_hold[attacker] = true
 	# not far: the rows touch, and what comes on the way (a Defender, Snakes) must show beside it
 	var target := _center_of(toward) - v.size * v.scale / 2.0
@@ -3898,7 +3907,7 @@ class _Bubble:
 		st.shadow_color = Color(0, 0, 0, 0.35)
 		st.shadow_size = 6
 		st.shadow_offset = Vector2(2, 4)
-		add_theme_stylebox_override("panel", st)
+		add_theme_stylebox_override("panel", Tactile.panel(st))
 
 	func _draw() -> void:  # the tail, drawn over the panel's right edge
 		var y := size.y * 0.62
@@ -4062,7 +4071,7 @@ func _open_overlay(title: String, framed := false) -> VBoxContainer:
 		var panel := PanelContainer.new()
 		var frame := Palette.frame()
 		frame.set_content_margin_all(28)
-		panel.add_theme_stylebox_override("panel", frame)
+		panel.add_theme_stylebox_override("panel", Tactile.panel(frame))
 		panel.add_child(box)
 		center.add_child(panel)
 		_overlay.add_child(center)

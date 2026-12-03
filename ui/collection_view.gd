@@ -204,6 +204,7 @@ func _dropdown(kind: String, title: String, codes: Array, names: Array, icons: A
 	var look := chip("Look", Vector2.ZERO)
 	for s in ["normal", "hover", "pressed", "hover_pressed"]:
 		b.add_theme_stylebox_override(s, look.get_theme_stylebox("hover" if s != "normal" else "normal"))
+	Tactile.dress(b)  # (raised, lit; the tactile look)
 	look.free()
 	var menu := b.get_popup()
 	menu.hide_on_checkable_item_selection = false
@@ -399,7 +400,7 @@ func _fill() -> void:
 			var st := Palette.raw_box(Color(0.1, 0.07, 0.05, 0.92), 8, Frames.GOLD, 2)
 			st.content_margin_left = 7
 			st.content_margin_right = 7
-			badge.add_theme_stylebox_override("panel", st)
+			badge.add_theme_stylebox_override("panel", Tactile.panel(st))
 			var n := Palette.label("×%d" % deck.count(id), 18, Palette.ATTACK)
 			n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			badge.add_child(n)
@@ -411,7 +412,7 @@ func _fill() -> void:
 	_prev.disabled = page == 0 and _neighbour(-1) == ""
 	_next.disabled = page >= pages - 1 and _neighbour(1) == ""
 	var col := Palette.of_class(tab)
-	_area.add_theme_stylebox_override("panel", Palette.box(col.darkened(0.78), 12, col.darkened(0.2), 2))
+	_area.add_theme_stylebox_override("panel", Tactile.panel(Palette.box(col.darkened(0.78), 12, col.darkened(0.2), 2)))
 	for b: Button in _tabs.get_children():
 		var cls := (b.name as String).trim_prefix("Tab")
 		var on := cls == tab
@@ -428,6 +429,7 @@ func _fill() -> void:
 		st.corner_radius_bottom_right = 0
 		for s in ["normal", "hover", "pressed", "hover_pressed"]:
 			b.add_theme_stylebox_override(s, st)
+		Tactile.dress(b)  # (raised, lit; the tactile look)
 		b.modulate = Color.WHITE if on else Color(0.75, 0.75, 0.75)
 	for b in find_children("Cost*", "Button", true, false):
 		b.set_pressed_no_signal(b.name == "Cost%d" % cost_filter)
@@ -494,6 +496,7 @@ static func chip(id: String, min_size: Vector2) -> Button:
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", on)
 	b.add_theme_stylebox_override("hover_pressed", on)
+	Tactile.dress(b)  # (raised, lit; the tactile look)
 	b.add_theme_color_override("font_pressed_color", Color("fff3c4"))
 	b.add_theme_color_override("font_hover_pressed_color", Color("fff3c4"))
 	b.pressed.connect(Sound.play.bind("click"))

@@ -494,7 +494,7 @@ func edit_item(p: int, zone: String, i: int) -> void:
 	panel.size = Vector2(980, 600)
 	var st := Palette.box(Color(0.08, 0.05, 0.03, 0.97), 12, Color("c9a74a"), 2)
 	st.set_content_margin_all(12)
-	panel.add_theme_stylebox_override("panel", st)
+	panel.add_theme_stylebox_override("panel", Tactile.panel(st))
 	_pages[SCENE].add_child(panel)
 	_item_editor = panel
 	var box := VBoxContainer.new()
@@ -962,7 +962,7 @@ class Run:
 		z_index = 80
 		var st := Palette.box(Color(0.08, 0.05, 0.03, 0.88), 10, Color("c9a74a"), 2)
 		st.set_content_margin_all(10)
-		add_theme_stylebox_override("panel", st)
+		add_theme_stylebox_override("panel", Tactile.panel(st))
 		_timer.one_shot = true
 		add_child(_timer)  # freed with the panel: a step left waiting never comes back
 		var box := VBoxContainer.new()

@@ -150,7 +150,7 @@ static func _fill(t: Theme) -> void:
 	t.set_font("normal_font", "RichTextLabel", ui(500))
 	t.set_font("bold_font", "RichTextLabel", ui(800))
 	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		t.set_stylebox(st, "Button", button_box(st))
+		t.set_stylebox(st, "Button", Tactile.button(button_box(st), st))  # (raised, lit, sinking when pressed)
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	var radius := 10 if Palette.CLASSIC else mini(10, int(Palette.UI.button.radius))
 	if Palette.CLASSIC:
@@ -174,10 +174,10 @@ static func _fill(t: Theme) -> void:
 	field.set_content_margin_all(8)
 	var focus := Palette.box(Color(0.12, 0.09, 0.06, 0.95), radius, Color("d9b44a"), 2)
 	focus.set_content_margin_all(8)
-	for type in ["LineEdit", "TextEdit"]:
-		t.set_stylebox("normal", type, field)
-		t.set_stylebox("focus", type, focus)
-		t.set_stylebox("read_only", type, field)
+	for type in ["LineEdit", "TextEdit"]:  # sunk into the surface
+		t.set_stylebox("normal", type, Tactile.field(field))
+		t.set_stylebox("focus", type, Tactile.field(focus))
+		t.set_stylebox("read_only", type, Tactile.field(field))
 	var popup := Palette.box(Color(0.12, 0.08, 0.05, 0.98), radius, Color("c9a74a"), 2)
 	popup.set_content_margin_all(6)
 	t.set_stylebox("panel", "PopupMenu", popup)
@@ -200,8 +200,9 @@ static func _fill(t: Theme) -> void:
 		sb.texture = pic
 		sb.set_texture_margin_all(int(Palette.UI.panel.texture_margin))
 		sb.set_content_margin_all(12)
-		for type in ["PopupMenu", "TooltipPanel", "PanelContainer", "PopupPanel"]:
+		for type in ["PopupMenu", "TooltipPanel", "PopupPanel"]:
 			t.set_stylebox("panel", type, sb)
+		t.set_stylebox("panel", "PanelContainer", Tactile.panel(sb))
 	for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		t.set_stylebox(st, "CheckButton", StyleBoxEmpty.new())  # a switch, not a plank
 	for icon in [["unchecked", false, false], ["checked", true, false], ["unchecked_disabled", false, true], ["checked_disabled", true, true]]:
@@ -250,6 +251,15 @@ static func _labels(t: Theme) -> void:
 		t.set_color("font_color", v[0], v[1])
 		t.set_color("font_outline_color", v[0], Palette.tc("outline"))
 		t.set_constant("outline_size", v[0], int(Palette.UI.outline_size))
+	for v in ["HeadingLabel", "AccentLabel"]:  # (the tactile look) headings stand off the page...
+		t.set_color("font_shadow_color", v, Color(0, 0, 0, 0.55))
+		t.set_constant("shadow_offset_x", v, 1)
+		t.set_constant("shadow_offset_y", v, 3)
+		t.set_constant("shadow_outline_size", v, int(Palette.UI.outline_size) + 3)
+	t.set_color("font_shadow_color", "Button", Color(0, 0, 0, 0.5))  # ...and buttons' words cast a shadow on them
+	t.set_constant("shadow_offset_x", "Button", 0)
+	t.set_constant("shadow_offset_y", "Button", 2)
+	t.set_constant("shadow_outline_size", "Button", 3)
 	if _pack_font("title") and not Palette.CLASSIC:  # (Classic's headings are in its body font)
 		t.set_font("font", "HeadingLabel", title())
 	elif t.get_font_list("HeadingLabel").has("font"):

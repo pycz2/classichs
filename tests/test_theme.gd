@@ -4,6 +4,12 @@ extends TestCase
 ## client's own screens have its neutral look.
 
 
+## The theme's button box under the tactile look's (Tactile.Box).
+static func _button(t: Theme) -> StyleBox:
+	var b := t.get_stylebox("normal", "Button")
+	return (b as Tactile.Box).base if b is Tactile.Box else b
+
+
 static func _pack(id: String) -> Pack:
 	for p: Pack in Packs.all():
 		if p.id() == id:
@@ -16,7 +22,7 @@ func test_classic_has_its_wooden_look() -> void:
 	check(Palette.CLASSIC, "Classic's theme.json is its tavern")
 	eq(Palette.TEXT, Color("f4ead5"), "cream text")
 	eq(Palette.ui(Color("c9a74a")), Color("c9a74a"), "gold stays gold")
-	check(t.get_stylebox("normal", "Button") is StyleBoxTexture, "wooden planks")
+	check(_button(t) is StyleBoxTexture, "wooden planks")
 	eq(Fonts.end_turn(false) is StyleBoxTexture, true, "a wooden End Turn")
 
 
@@ -33,7 +39,7 @@ func test_neonfall_restyles_and_switching_back_restores() -> void:
 	Packs.set_active(_pack("neon"))
 	check(not Palette.CLASSIC, "Neonfall has a theme")
 	eq(Palette.ATTACK, Color("3ee8ff"), "the accent is neon cyan")
-	var b := t.get_stylebox("normal", "Button")
+	var b := _button(t)
 	check(b is StyleBoxFlat and (b as StyleBoxFlat).shadow_size > 0, "flat glowing buttons")
 	eq(frame.border_color, Color("22d3eecc"), "an open frame restyled in place")
 	eq(heading.get_theme_color("font_color"), Color("3ee8ff"), "a heading follows the theme")
@@ -43,7 +49,7 @@ func test_neonfall_restyles_and_switching_back_restores() -> void:
 		check(f.has_char(ch.unicode_at(0)), "the body font has " + ch)
 	check(Fonts.title().has_char("Я".unicode_at(0)), "the title font has Cyrillic")
 	Packs.set_active(_pack(Packs.CLASSIC))
-	check(Palette.CLASSIC and t.get_stylebox("normal", "Button") is StyleBoxTexture, "Classic again")
+	check(Palette.CLASSIC and _button(t) is StyleBoxTexture, "Classic again")
 	eq(frame.border_color, Color("a8863a"), "the frame is gold again")
 	eq(heading.get_theme_color("font_color"), Color("f2c200"), "the heading is gold again")
 	owner.free()
@@ -55,7 +61,7 @@ func test_the_shell_has_its_own_neutral_look() -> void:
 	Packs.set_shell(true)
 	check(not Palette.CLASSIC, "no tavern in the client's screens")
 	eq(Palette.ATTACK, Color(Palette.SHELL_THEME.colors.accent), "the client's accent")
-	check(t.get_stylebox("normal", "Button") is StyleBoxFlat, "flat buttons")
+	check(_button(t) is StyleBoxFlat, "flat buttons")
 	eq(str(Palette.UI.menu.particles), "none", "no particles")
 	check(Packs.picture("menu") == null and Packs.picture("board") == null, "no game's pictures")
 	check(Fonts.title().has_char("Я".unicode_at(0)), "the client's title font has Cyrillic")

@@ -63,12 +63,14 @@ static func _frost_material() -> ShaderMaterial:
 func _process(delta: float) -> void:
 	super(delta)
 	frost = MinionView.set_frost(self, frost, s != null and s.has("FROZEN"), _frost_material(), FROST_AREA)
+	_rise_to(delta, PORTRAIT.get_center())
 
 
 func _draw() -> void:
 	var r := PORTRAIT
 	var cls: String = Decks.card_class(s.card_id) if Decks.heroes().values().has(s.card_id) else s.card().get("cardClass", "NEUTRAL")
 	var outline := Art.outline("arch", r)
+	_token_shadow(Art.outline("arch", r.grow(5)), r.get_center())
 	var gl := shown_glow()
 	if outer_mark().a > 0.0:  # under the own glow: the glows are filled shapes
 		soft_glow(self, func(gr: float) -> PackedVector2Array: return Art.outline("arch", r.grow(MARK_OUT + gr * 1.3)), outer_mark())
@@ -78,6 +80,7 @@ func _draw() -> void:
 	draw_colored_polygon(Art.outline("arch", r.grow(5)), Frames.GOLD.darkened(0.3))
 	draw_colored_polygon(Art.outline("arch", r.grow(2)), Palette.of_class(cls).darkened(0.3))
 	Art.paint_in(self, r, s.card_id, "arch", "hero")
+	Tactile.light(self, outline, r)
 	Frames.ring(self, outline, Frames.GOLD, 3)
 	if s.has("IMMUNE"):
 		Frames.ring(self, Art.outline("arch", r.grow(4)), Color(1, 0.9, 0.3), 3)
