@@ -3,6 +3,7 @@ import contextlib
 import hashlib
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -10,6 +11,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import audio_codec  # noqa: E402
 import pack  # noqa: E402
 
 
@@ -1391,6 +1393,66 @@ class Media(unittest.TestCase):
             self.assertEqual(b["music/original/menu.opus"], b"menu")
             with self.assertRaises(pack.PackError):  # (an era's tracks stand in for a music set's)
                 pack.build_media(files, "my.media", "Mine", era_music=[f"new={new}"])
+
+    @unittest.skipUnless(audio_codec.has_libopus(), "needs ffmpeg with libopus")
+    def test_each_piece_of_music_once_and_one_battle_track_per_era(self):
+        """The same music (the same bytes, or the same audio in another encode) is stored once, the other paths link
+        to it; --era-battles 1: an era keeps one battle track no other era and not the set have; --music-kbps: smaller."""
+        files, _ = Versions().mega()
+        man = json.loads(files["manifest.json"])
+        man["versions"][0]["era"], man["versions"][1]["era"] = "old", "new"
+        files["manifest.json"] = json.dumps(man).encode()
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+
+            def track(hz, kbps=128):
+                """12 s of noise that swells hz times a second (a piece per hz), Opus at kbps."""
+                wav, out = t / f"{hz}.wav", t / f"{hz}_{kbps}.opus"
+                if not wav.exists():
+                    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"aevalsrc=exprs='(random(0)*2-1)*0.3*"
+                                    f"(0.55+0.45*sin(2*PI*{hz}*t))':s=48000:d=12", "-ac", "2", str(wav)], check=True)
+                if not out.exists():
+                    self.assertTrue(audio_codec.encode_opus(wav, out, "music", None, kbps))
+                return out.read_bytes()
+            folders = {"old": {"menu": track(0.25), "battle_1": track(0.6), "battle_2": track(1.0), "victory": track(1.5)},
+                       "new": {"menu": track(0.25, 96), "battle_1": track(0.6, 96), "battle_2": track(2.2),
+                               "battle_3": track(3.0), "victory": track(1.5)},
+                       "other": {"menu": track(4.0), "battle_1": track(2.2, 96), "battle_2": track(0.4)}}
+            for era, tracks in folders.items():
+                (t / era).mkdir()
+                for slot, data in tracks.items():
+                    (t / era / f"{slot}.opus").write_bytes(data)
+            base, out = t / "base.cardpack", t / "mine.cardpack"
+            pack.write_pack(files, base)
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                self.assertEqual(pack.main(["media", str(base), "-o", str(out), "--id", "my.media", "--name", "Mine",
+                                            "--music-set", f"original={t / 'old'}", "--era-music", f"new={t / 'new'}",
+                                            "--era-music", f"other={t / 'other'}", "--era-battles", "1"]), 0)
+                self.assertEqual(pack.main(["check", str(out), "--base", str(base)]), 0)
+            self.assertIn("the same music in 4 groups", said.getvalue())
+            ext = pack.read_pack(out)
+            em = json.loads(ext["manifest.json"])
+            m = "music/original/"
+            self.assertEqual(em["looks"], {
+                "new": {m + "menu.opus": m + "new_menu.opus", m + "victory.opus": m + "new_victory.opus",
+                        m + "battle_1.opus": m + "new_battle_1.opus"},
+                "other": {m + "menu.opus": m + "other_menu.opus", m + "battle_1.opus": m + "other_battle_1.opus"}})
+            self.assertEqual(em["files"], {m + "new_menu.opus": m + "menu.opus", m + "new_victory.opus": m + "victory.opus"})
+            self.assertEqual(sorted(p for p in ext if p.startswith("music/")), [m + p for p in (
+                "battle_1.opus", "battle_2.opus", "menu.opus", "new_battle_1.opus", "other_battle_1.opus",
+                "other_menu.opus", "victory.opus")])
+            self.assertEqual((ext[m + "new_battle_1.opus"], ext[m + "other_battle_1.opus"]),
+                             (folders["new"]["battle_3"], folders["other"]["battle_2"]), "each era's own")
+            b = pack.with_media(files, [ext], "b")
+            self.assertEqual((b[m + "battle_1.opus"], b[m + "battle_2.opus"], b[m + "menu.opus"]),
+                             (folders["new"]["battle_3"], folders["old"]["battle_2"], folders["old"]["menu"]))
+            before = sum(len(d) for p, d in ext.items() if p.startswith("music/"))
+            got, r = pack.build_media(files, "my.media", "Mine", music_sets=[f"original={t / 'old'}"],
+                                      era_music=[f"new={t / 'new'}", f"other={t / 'other'}"], era_battles=1, music_kbps=48)
+            self.assertEqual(r.errors, [])
+            after = sum(len(d) for p, d in got.items() if p.startswith("music/"))
+            self.assertLess(after, before * 0.6)
+            self.assertTrue(all(pack.audio_print(d) for p, d in got.items() if p.startswith("music/")))
 
 
 def own_rules(p):

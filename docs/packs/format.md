@@ -721,8 +721,16 @@ base. A local one from the builder's own folders (never distributed: its sets ar
 tools/pack.py media packs/eras.cardpack -o ~/mine.cardpack --id my.classic.media --name "My pictures" \
     [--art-set custom=~/pics] [--sound-set original=~/sounds] [--music-set original=~/music] [--voice ~/voice] \
     [--era-music naxx=~/naxx-music …]   # an era's own tracks: <set>/<era>_<track>, named in looks.<era>
+    [--era-battles 1] [--music-kbps 88]
 tools/pack.py check ~/mine.cardpack --base packs/eras.cardpack    # an extension against its base
 ```
+
+Its music is stored once per piece: tracks with the same bytes, or the same audio in another encode (a coarse
+fingerprint: ffmpeg decodes them to mono 2 kHz, their loudness every 0.1 s and their length are compared), keep the
+first (the music set's own, then the eras' in their order) and the others' paths link to it (`files`). `--era-battles
+N`: an era's look keeps N battle tracks of its own (`battle_1` … `N` -> `<era>_battle_<i>`): the first that neither the
+music set's battle tracks nor another era's have (else one no era before it took); an era without one plays the set's.
+`--music-kbps K` encodes the music again at K kbit/s (Opus; a track already near it stays as it is).
 
 (`tools/fetch_set_assets.py --set eras --build` makes the owner's `~/ClassicHS-local/classic-blizzard-media.cardpack`
 this way.) `check` refuses a rule, text or deck file, a missing or wrong `extends`, a look that is not in it, a picture,
