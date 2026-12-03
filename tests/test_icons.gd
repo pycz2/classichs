@@ -101,3 +101,35 @@ func test_an_icon_stays_in_the_middle_of_a_button_placed_by_hand() -> void:
 	await (Engine.get_main_loop() as SceneTree).process_frame  # (a button's new minimum size reaches it deferred)
 	eq(v.position.x, 8.0, "left of a text")
 	c.free()
+
+
+## 0.78.1: the rank stars are raised (the lamp up and a little left, Tactile.LIGHT): each ray a lit and a shaded half,
+## a glow in a full star's middle; an empty one is a socket sunk into the plate (darker in the middle, its far wall
+## lit); both still read at 14 px.
+func test_the_rank_stars_have_light_and_depth() -> void:
+	var lum := func(img: Image, at: Vector2) -> float:
+		var c := img.get_pixelv(Vector2i(at))
+		return c.get_luminance() * c.a
+	var n := 64.0
+	var full := Icons.texture("star_full", 64).get_image()
+	var empty := Icons.texture("star_empty", 64).get_image()
+	var c := Vector2(0.5, 0.53) * n
+	var up_left := c + Vector2(-0.05, -0.24) * n  # the top ray's left half (facing the lamp) and right half
+	var up_right := c + Vector2(0.05, -0.24) * n
+	check(lum.call(full, up_left) > lum.call(full, up_right) + 0.08, "full: the top ray's lit and shaded halves: %.2f %.2f" % [lum.call(full, up_left), lum.call(full, up_right)])
+	var low_right := c + Vector2(0.59, 0.81) * 0.3 * n  # the lower right ray, away from the lamp
+	var high_left := c + Vector2(-0.95, -0.31) * 0.3 * n  # the upper left ray, towards it
+	check(lum.call(full, high_left) > lum.call(full, low_right) + 0.08, "full: the ray towards the lamp lighter than the one away")
+	check(lum.call(full, c) > lum.call(full, up_right), "full: a glow in its middle")
+	check(lum.call(empty, c) < lum.call(full, c) - 0.3, "empty: a dark socket")
+	check(lum.call(empty, up_right) > lum.call(empty, up_left), "empty: sunk, its far wall lit (the other way round)")
+	for s in [14, 16]:
+		var f := Icons.texture("star_full", s).get_image()
+		var e := Icons.texture("star_empty", s).get_image()
+		check(f.get_used_rect().size.x >= s - 3 and e.get_used_rect().size.x >= s - 3, "%d px: both drawn across" % s)
+		var sum := [0.0, 0.0]
+		for y in s:
+			for x in s:
+				sum[0] += lum.call(f, Vector2(x, y))
+				sum[1] += lum.call(e, Vector2(x, y))
+		check(sum[0] > sum[1] * 1.5, "%d px: a full star plainly brighter than an empty one" % s)

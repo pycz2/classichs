@@ -87,7 +87,7 @@ func _build() -> void:
 	row.add_theme_constant_override("separation", 8)
 	_body.add_child(row)
 	for spec in MODES:
-		_toggle(row, tr(spec[1]), spec[0], "Tab_" + spec[0], spec[0] == mode, show_mode.bind(spec[0]), Vector2(190, 48))
+		_toggle(row, spec[1], spec[0], "Tab_" + spec[0], spec[0] == mode, show_mode.bind(spec[0]), 48)
 	var formats := CardDb.formats()
 	if mode == "ranked" and formats.size() > 1:  # under Ranked
 		var under := HBoxContainer.new()
@@ -96,9 +96,9 @@ func _build() -> void:
 		_body.add_child(under)
 		var now := ServerView.queue_format(formats, str(link.saved().get("format", "")))
 		for f in formats:
-			_toggle(under, tr("Standard") if f == "standard" else tr("Wild"), f, "Format_" + f, f == now, func():
+			_toggle(under, "Standard" if f == "standard" else "Wild", f, "Format_" + f, f == now, func():
 				link.remember({"format": f})  # (the lobby's choice too)
-				ask(), Vector2(156, 38))
+				ask(), 40)
 	var me_l := Palette.label(my_place_text(), 22, Palette.SELECTED)
 	me_l.name = "MyPlace"
 	me_l.position = Vector2(560, 100)
@@ -147,15 +147,10 @@ func _build() -> void:
 
 
 ## A tab: its icon and its word, lit when chosen.
-func _toggle(parent: Control, text: String, icon: String, node_name: String, on: bool, fn: Callable, sz: Vector2) -> void:
-	var b := Palette.button(text, node_name)
-	b.icon = Icons.texture(icon, int(sz.y * 0.62))
-	b.custom_minimum_size = sz
-	b.toggle_mode = true
-	b.button_pressed = on
-	b.modulate = Color.WHITE if on else Color(0.65, 0.65, 0.65)
-	if on:
-		b.add_theme_color_override("font_color", Palette.ATTACK)
+## A mode's icon tab (tip: its English name, translated as the tooltip).
+func _toggle(parent: Control, tip: String, icon: String, node_name: String, on: bool, fn: Callable, side: int) -> void:
+	var b := Icons.tab(icon, tip, on, side)
+	b.name = node_name
 	b.pressed.connect(fn)
 	parent.add_child(b)
 

@@ -139,6 +139,49 @@ func test_a_refused_act_changes_nothing() -> void:
 	v.free()
 
 
+## A server game, the client's turn: a Yeti that may attack, the Fireblast, a Frostbolt.
+func _yeti_table(f: Fake) -> MatchView:
+	f.you = 0
+	Rules.request({"op": "new", "game": f.id, "seed": 9, "scenario": {"current": 0, "players": [
+		{"hero": "HERO_08", "mana": 4, "max_mana": 4, "board": ["VAN_CS2_182"], "hand": ["VAN_CS2_024"], "deck": [H.WISP, H.WISP]},
+		{"hero": "HERO_01", "deck": [H.WISP, H.WISP]}]}})
+	var s := f.link.session({"t": "match", "game": GAME, "mode": "ranked", "you": 0, "opponent": {"user": "bob", "tag": "Bob1"}}, _deck())
+	var v := MatchView.new()
+	v.lobby = true
+	root().add_child(v)
+	s.started.connect(func(m: Match): v.bind_online(m, s))
+	f.link.dispatch(f.state([]))
+	return v
+
+
+## An attack sent to the server can't be taken back: the attacker stops glowing green at once, not when the
+## server's state comes; an order queued behind it does not light it again. A refused one lights it again.
+func test_an_attack_sent_to_the_server_stops_the_glow_at_once() -> void:
+	var f := Fake.new()
+	var v := _yeti_table(f)
+	var g := v.g
+	var yeti: int = g.players[0].board[0].id
+	var bolt: int = g.players[0].hand[0].id
+	var foe: int = g.players[1].hero.id
+	eq(v._views[yeti].glow, Palette.PLAYABLE, "the Yeti may attack")
+	v._act({"type": "attack", "player": 0, "attacker": yeti, "defender": foe})
+	check(v.controller.waiting(), "sent, the state not back yet")
+	eq(v._views[yeti].glow, Color.TRANSPARENT, "the Yeti no longer glows")
+	check(not v._legal().any(func(a): return a.type == "attack" and a.attacker == yeti), "nor may it be ordered again")
+	v._act({"type": "play", "player": 0, "entity": bolt, "target": foe, "pos": -1, "choice": -1})
+	eq(v._pending_acts.size(), 1, "the Frostbolt waits for the attack's state")
+	eq([v._views[yeti].glow, v._views[bolt].glow], [Color.TRANSPARENT, Palette.SELECTED], "the Yeti stays dark, the Frostbolt is chosen")
+	f.link.sent.clear()  # the server refuses the attack
+	f.link.dispatch({"t": "act_error", "game": GAME, "error": "no"})
+	check(not v.controller.waiting(), "no longer waiting")
+	eq([v._views[yeti].glow, v._views[bolt].glow], [Palette.PLAYABLE, Palette.PLAYABLE], "both may act again")
+	v._act({"type": "attack", "player": 0, "attacker": yeti, "defender": foe})
+	f.serve(false)
+	eq(g.players[1].hero.damage, 4, "the attack went through")
+	eq(v._views[yeti].glow, Color.TRANSPARENT, "and the Yeti is done")
+	v.free()
+
+
 func test_emotes_intents_and_the_timer_come_from_the_server() -> void:
 	var f := Fake.new()
 	var v := _table(f)

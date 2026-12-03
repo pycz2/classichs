@@ -122,7 +122,7 @@ func test_legend_first_and_where_it_ends() -> void:
 func test_icons_for_the_tabs_my_place_and_back() -> void:
 	var v := _view()
 	for n in ["Tab_ranked", "Tab_arena"]:
-		check((v.find_child(n, true, false) as Button).icon != null, n + " has its icon")
+		check((v.find_child(n, true, false) as Button).find_child("Icon", false, false) is IconView, n + " is its icon")
 	for n in ["MyPage", "Back", "ToTop"]:
 		var b := v.find_child(n, true, false) as Button
 		check(b != null and b.text == "" and b.tooltip_text != "" and b.find_child("Icon", false, false) != null, n + ": an icon with a tooltip")
@@ -185,7 +185,7 @@ func test_format_of_a_version_with_both() -> void:
 	eq(_asked(v).get("format"), "standard", "Standard first")
 	var std := v.find_child("Format_standard", true, false) as Button
 	var tab := v.find_child("Tab_ranked", true, false) as Button
-	check(std.icon != null and std.global_position.y > tab.global_position.y + tab.size.y - 1, "Standard and Wild under Ranked, with icons")
+	check(std.find_child("Icon", false, false) is IconView and std.global_position.y > tab.global_position.y + tab.size.y - 1, "Standard and Wild under Ranked, with icons")
 	_press(v, "Format_wild")
 	eq(_asked(v).get("format"), "wild", "Wild asked")
 	eq(v.link.saved().get("format"), "wild", "and remembered for the lobby")
