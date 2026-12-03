@@ -882,6 +882,7 @@
 "Extra Turn": "Дополнительный ход",
 "Opponent's Extra Turn": "Дополнительный ход противника",
 "Quest completed: %s": "Задача выполнена: %s",
+"Quest progress": "Прогресс задачи",
 "You take an extra turn": "Вы получаете дополнительный ход",
 "Opponent takes an extra turn": "Противник получает дополнительный ход",
 "%s is removed from your deck": "«%s» убирается из вашей колоды",

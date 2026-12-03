@@ -118,6 +118,9 @@ static func make(card_id: String, e: GameView.Ent = null) -> KeywordTips:
 	tips.add_theme_constant_override("separation", 6)
 	var lang := TranslationServer.get_locale()
 	var kw := _keywords()
+	var quest := _quest_box(e)
+	if quest:
+		tips.add_child(quest)
 	var lines := changes(e)
 	if not lines.is_empty():
 		tips.add_child(_box("Changes", TranslationServer.translate("Changes"), "\n".join(lines), Color("dcefd2")))
@@ -151,6 +154,45 @@ static func make(card_id: String, e: GameView.Ent = null) -> KeywordTips:
 			grid.add_child(cv)
 		tips.add_child(grid)
 	return tips
+
+
+## A Quest's progress ("2/4", public as the Quest is) and, for one that counts cards (The Caverns Below: its tags
+## "<NAME>_<card id>": how many of each were played), the cards counted most, each with its count. null for others.
+static func _quest_box(e: GameView.Ent) -> PanelContainer:
+	var total := int(e.tags.get("QUEST_PROGRESS_TOTAL", 0)) if e else 0
+	if total <= 0:
+		return null
+	var box := _box("QuestProgress", TranslationServer.translate("Quest progress"), "%d/%d" % [int(e.tags.get("QUEST_PROGRESS", 0)), total], Color("f6d9a8"))
+	box.name = "QuestProgress"
+	var counts := {}
+	for k in e.tags:
+		var id := str(k).substr(str(k).find("_") + 1)
+		if str(k).contains("_") and CardDb.has(id) and int(e.tags[k]) > 0:
+			counts[id] = int(e.tags[k])
+	if counts.is_empty():
+		return box
+	var most: int = counts.values().max()
+	var grid := GridContainer.new()
+	grid.name = "QuestLeaders"
+	grid.columns = 2
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ids := counts.keys().filter(func(id): return counts[id] == most)
+	ids.sort()
+	for id: String in ids:
+		var cell := VBoxContainer.new()
+		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var cv := CardView.make(id, 0.7)
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(cv)
+		var n := Label.new()
+		n.text = "×%d" % most
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		n.add_theme_font_size_override("font_size", 16)
+		n.add_theme_color_override("font_color", Color("2a1a08"))
+		cell.add_child(n)
+		grid.add_child(cell)
+	box.get_child(0).add_child(grid)
+	return box
 
 
 static func _box(title_name: String, title_text: String, body: String, color: Color) -> PanelContainer:

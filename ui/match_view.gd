@@ -1834,7 +1834,7 @@ func _on_hover(v: EntityView, on: bool) -> void:
 		_tooltip.silenced = e.silenced
 	_tooltip.position = TOOLTIP_POS
 	add_child(_tooltip)
-	_show_tips(e.card_id, Rect2(_tooltip.position, _tooltip.size), e if e.zone == "PLAY" else null)
+	_show_tips(e.card_id, Rect2(_tooltip.position, _tooltip.size), e if e.zone == "PLAY" or quest else null)  # (a Quest: its progress)
 
 
 # --- events and effects ---------------------------------------------------------
