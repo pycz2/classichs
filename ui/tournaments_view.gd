@@ -1541,9 +1541,9 @@ func _mode_tabs(fixed: bool) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.name = "Opt_mode"
 	row.add_theme_constant_override("separation", 10)
-	for m in ["standard", "wild", "arena"]:
+	for m: String in MODES:
 		var on: bool = str(form.get("mode", "")) == m
-		var b := Icons.tab(m, {"standard": "Standard", "wild": "Wild", "arena": "Arena"}[m], on, 50)
+		var b := Icons.tab(m, MODES[m], on, 50)
 		b.name = "mode_" + m
 		b.disabled = fixed and not on
 		b.pressed.connect(func():
