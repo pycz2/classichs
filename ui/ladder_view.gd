@@ -136,10 +136,8 @@ func _build() -> void:
 	scroll.add_child(list)
 	_fill(list)
 	var mine := list.get_children().filter(func(c): return c.get_meta("mine", false))
-	if not mine.is_empty():  # the player's row in sight (once the list is laid out)
-		get_tree().process_frame.connect(func():
-			if is_instance_valid(scroll) and is_instance_valid(mine[0]):
-				scroll.ensure_control_visible(mine[0]), CONNECT_ONE_SHOT)
+	if not mine.is_empty():  # the player's row in sight (once the list is laid out; a list freed before: no call)
+		get_tree().process_frame.connect(scroll.ensure_control_visible.bind(mine[0]), CONNECT_ONE_SHOT)
 	var bk := Icons.button("back", "Back", 52)
 	bk.name = "Back"
 	bk.position = Vector2(150, 656)  # (right of the friends button, bottom left)

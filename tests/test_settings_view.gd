@@ -174,3 +174,36 @@ func test_concede_button_becomes_menu_after_game_over() -> void:
 	v.refresh()
 	eq((v.find_child("Concede", true, false) as Button).text, "Menu", "menu after game over")
 	v.free()
+
+
+## Hovering the card back swatch (or holding a finger on it), or a back in the open list, shows that back large, on
+## screen; it goes when the pointer leaves (the finger lifts, the list closes).
+func test_hovering_a_card_back_shows_it_large() -> void:
+	_setup()
+	var s := _settings()
+	var swatch := s.find_child("CardBackSwatch", true, false) as CardBacks.Preview
+	var big := s.find_child("CardBackLarge", true, false) as CardBacks.Preview
+	check(swatch != null and big != null, "the swatch and the large preview")
+	check(not big.visible, "hidden at first")
+	swatch.mouse_entered.emit()
+	check(big.visible, "shown on hover")
+	eq(big.back, swatch.back, "the hovered back")
+	check(big.size.x >= 2 * swatch.size.x, "large: %s" % big.size)
+	check(Rect2(Vector2.ZERO, s.get_viewport_rect().size).encloses(big.get_global_rect()), "kept on screen")
+	swatch.mouse_exited.emit()
+	check(not big.visible, "gone on leave")
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	swatch.gui_input.emit(touch)
+	check(big.visible, "a finger held on it")
+	touch.pressed = false
+	swatch.gui_input.emit(touch)
+	check(not big.visible, "gone when it lifts")
+	var list := (s.find_child("CardBack", true, false) as OptionButton).get_popup()
+	list.id_focused.emit(3)
+	check(big.visible, "a back hovered in the list")
+	eq(big.back, CardBacks.NAMES[3], "that back")
+	list.popup_hide.emit()
+	check(not big.visible, "gone when the list closes")
+	s.free()
+	_teardown()

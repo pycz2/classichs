@@ -138,6 +138,7 @@ static func attach(b: Button, kind: String, side := 30.0) -> IconView:
 	b.add_child(v)
 	b.resized.connect(v.follow)
 	b.minimum_size_changed.connect(v.follow)  # (a text set later)
+	b.draw.connect(v.follow)  # (a text set later that leaves the size as it was)
 	b.tree_entered.connect(v.follow, CONNECT_DEFERRED)  # (a size taken outside the tree sends no `resized`)
 	v.follow()
 	return v

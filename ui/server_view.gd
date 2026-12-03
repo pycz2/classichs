@@ -413,10 +413,11 @@ func _build_lobby() -> void:
 	_body.add_child(games)
 	var me := link.me
 	var nx := gx + games.size.x + 12
+	var px := 1108.0  # the player's picture, then the Scoreboard and Log out icons
 	var l := Palette.label(player_label(me), 22, Palette.ATTACK)
 	l.name = "PlayerName"
 	l.position = Vector2(nx, 4)
-	l.size = Vector2(946 - nx, 28)  # (the player's picture right of them)
+	l.size = Vector2(px - 10 - nx, 28)  # (the player's picture right of them)
 	l.clip_text = true
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -427,21 +428,19 @@ func _build_lobby() -> void:
 	rb.color = Color("e0d2b4")
 	rb.custom_minimum_size.y = 24
 	_body.add_child(rb)
-	rb.position = Vector2(946 - rb.size.x, 33)
+	rb.position = Vector2(px - 10 - rb.size.x, 33)
 	var pic := Avatar.node(_str(me.get("tag")), 50, str(me.get("avatar", "")))
 	pic.name = "PlayerAvatar"
-	pic.position = Vector2(946, 6)
+	pic.position = Vector2(px, 6)
 	_body.add_child(pic)
-	var lad := Palette.button(tr("Ladder"), "Ladder")
-	lad.position = Vector2(1000, 10)
-	lad.custom_minimum_size = Vector2(128, 42)
-	lad.add_theme_font_size_override("font_size", 17)
+	var lad := Icons.button("scoreboard", "Scoreboard", 46)
+	lad.name = "Ladder"
+	lad.position = Vector2(px + 58, 8)
 	lad.pressed.connect(func(): ladder.emit("arena" if tab == "Arena" else "ranked"))
 	_body.add_child(lad)
-	var out := Palette.button(tr("Log out"), "Logout")
-	out.position = Vector2(1136, 10)
-	out.custom_minimum_size = Vector2(128, 42)
-	out.add_theme_font_size_override("font_size", 17)
+	var out := Icons.button("logout", "Log out", 46)
+	out.name = "Logout"
+	out.position = Vector2(px + 112, 8)
 	out.pressed.connect(log_out)
 	_body.add_child(out)
 	if tab == "Arena":
@@ -647,7 +646,7 @@ func queue(m: String) -> void:
 		return
 	var f := queue_format(CardDb.formats(), game_format)
 	if f == "standard" and deck.wild_only():
-		say(tr("A Wild deck: it has cards that are not in Standard"))
+		say(tr("A Wild deck: it can't be played in Standard"))
 		return
 	link.game_deck = deck
 	var msg := link.with_pack({"t": "queue", "mode": m, "deck": deck.to_message()})

@@ -1,34 +1,56 @@
 #!/bin/bash
 # Stops a Codex picture generation (tools/gen_art_styles.py, tools/pack_backgrounds.py, …: PROCESS, a script
 # name; default gen_art_styles.py) and its codex exec children when the weekly Codex limit is MAX_USED
-# percent used or more (default 90, so less than 10 % is left). It reads the limit through
-# `codex app-server` (account/rateLimits/read, free) every 3 minutes, and also stops the generation when
-# the limit cannot be read 5 times in a row. Exits when the generation ends.
+# percent used or more (default 90, so less than 10 % is left), or the 5-hour limit FIVE_MAX percent (default 95).
+# It reads both through `codex app-server` (account/rateLimits/read, free: the window of 10080 minutes is the
+# weekly one, of 300 the 5-hour one) every GUARD_EVERY seconds (default 180), and also stops the generation when
+# the limits cannot be read 5 times in a row. Exits when the generation ends. The generation may start it itself
+# (subprocess.Popen: it is then this script's parent; macOS's pgrep leaves a process's parents out, so ps finds it).
+# Self-check: python3 tools/test_codex_guard.py (CODEX_GUARD_ANSWER: the app-server's answer, instead of Codex).
 # Usage: tools/codex_guard.sh [MAX_USED] [PROCESS]
 C=${CODEX:-/Applications/ChatGPT.app/Contents/Resources/codex}
 MAX=${1:-90}
-P=${2:-gen_art_styles.py}
-PAT="[${P:0:1}]${P:1}"  # (a pattern that does not match this script's own command line)
+export P=${2:-gen_art_styles.py}
+FIVE_MAX=${FIVE_MAX:-95}
+answer() {
+  if [ -n "$CODEX_GUARD_ANSWER" ]; then
+    printf '%s\n' "$CODEX_GUARD_ANSWER"
+  else
+    (printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"ratecheck","version":"0.1"}}}' \
+      '{"jsonrpc":"2.0","method":"initialized"}' '{"jsonrpc":"2.0","id":2,"method":"account/rateLimits/read"}'; sleep 8) \
+      | "$C" app-server 2>/dev/null
+  fi
+}
+# "<weekly used> <5-hour used>" (percent), or nothing when the answer has no limits
 used() {
-  (printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"ratecheck","version":"0.1"}}}' \
-    '{"jsonrpc":"2.0","method":"initialized"}' '{"jsonrpc":"2.0","id":2,"method":"account/rateLimits/read"}'; sleep 8) \
-  | "$C" app-server 2>/dev/null | python3 -c 'import sys,json
+  answer | python3 -c 'import sys,json
 for l in sys.stdin:
     m=json.loads(l)
-    if m.get("id")==2: print(int(m["result"]["rateLimits"]["primary"]["usedPercent"])); break' 2>/dev/null
+    if m.get("id")==2:
+        w={x.get("windowDurationMins"):x["usedPercent"] for x in m["result"]["rateLimits"].values() if isinstance(x,dict) and "usedPercent" in x}
+        print(int(w[10080]), int(w.get(300,0))); break' 2>/dev/null
 }
+# the generation's processes (not this script or its subshells, whose arguments name it; the pattern is in awk's
+# environment, not its arguments)
+gen() { ps -Ao pid=,ppid=,command= | awk -v me=$$ '$1 != me && $2 != me && index($0, ENVIRON["P"]) {print $1}'; }
 stop() {
-  for p in $(pgrep -f "$PAT"); do kids=$(pgrep -P "$p"); kill "$p"; [ -n "$kids" ] && kill $kids; done
+  for p in $(gen); do
+    kids=$(ps -Ao pid=,ppid= | awk -v p="$p" -v me=$$ '$2 == p && $1 != me {print $1}')
+    kill "$p"; [ -n "$kids" ] && kill $kids
+  done
   echo "STOPPED: $1"; exit 0
 }
 fails=0
-while pgrep -f "$PAT" >/dev/null; do
-  u=$(used); echo "$(date '+%m-%d %H:%M') used=${u:-?}%"
-  if [ -z "$u" ]; then
-    fails=$((fails + 1)); [ $fails -ge 5 ] && stop "the weekly Codex limit could not be read 5 times in a row"
+while [ -n "$(gen)" ]; do
+  read -r week five <<< "$(used)"
+  echo "$(date '+%m-%d %H:%M') weekly used=${week:-?}%, 5-hour used=${five:-?}%"
+  if [ -z "$week" ]; then
+    fails=$((fails + 1)); [ $fails -ge 5 ] && stop "the Codex limits could not be read 5 times in a row"
   else
-    fails=0; [ "$u" -ge "$MAX" ] && stop "weekly Codex limit used $u% (>= $MAX%)"
+    fails=0
+    [ "$week" -ge "$MAX" ] && stop "weekly Codex limit used $week% (>= $MAX%)"
+    [ "$five" -ge "$FIVE_MAX" ] && stop "5-hour Codex limit used $five% (>= $FIVE_MAX%)"
   fi
-  sleep 180
+  sleep "${GUARD_EVERY:-180}"
 done
 echo "generation finished, guard exits"

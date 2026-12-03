@@ -612,10 +612,11 @@ human `text` (`server` for a database error).
   max/min players (not below the entrants), deck_reveal, spectators, start_at (later only);
   `pack`, `mode`, `series`, `best_of` are fixed) until T−10; `t_reschedule {id, start_at}` (later only,
   ≤ now+14 days) until T−10; `t_cancel {id}`.
-- Players: `t_join {id, decks: [{name, hero, cards}]}` (copied: deleting them later changes
-  nothing) and `t_leave {id}` until T−1; `t_decks {id, decks}` until T−10.
+- Players: `t_join {id, pack?, decks: [{name, hero, cards}]}` (copied: deleting them later changes
+  nothing; `pack` (0.78): the client's game version, a tournament of another one is refused; no `pack`: no check)
+  and `t_leave {id}` until T−1; `t_decks {id, decks}` until T−10.
   Each of these (and `t_create`) answers with `tournament` and makes the player a watcher.
-- Arena tournaments: `t_join {id}` (no decks), then the entrant drafts `decks_per_entrant` decks
+- Arena tournaments: `t_join {id, pack?}` (no decks), then the entrant drafts `decks_per_entrant` decks
   (Best of 3: 2, Best of 5: 3; each must win once) by the version's Arena rules, one after
   another, until T−1: `t_draft {id, hero?: i, pick?: i}` (a hero of the three, then 30 cards of
   three each; neither: only the state) → `t_draft {tournament, draft}` (`draft` = the deck being

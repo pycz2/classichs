@@ -329,7 +329,9 @@ func test_compare_versions_lists_filters_and_goes_back() -> void:
 	search.text_changed.emit("")
 	(v.find_child("Class_HUNTER", true, false) as Button).button_pressed = true
 	eq(v.shown().changed.map(func(c): return c.id), ["VAN_CS2_237"], "a class")
-	(v.find_child("Back", true, false) as Button).pressed.emit()
+	var bk := v.find_child("Back", true, false) as Button
+	check(bk.text == "" and bk.get_node_or_null("Icon") is IconView, "Back: the icon set's icon (Icons.button)")
+	bk.pressed.emit()
 	eq(v.page, "choose", "Back: the version choice")
 	v.free()
 	Settings.data.pack_versions.erase("hs-eras")

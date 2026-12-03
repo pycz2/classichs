@@ -15,6 +15,8 @@ extends Control
 ## left under the other blocks, and a countdown to each stage.
 
 signal back
+## The deck choice's way to the Collection (§3): main opens it, its Back comes to this tournament.
+signal edit_decks
 ## A finished game's replay arrived (`replay` data): main opens it (part B's ReplayView).
 signal replay_ready(data: Dictionary)
 
@@ -349,10 +351,8 @@ func _clear() -> void:
 func _keep_scroll(s: ScrollContainer) -> void:
 	if _scroll_keep.has(s.name):
 		var v: Vector2 = _scroll_keep[s.name]
-		(func():
-			if is_instance_valid(s):
-				s.scroll_horizontal = int(v.x)
-				s.scroll_vertical = int(v.y)).call_deferred()
+		s.set_deferred("scroll_horizontal", int(v.x))  # (skipped when the page is gone before: no freed capture)
+		s.set_deferred("scroll_vertical", int(v.y))
 
 
 func _btn(text: String, id: String, fn: Callable, w := 200.0, h := 52.0, parent: Control = null) -> Button:
@@ -766,7 +766,7 @@ func join() -> void:
 	if not is_arena(page):
 		pick_decks(false)
 		return
-	link.send({"t": "t_join", "id": wire_id(page_id)})
+	link.send({"t": "t_join", "id": wire_id(page_id), "pack": game_hash()})
 	open_draft()
 	say(tr("Sent…"))
 
@@ -1216,6 +1216,7 @@ func _build_picker(change: bool, n: int, all: Array) -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(sp)
+	_icon("collection", tr("Collection: create or import a deck"), "EditDecks", func(): edit_decks.emit(), 56, row)
 	_btn(tr("Cancel"), "PickCancel", close_overlay, 200, 56, row)
 	var ok := _btn(tr("Save decks") if change else tr("Take part"), "PickOk", send_decks.bind(change), 240, 56, row)
 	ok.disabled = chosen.size() != n
@@ -1224,7 +1225,7 @@ func _build_picker(change: bool, n: int, all: Array) -> void:
 ## Sends the chosen decks: t_join, or t_decks to change them.
 func send_decks(change: bool) -> void:
 	var decks: Array = chosen.map(func(d: Deck): return {"name": d.name, "hero": d.hero, "cards": Array(d.cards)})
-	link.send({"t": "t_decks" if change else "t_join", "id": wire_id(page_id), "decks": decks})
+	link.send({"t": "t_decks" if change else "t_join", "id": wire_id(page_id), "pack": game_hash(), "decks": decks})
 	close_overlay()
 	say(tr("Sent…"))
 

@@ -43,6 +43,8 @@ func test_menu_version_opens_changelog() -> void:
 	check(text.text.contains(newest) and not text.text.contains("0.1.0"), "opens at the newest 10: " + newest)
 	check(back.disabled and not next.disabled, "Back is off on the newest page")
 	eq(next.tooltip_text, tr("Older versions"), "Next's tooltip")
+	for b: Button in [next, back, c.find_child("Close", true, false)]:
+		check(b.text == "" and b.get_node_or_null("Icon") is IconView, b.name + ": the icon set's icon (Icons.button)")
 	var turns := 0
 	while not next.disabled and turns < 100:
 		next.pressed.emit()
