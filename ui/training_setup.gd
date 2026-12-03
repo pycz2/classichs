@@ -59,12 +59,9 @@ func _ready() -> void:
 		_step1.add_child(row)
 		var fg := ButtonGroup.new()
 		for f in formats:
-			var b := Palette.button({"standard": tr("Standard"), "wild": tr("Wild")}[f], "Format_" + f)
-			b.icon = Icons.texture(f, 28)
-			b.custom_minimum_size = Vector2(170, 52)
-			b.toggle_mode = true
+			var b := Icons.tab(f, "Standard" if f == "standard" else "Wild", f == format, 52)
+			b.name = "Format_" + f
 			b.button_group = fg
-			b.button_pressed = f == format
 			b.toggled.connect(func(on):
 				if on:
 					set_format(f))
@@ -164,11 +161,7 @@ func _title(parent: Control, text: String, sub: String) -> Label:
 static func _mark_levels(row: Control) -> void:
 	for b in row.get_children():
 		if b is Button:
-			b.modulate = Color.WHITE if b.button_pressed else Color(0.62, 0.62, 0.62)
-			if b.button_pressed:
-				b.add_theme_color_override("font_color", Palette.ATTACK)
-			else:
-				b.remove_theme_color_override("font_color")
+			Icons.select(b, b.button_pressed)
 
 
 func show_step(n: int) -> void:

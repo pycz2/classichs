@@ -121,6 +121,7 @@ func _ready() -> void:
 			b.toggle_mode = true
 			b.button_group = group
 			b.toggled.connect(func(on):
+				Icons.select(b, on)  # (the chosen one in the gold outline)
 				if on and format_filter != f:
 					format_filter = f
 					page = 0
@@ -268,6 +269,8 @@ func set_deck(d: Deck) -> void:
 		var fp := find_child("FormatFilter", true, false)
 		if fp:
 			(fp.get_node("Format_" + format_filter) as Button).set_pressed_no_signal(true)
+			for b in fp.get_children():
+				Icons.select(b, b.button_pressed)
 			(fp.get_node("Format_wild") as Button).disabled = deck != null and deck.format == "standard"
 	if deck:
 		tab = deck.card_class()

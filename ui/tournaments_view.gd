@@ -1402,7 +1402,7 @@ func _build_form() -> void:
 			form.series = "conquest"
 			form.bans = 0
 		_field(left, tr("Mode"), _mode_line() if form_mode == "create" else tr("Fixed after creation"),
-			_segment("mode", [["standard", tr("Standard"), "standard"], ["wild", tr("Wild"), "wild"], ["arena", tr("Arena"), "arena"]], fixed))
+			_mode_tabs(fixed))
 		_field(left, tr("Format"), _format_line(), _segment("format", [["elimination", tr("Elimination"), "elimination"], ["swiss", tr("Swiss"), "swiss"],
 			["round_robin", tr("Round robin"), "round_robin"], ["scheveningen", tr("Teams"), "scheveningen"]]))
 		match str(form.format):
@@ -1533,6 +1533,23 @@ func _segment(k: String, items: Array, fixed := false) -> HFlowContainer:
 			var sp := b.get_theme_font("font").get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 			b.text = " ".repeat(ceili(36.0 / maxf(sp, 1.0))) + str(it[1])
 			b.tooltip_text = str(it[1])
+	return row
+
+
+## The mode as icon tabs (as the lobby's and the Scoreboard's): Standard, Wild, Arena; fixed: the others greyed out.
+func _mode_tabs(fixed: bool) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "Opt_mode"
+	row.add_theme_constant_override("separation", 10)
+	for m in ["standard", "wild", "arena"]:
+		var on: bool = str(form.get("mode", "")) == m
+		var b := Icons.tab(m, {"standard": "Standard", "wild": "Wild", "arena": "Arena"}[m], on, 50)
+		b.name = "mode_" + m
+		b.disabled = fixed and not on
+		b.pressed.connect(func():
+			form.mode = m
+			_build_form())
+		row.add_child(b)
 	return row
 
 

@@ -34,6 +34,31 @@ static func button(kind: String, tip: String, size := 40) -> Button:
 	return b
 
 
+## A tab or a game mode to choose (casual, ranked, standard, wild, arena …) as an icon: an icon button (button) that
+## stays pressed; the chosen one in the gold outline (select). The same size in every language.
+static func tab(kind: String, tip: String, on: bool, size := 48) -> Button:
+	var b := button(kind, tip, size)
+	b.toggle_mode = true
+	b.pressed.connect(Sound.play.bind("click"))
+	select(b, on)
+	return b
+
+
+## Shows a tab chosen (pressed, in the gold outline, raised and lit) or not (dimmed).
+static func select(b: Button, on: bool) -> void:
+	b.set_pressed_no_signal(on)
+	b.modulate = Color.WHITE if on else Color(0.72, 0.68, 0.64)
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		if on:
+			var box := Palette.box(Color("4a3110"), 8, Palette.SELECTED, 3)
+			box.set_content_margin_all(4)
+			b.add_theme_stylebox_override(st, box)
+		else:
+			b.remove_theme_stylebox_override(st)
+	if on:
+		Tactile.dress(b)  # (raised, lit; the tactile look)
+
+
 static var _textures := {}  # "<kind>|<size>|<theme gold>" -> Texture2D
 
 

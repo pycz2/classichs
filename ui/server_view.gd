@@ -388,26 +388,21 @@ func _build_lobby() -> void:
 	bar.add_theme_stylebox_override("panel", Tactile.panel(st))
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.add_child(bar)
-	var tw := 184.0
-	for i in TABS.size():
+	for i in TABS.size():  # Play and the Arena: icon tabs
 		var t: String = TABS[i]
-		var b := Palette.button(tr(t), "Tab" + t)
-		b.position = Vector2(20 + i * (tw + 12), 8)
-		b.custom_minimum_size = Vector2(tw, 46)
-		b.add_theme_font_size_override("font_size", 24)
-		b.toggle_mode = true
-		b.button_pressed = t == tab
-		b.modulate = Color.WHITE if t == tab else Color(0.68, 0.64, 0.6)
+		var b := Icons.tab("play" if t == "Play" else "arena", t, t == tab, 46)
+		b.name = "Tab" + t
+		b.position = Vector2(20 + i * 58, 8)
 		b.pressed.connect(func():
 			tab = t
 			link.remember({"tab": t})
 			_go("lobby"))
 		_body.add_child(b)
-	var gx := 412.0
+	var gx := 160.0
 	var games := Marquee.make(_game_line(), 20, Palette.ATTACK if link.has_game(Packs.active()) else Palette.OPPONENT)
 	games.name = "GameName"  # (a long name slides back and forth)
 	games.position = Vector2(gx, 8)
-	games.size = Vector2(196, 46)
+	games.size = Vector2(448, 46)
 	games.tooltip_text = link.game_problem(Packs.active())
 	games.mouse_filter = Control.MOUSE_FILTER_PASS
 	_body.add_child(games)
@@ -567,20 +562,8 @@ func _build_play() -> void:
 				choose_deck(d)
 				queue(mode))
 		grid.add_child(b)
+	# the right column: casual or ranked and Standard or Wild (icon tabs), the hero, the rank, Play
 	_game_choice()
-	# the right column: casual or ranked, the hero, the rank, Play
-	for i in MODES.size():
-		var m: String = MODES[i]
-		var b := Palette.button(tr("Casual") if m == "casual" else tr("Ranked"), "Mode_" + m)
-		b.position = Vector2(848 + i * 208, 76)
-		b.custom_minimum_size = Vector2(200, 50)
-		b.add_theme_font_size_override("font_size", 22)
-		b.toggle_mode = true
-		b.button_pressed = m == mode
-		b.modulate = Color.WHITE if m == mode else Color(0.62, 0.58, 0.55)
-		b.disabled = queued != ""
-		b.pressed.connect(func(): set_mode(m))
-		_body.add_child(b)
 	var plate := HeroPlate.new()
 	plate.name = "HeroPlate"
 	plate.deck = deck
@@ -673,22 +656,28 @@ static func queue_format(formats: Array, want: String) -> String:
 	return want if formats.has(want) else str(formats[0])
 
 
-## Above the decks: Standard or Wild (a version with both; the version is chosen before entering the game).
+## Above the hero, icon tabs: Casual or Ranked, then Standard or Wild (a version with both; the version is chosen
+## before entering the game).
 func _game_choice() -> void:
 	var row := HBoxContainer.new()
 	row.name = "GameChoice"
-	row.position = Vector2(300, 82)
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 12)
 	_body.add_child(row)
+	for m in MODES:
+		var b := Icons.tab(m, "Casual" if m == "casual" else "Ranked", m == mode, 52)
+		b.name = "Mode_" + m
+		b.disabled = queued != ""
+		b.pressed.connect(func(): set_mode(m))
+		row.add_child(b)
 	var formats := CardDb.formats()
 	if formats.size() > 1:
 		var now := queue_format(formats, game_format)
-		var fg := ButtonGroup.new()
+		var gap := Control.new()
+		gap.custom_minimum_size.x = 16
+		row.add_child(gap)
 		for f in formats:
-			var b := Palette.button({"standard": tr("Standard"), "wild": tr("Wild")}[f], "Format_" + f)
-			b.toggle_mode = true
-			b.button_group = fg
-			b.button_pressed = f == now
+			var b := Icons.tab(f, "Standard" if f == "standard" else "Wild", f == now, 52)
+			b.name = "Format_" + f
 			b.disabled = queued != ""
 			b.pressed.connect(func():
 				game_format = f
@@ -696,6 +685,8 @@ func _game_choice() -> void:
 				link.request_me()  # the rank in that format
 				_go("lobby"))  # (the Wild decks greyed out or not)
 			row.add_child(b)
+	var w := row.get_combined_minimum_size().x
+	row.position = Vector2(848 + (408 - w) / 2.0, 76)
 
 
 ## The version and the format searched in, for the search line ("" for a one-version game with one format).

@@ -401,6 +401,69 @@ func test_the_lobby_marks_wild_decks() -> void:
 const ME := {"user": "anna", "tag": null, "arena": null, "rank": {}}
 
 
+## 0.78.1: the game modes are icon tabs everywhere (the lobby, Training, a tournament's form, the Scoreboard): no
+## words (the same size in every language), a translated tooltip, the chosen one in the gold outline.
+func test_mode_tabs_are_icons() -> void:
+	_setup()
+	ServerLink.remember_for("ws://localhost:7499", {"format": "standard", "mode": "casual", "tab": "Play"})
+	for lang in ["en", "ru"]:
+		TranslationServer.set_locale(lang)
+		var l := FakeLink.new()
+		l.url = "ws://localhost:7499"
+		l.dispatch({"t": "auth", "ok": true, "token": "x", "me": ME})
+		var s := ServerView.new()
+		s.link = l
+		root().add_child(s)
+		_tabs(s, {"TabPlay": "Play", "TabArena": "Arena", "Mode_casual": "Casual", "Mode_ranked": "Ranked",
+			"Format_standard": "Standard", "Format_wild": "Wild"}, ["TabPlay", "Mode_casual", "Format_standard"], lang)
+		s.free()
+		var t := TrainingSetup.new()
+		Settings.data.training_format = "wild"
+		root().add_child(t)
+		_tabs(t, {"Format_standard": "Standard", "Format_wild": "Wild"}, ["Format_wild"], lang)
+		(t.find_child("Format_standard", true, false) as Button).button_pressed = true
+		_tabs(t, {"Format_standard": "Standard", "Format_wild": "Wild"}, ["Format_standard"], lang + " (switched)")
+		t.free()
+		var lv := LadderView.new()
+		lv.link = l
+		root().add_child(lv)
+		_tabs(lv, {"Tab_ranked": "Ranked", "Tab_arena": "Arena", "Format_standard": "Standard", "Format_wild": "Wild"},
+			["Tab_ranked", "Format_standard"], lang)
+		lv.free()
+		TournamentsView.cache = {}
+		var tv := TournamentsView.new()
+		tv.link = l
+		root().add_child(tv)
+		(tv.find_child("Tab_create", true, false) as Button).pressed.emit()
+		(tv.find_child("mode_wild", true, false) as Button).pressed.emit()
+		_tabs(tv, {"mode_standard": "Standard", "mode_wild": "Wild", "mode_arena": "Arena"}, ["mode_wild"], lang)
+		tv.free()
+		l.free()
+	TranslationServer.set_locale("en")
+	ServerLink.remember_for("ws://localhost:7499", {"format": null, "mode": null, "tab": null})
+	_teardown()
+
+
+static var _sizes := {}
+
+
+## Each tab: an icon without words, its tooltip translated, the same size in every language; `on` ones outlined.
+func _tabs(screen: Node, tips: Dictionary, on: Array, lang: String) -> void:
+	for n in tips:
+		var b := screen.find_child(n, true, false) as Button
+		check(b != null, "%s %s: shown" % [lang, n])
+		if b == null:
+			continue
+		check(b.text == "" and b.icon == null and b.find_child("Icon", false, false) is IconView, "%s %s: an icon, no words" % [lang, n])
+		eq(b.tooltip_text, str(TranslationServer.translate(tips[n])), "%s %s: its tooltip" % [lang, n])
+		eq(b.has_theme_stylebox_override("normal"), on.has(n), "%s %s: outlined when chosen" % [lang, n])
+		eq(b.button_pressed, on.has(n), "%s %s: pressed when chosen" % [lang, n])
+		var key: String = screen.get_script().resource_path + n
+		if _sizes.has(key):
+			eq(b.get_combined_minimum_size(), _sizes[key], "%s %s: the same size as in English" % [lang, n])
+		_sizes[key] = b.get_combined_minimum_size()
+
+
 func _box(v: ServerView, deck_name: String) -> ServerView.DeckBox:
 	for b in v.find_child("Decks", true, false).get_children():
 		if b is ServerView.DeckBox and b.deck.name == deck_name:
