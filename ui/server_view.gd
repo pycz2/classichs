@@ -551,14 +551,19 @@ func _build_play() -> void:
 	if decks.is_empty():
 		var none := _centered(tr("No finished deck yet: build one in the Collection"), 22, Vector2(60, 300), 720)
 		none.name = "NoDecks"
+	var standard := queue_format(CardDb.formats(), game_format) == "standard"
 	for i in decks.size():
 		var d: Deck = decks[i]
 		var b := DeckBox.new(d)
 		b.name = "Deck%d" % i
 		b.selected = deck != null and d.name == deck.name and d.hero == deck.hero
+		if standard and d.wild_only():  # shown, but it can't be played in Standard (as the deck choice's)
+			b.disabled = true
+			b.modulate = Color(0.55, 0.55, 0.55)
+			b.tooltip_text = d.name + "\n" + tr("A Wild deck: it can't be played in Standard")
 		b.pressed.connect(func(): choose_deck(d))
 		b.gui_input.connect(func(ev):  # a double click searches at once
-			if ev is InputEventMouseButton and ev.double_click and queued == "":
+			if ev is InputEventMouseButton and ev.double_click and queued == "" and not b.disabled:
 				choose_deck(d)
 				queue(mode))
 		grid.add_child(b)
@@ -688,7 +693,8 @@ func _game_choice() -> void:
 			b.pressed.connect(func():
 				game_format = f
 				link.remember({"format": f})
-				link.request_me())  # the rank in that format
+				link.request_me()  # the rank in that format
+				_go("lobby"))  # (the Wild decks greyed out or not)
 			row.add_child(b)
 
 
@@ -1169,6 +1175,10 @@ class DeckBox:
 		pressed.connect(Sound.play.bind("click"))
 		mouse_entered.connect(queue_redraw)
 		mouse_exited.connect(queue_redraw)
+		if d.wild_only():  # a Wild deck in vines (contract 2), as in the deck choice
+			var vines: Control = DeckFrames.wild(Rect2())
+			add_child(vines)
+			vines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
 
 	func _draw() -> void:
 		var r := Rect2(Vector2(4, 4), size - Vector2(8, 8))
@@ -1186,7 +1196,9 @@ class DeckBox:
 		draw_line(plate.position, plate.position + Vector2(plate.size.x, 0), Frames.GOLD.darkened(0.2), 2)
 		ServerView.ctext(self, size.x / 2.0, plate.position.y + 27, deck.name, 19, Palette.SELECTED if selected else Palette.TEXT, plate.size.x - 16)
 		Icons.paint(self, cls, Rect2(r.position + Vector2(8, 8), Vector2(36, 36)))
-		if is_hovered() and not selected:
+		if not deck.arena and CardDb.formats().size() > 1:  # the format's mark, as on a deck row
+			draw_texture_rect(Icons.texture(deck.format, 26), Rect2(Vector2(r.end.x - 36, r.position.y + 10), Vector2(26, 26)), false)
+		if is_hovered() and not selected and not disabled:
 			draw_style_box(Palette.box(Color(0, 0, 0, 0), 12, Color("e8cc78", 0.8), 3), r)
 
 
