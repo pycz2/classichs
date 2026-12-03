@@ -500,8 +500,7 @@ func test_set_filter_and_set_marks() -> void:
 	eq(CardText.set_key("VAN_CS2_182"), "VANILLA:FREE", "a Basic card")
 	check(Packs.set_mark("NAXX") != null and Packs.set_mark("VANILLA:FREE") != null, "marks of every set")
 	var tips := KeywordTips.make("FP1_001")
-	var box := tips.find_child("SetName", true, false) as Label
-	eq(box.text if box else "", "Curse of Naxxramas", "the big card names its set")
+	check(tips.find_child("SetMark", true, false) == null, "the big card's tips name no set (0.78.1: the filter does)")
 	tips.free()
 	c.free()
 	Packs.set_active(Packs.all().filter(func(p): return p.id() == Packs.CLASSIC)[0])
