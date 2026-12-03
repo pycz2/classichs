@@ -130,3 +130,25 @@ func test_our_turn_lights_up_only_after_the_opponents_turn_played_out() -> void:
 	check(not v._end_turn.disabled, "and is on")
 	eq([v._views[bolt].glow, v._views[yeti].glow], [Palette.PLAYABLE, Palette.PLAYABLE], "the Frostbolt and the Yeti light up")
 	v.free()
+
+
+## An order given goes at once (it can't be taken back): the minion that attacks (the card played, the Hero
+## Power) loses its green glow then, not when the animation of it ends.
+func test_an_ordered_attacker_stops_glowing_at_once() -> void:
+	var m := _game()
+	var g := m.game
+	var v := _view(m)
+	var yeti: int = g.players[0].board[0].id
+	var power: int = g.players[0].hero_power.id
+	eq([v._views[yeti].glow, v._views[power].glow], [Palette.PLAYABLE, Palette.PLAYABLE], "the Yeti and the power may act")
+	Anim.instant = false
+	v._act({"type": "attack", "player": 0, "attacker": yeti, "defender": g.players[1].hero.id})
+	check(v._busy, "the attack plays out")
+	eq(v._views[yeti].glow, Color.TRANSPARENT, "the Yeti no longer glows as it leaps")
+	v._act({"type": "hero_power", "player": 0, "target": g.players[1].hero.id})
+	eq(v._views[power].glow, Palette.SELECTED, "the queued power is marked chosen, not green")
+	while v._busy or not v._pending_acts.is_empty():
+		await root().get_tree().process_frame
+	Anim.instant = true
+	eq([v._views[yeti].glow, v._views[power].glow], [Color.TRANSPARENT, Color.TRANSPARENT], "nor after")
+	v.free()

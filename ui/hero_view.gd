@@ -8,7 +8,6 @@ var e: GameView.Ent  # the live entity
 var g: GameView
 ## What the view shows: a copy taken by sync() (see MinionView.s).
 var s: GameView.Ent
-var _atk := 0
 
 
 static func make(ent: GameView.Ent, game: GameView) -> HeroView:
@@ -24,17 +23,20 @@ static func make(ent: GameView.Ent, game: GameView) -> HeroView:
 
 func sync() -> void:
 	var b := s
-	var b_atk := _atk
 	s = e.copy()
-	_atk = g.hero_atk(e)
 	if b:
 		if b.health() != s.health():
 			pop("hp")
 		if int(b.tags.get("ARMOR", 0)) != int(s.tags.get("ARMOR", 0)):
 			pop("armor")
-		if b_atk != _atk:
+		if b.atk() != s.atk():
 			pop("atk")
 	queue_redraw()
+
+
+## The attack it shows: its copy's (a batch's steps change it, as health and armor), not the live game's.
+func shown_atk() -> int:
+	return s.atk()
 
 
 const PORTRAIT := Rect2(Vector2(10, 6), SIZE - Vector2(20, 14))
@@ -91,6 +93,6 @@ func _draw() -> void:
 	Frames.health(self, Vector2(112, 108), s.health(), 18 * bump("hp"), Frames.DAMAGED if s.damage > 0 else Color.WHITE)
 	if int(s.tags.get("ARMOR", 0)) > 0:
 		Frames.shield(self, Vector2(112, 70), int(s.tags.ARMOR), 15 * bump("armor"))
-	var atk := g.hero_atk(e)
+	var atk := shown_atk()
 	if atk > 0:
 		Frames.attack(self, Vector2(18, 108), atk, 18 * bump("atk"))

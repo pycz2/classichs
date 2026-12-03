@@ -50,6 +50,7 @@ var _deadline_ms := 0
 var _waiting := false
 var _sent := {}  # server game: the last action sent (its attack target, which a Secret may change)
 var _legal = null  # cached legal actions (null: ask again)
+var _legal_game: GameView  # the game they are of (a server game's after the act sent)
 var _bot_scheduled := false
 var _finished := false
 ## The engine's `new` request of a game with decks and a seed (a replay is kept of it); {} else.
@@ -159,22 +160,24 @@ func legal() -> Array:
 ## actions: {game: GameView, legal: Array}. A server game plans on its own view.
 func plan(acts: Array) -> Dictionary:
 	if acts.is_empty() and _legal != null:
-		return {"game": game, "legal": _legal}
+		return {"game": _legal_game, "legal": _legal}
+	var all: Array = ([_sent] if _waiting and not _sent.is_empty() else []) + acts  # (the act sent can't be taken back: as done)
 	var tmp := id
-	if is_server() or not acts.is_empty():
+	if is_server() or not all.is_empty():
 		tmp = Rules.new_id("plan")
 		var src := {"state": game.snapshot} if is_server() else {"copy": id}
 		Rules.request(src.merged({"op": "new", "game": tmp}))
-	for a in acts:
+	for a in all:
 		Rules.request({"op": "act", "game": tmp, "action": a})
 	var out := {"game": game, "legal": Rules.request({"op": "legal", "game": tmp}).get("actions", [])}
-	if not acts.is_empty():
+	if not all.is_empty():
 		out.game = GameView.new()
 		out.game.update(Rules.request({"op": "snapshot", "game": tmp}).state)
 	if tmp != id:
 		Rules.request({"op": "drop", "game": tmp})
 	if acts.is_empty():
 		_legal = out.legal
+		_legal_game = out.game
 	return out
 
 
@@ -203,6 +206,7 @@ func submit(action: Dictionary) -> Dictionary:
 			return {"ok": false, "error": "the game is over", "events": []}
 		_waiting = true
 		_sent = action
+		_legal = null  # (planned again, as if done)
 		server.call({"t": "act", "action": action})
 		return {"ok": true, "error": "", "events": []}
 	var r := _apply(action)
@@ -280,7 +284,6 @@ func on_state(msg: Dictionary) -> void:
 	if not events.is_empty():
 		if a.type == "attack" and _sent.get("type", "") == "attack" and int(_sent.get("attacker", -1)) == int(a.attacker):
 			a.defender = int(_sent.get("defender", a.defender))  # what was asked (Misdirection changes the target)
-		_sent = {}
 		game.history.append({"turn": game.turn, "player": a.player, "action": a, "events": events})
 	# the state of this player's move (not one of the opponent's in between); also one without events: a choice
 	# that changed nothing in sight (an Adapt giving Taunt or Windfury) waited until the turn timer ended the turn
@@ -288,6 +291,8 @@ func on_state(msg: Dictionary) -> void:
 		_waiting = false
 	if game.game_over:
 		_waiting = false
+	if not _waiting:
+		_sent = {}  # (kept over an opponent's state in between: the act is still on its way)
 	changed.emit(events)
 	_after()
 
@@ -307,6 +312,8 @@ func _take_state(msg: Dictionary) -> void:
 
 func on_act_error(msg: Dictionary) -> void:
 	_waiting = false
+	_sent = {}
+	_legal = null  # (what the refused act took may be done again)
 	refused.emit(str(msg.get("error", "")))
 
 
