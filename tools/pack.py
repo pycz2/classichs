@@ -7,21 +7,27 @@
   tools/pack.py check build/packs/classic.cardpack [--base <its base>.cardpack]   (a media extension, format.md §14)
   tools/pack.py media packs/eras.cardpack -o mine.cardpack --id my.media --name "My pictures" [--art-set id=path ...]
                 [--sound-set ...] [--music-set ...] [--voice path]   (a local media extension of a built pack)
+                [--era-music era=path ...] [--era-battles N] [--music-kbps K]   (each piece of music once: format.md §14)
   tools/pack.py info  build/packs/classic.cardpack
   tools/pack.py hash  build/packs/classic.cardpack
 
 Unit tests: python3 -m unittest tools/test_pack.py
 """
 import argparse
+import array
 import fnmatch
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import stat
+import subprocess
 import sys
+import tempfile
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -305,6 +311,7 @@ class Report:
         self.errors = []
         self.warnings = []
         self.extensions = {}  # build: the media extensions taken out of the pack (format.md §14), name -> files
+        self.notes = []  # media: what it did to the music (music_once, smaller_music), lines to print
 
     def error(self, msg):
         self.errors.append(msg)
@@ -1735,9 +1742,12 @@ def split_media(files, manifest, src, spec):
     return spec["name"], ext
 
 
-def build_media(base, ext_id, name, art_sets=(), sound_sets=(), voice=None, music_sets=(), era_music=()):
+def build_media(base, ext_id, name, art_sets=(), sound_sets=(), voice=None, music_sets=(), era_music=(), era_battles=None,
+                music_kbps=None):
     """A local media extension of a built pack (base: its files) made of the builder's own sets and recordings
-    (tools/pack.py media: the owner's own pictures, sounds, voice and music, never distributed). Returns (files, report)."""
+    (tools/pack.py media: the owner's own pictures, sounds, voice and music, never distributed): each piece of music
+    once (music_once; era_battles: each era's own battle tracks), music_kbps: its music encoded again at that bit rate
+    (smaller_music). Returns (files, report)."""
     bm = _manifest(base)
     man = {"format": 1, "kind": "media", "id": ext_id, "version": bm.get("version", "1.0.0"), "extends": bm.get("id", ""),
            "name": {"en": name}, "redistributable": False,
@@ -1745,9 +1755,23 @@ def build_media(base, ext_id, name, art_sets=(), sound_sets=(), voice=None, musi
     files = {}
     add_local_sets(files, man, art_sets, sound_sets, voice, music_sets)
     add_era_music(files, man, era_music)
+    notes = []
+    groups = music_once(files, man, era_battles)
+    if groups:
+        notes.append(f"the same music in {len(groups)} groups (the first kept, the others link to it):")
+        notes += [f"  {len(g):>2}  {g[0]}  <-  {', '.join(p.rsplit('/', 1)[-1] for p in g[1:])}" for g in groups]
+    if era_battles is not None:
+        notes.append(f"each era's own battle tracks (at most {era_battles}):")
+        notes += [f"  {era}: {', '.join(s for k, s in sorted(look.items()) if re.search(r'/battle_[0-9]+[.]', k)) or '-'}"
+                  for era, look in man.get("looks", {}).items()]
+    if music_kbps:
+        before, after = smaller_music(files, music_kbps)
+        notes.append(f"the music at {music_kbps} kbit/s: {before / MiB:.1f} MiB -> {after / MiB:.1f} MiB")
     link_duplicates(files, man)
     files["manifest.json"] = pretty(man)
-    return files, check_files(files, base)
+    r = check_files(files, base)
+    r.notes = notes
+    return files, r
 
 
 def add_era_music(files, manifest, era_music=()):
@@ -1770,6 +1794,147 @@ def add_era_music(files, manifest, era_music=()):
                 look[f"music/{set_id}/{f.name}"] = f"music/{set_id}/{era}_{f.name}"
         if not look:
             raise PackError(f"--era-music {spec}: no tracks")
+
+
+# --- the music of a local media extension: each piece once, an era's own battle tracks, smaller ----------------
+
+FFMPEG = "ffmpeg"
+PRINT_RATE, PRINT_FRAME = 2000, 200  # a track's fingerprint: mono at 2 kHz, its loudness every 0.1 s
+
+
+def audio_print(data):
+    """A coarse fingerprint of a track: its loudness (dB) every 0.1 s, the silence at both ends cut; None when ffmpeg
+    cannot read it."""
+    try:
+        r = subprocess.run([FFMPEG, "-v", "error", "-i", "pipe:0", "-ac", "1", "-ar", str(PRINT_RATE), "-f", "s16le",
+                            "pipe:1"], input=data, capture_output=True)
+    except OSError:
+        return None
+    pcm = array.array("h", r.stdout[:len(r.stdout) // 2 * 2])
+    if r.returncode or not pcm:
+        return None
+    if sys.byteorder == "big":
+        pcm.byteswap()
+    env = [10 * math.log10(sum(x * x for x in pcm[i:i + PRINT_FRAME]) / PRINT_FRAME + 1)
+           for i in range(0, len(pcm), PRINT_FRAME)]
+    loud = [i for i, e in enumerate(env) if e > max(env) - 45]
+    return env[loud[0]:loud[-1] + 1]
+
+
+def same_piece(a, b, shift=30):
+    """Whether two fingerprints are the same piece: about as long (3 %, at least 1.5 s) and their loudness going the
+    same way (a correlation of 0.95, either shifted by up to 3 s)."""
+    if abs(len(a) - len(b)) > max(15, 0.03 * max(len(a), len(b))):
+        return False
+
+    def corr(x, y):
+        n = min(len(x), len(y))
+        if n < 10:
+            return 0
+        x, y = x[:n], y[:n]
+        mx, my = sum(x) / n, sum(y) / n
+        sxy = sum((p - mx) * (q - my) for p, q in zip(x, y))
+        sxx, syy = sum((p - mx) ** 2 for p in x), sum((q - my) ** 2 for q in y)
+        return sxy / math.sqrt(sxx * syy) if sxx and syy else float(x == y)
+    return max(max(corr(a[s:], b), corr(a, b[s:])) for s in range(shift + 1)) >= 0.95
+
+
+def same_music(files, paths):
+    """{path: the first of paths with the same music}: the same bytes, else the same fingerprint (audio_print)."""
+    with ThreadPoolExecutor(os.cpu_count() or 4) as pool:
+        prints = dict(zip(paths, pool.map(lambda p: audio_print(files[p]), paths)))
+    head, by_bytes, heads = {}, {}, []
+    for p in paths:
+        k = by_bytes.setdefault(hashlib.sha256(files[p]).digest(), p)
+        if k == p:
+            k = next((q for q in heads if prints[p] and prints[q] and same_piece(prints[p], prints[q])), p)
+            heads += [p] if k == p else []
+        head[p] = p if k == p else head[k]
+    return head
+
+
+def music_once(files, manifest, era_battles=None):
+    """Each piece of music stored once (format.md §14): of the tracks with the same music (same_music: the music sets'
+    own first, then the eras' in their order) the first is kept, the others' paths link to it (`files`). era_battles=n:
+    an era's look keeps n battle tracks of its own (battle_1 … n: <era>_battle_<i>), the first that neither the music
+    sets' own battle tracks nor another era's have (else one that none before it took; none: the set's play on).
+    Returns the groups of the same music: [[the kept path, the others…], …]."""
+    music = [p for p in files if p.startswith("music/") and p.lower().endswith(AUDIO)]
+    if not music:
+        return []
+    head = same_music(files, music)
+    groups = {}
+    for p in music:
+        groups.setdefault(head[p], []).append(p)
+    looks = manifest.get("looks", {})
+    own = [p for p in music if p not in {s for look in looks.values() for s in look.values()}]
+    if era_battles is not None:
+        def battle(p):
+            m = re.match(r"^battle_(\d+)\.", p.rsplit("/", 1)[-1])
+            return int(m.group(1)) if m else None
+        sets = {head[p] for p in own if battle(p)}
+        eras = {era: {k: s for k, s in look.items() if k.startswith("music/") and battle(k) and s in files}
+                for era, look in looks.items()}
+        taken = set(sets)
+        for era, tracks in eras.items():
+            others = {head[s] for e, t in eras.items() if e != era for s in t.values()}
+            keep = []
+            for strict in (True, False):
+                for k in sorted(tracks, key=battle):
+                    if len(keep) < era_battles and head[tracks[k]] not in taken | (others if strict else set()):
+                        keep.append(k)
+                        taken.add(head[tracks[k]])
+            data = {s: files.pop(s) for s in tracks.values()}
+            for k in tracks:
+                del looks[era][k]
+            for i, k in enumerate(keep, 1):
+                old, folder = tracks[k], k.rsplit("/", 1)[0]
+                new = f"{folder}/{era}_battle_{i}{Path(k).suffix}"
+                files[new] = data[old]
+                looks[era][f"{folder}/battle_{i}{Path(k).suffix}"] = new
+                first = new if head[old] == old else head[old]
+                head = {p: new if h == old else h for p, h in head.items()}
+                head[new] = first
+                taken = {new if h == old else h for h in taken}
+            if not looks[era]:
+                del looks[era]
+    stored, links = {}, {}
+    for p in [p for p in files if p.startswith("music/") and p.lower().endswith(AUDIO)]:
+        s = stored.setdefault(head[p], p)
+        if s != p:
+            del files[p]
+            links[p] = s
+    if links:
+        manifest["files"] = {**manifest.get("files", {}), **links}
+    return [g for g in groups.values() if len(g) > 1]
+
+
+def smaller_music(files, kbps):
+    """Encodes the music again at kbps (Opus, as tools/audio_codec.py: the channels kept), a track already at most a
+    fifth above it as it is. Returns (bytes before, bytes after)."""
+    import audio_codec  # noqa: E402 (tools/, next to this file)
+    paths = [p for p in files if p.startswith("music/") and p.lower().endswith(".opus")]
+    before = sum(len(files[p]) for p in paths)
+
+    def one(p):
+        with tempfile.TemporaryDirectory() as t:
+            src, dst = Path(t) / ("in" + Path(p).suffix), Path(t) / "out.opus"
+            src.write_bytes(files[p])
+            r = subprocess.run([FFMPEG.replace("ffmpeg", "ffprobe"), "-v", "error", "-show_entries", "format=duration",
+                                "-of", "csv=p=0", str(src)], capture_output=True, text=True)
+            try:
+                rate = len(files[p]) * 8 / float(r.stdout.strip()) / 1000
+            except (ValueError, ZeroDivisionError):
+                raise PackError(f"{p}: ffprobe cannot read it")
+            if rate <= kbps * 1.2:
+                return files[p]
+            if not audio_codec.encode_opus(src, dst, "music", FFMPEG, kbps):
+                raise PackError(f"{p}: ffmpeg could not encode it (it needs libopus)")
+            return dst.read_bytes()
+    with ThreadPoolExecutor(os.cpu_count() or 4) as pool:
+        for p, d in zip(paths, pool.map(one, paths)):
+            files[p] = d
+    return before, sum(len(files[p]) for p in paths)
 
 
 # --- info --------------------------------------------------------------------------------------
@@ -1848,6 +2013,9 @@ def main(argv=None):
     pm.add_argument("--voice", metavar="FOLDER", action="append", default=[])
     pm.add_argument("--era-music", action="append", default=[], metavar="ERA=FOLDER",
                     help="an era's own tracks for the base's versions of that era, in place of the --music-set's")
+    pm.add_argument("--era-battles", type=int, metavar="N", help="each era keeps N battle tracks of its own (none "
+                    "that the --music-set's or another era's battle tracks have)")
+    pm.add_argument("--music-kbps", type=int, metavar="KBPS", help="encode the music again at this bit rate (Opus)")
     sub.add_parser("bundled", help="yes/no: the game's builds carry this pack source (recipe bundle_in_client)").add_argument("src")
     a = ap.parse_args(argv)
     if a.cmd == "bundled":
@@ -1867,7 +2035,10 @@ def main(argv=None):
                 print(info(ext, Path(a.out).with_name(f"{name}.cardpack").stat().st_size))
             return 0
         if a.cmd == "media":
-            files, r = build_media(read_pack(a.base), a.id, a.name, a.art_set, a.sound_set, a.voice, a.music_set, a.era_music)
+            files, r = build_media(read_pack(a.base), a.id, a.name, a.art_set, a.sound_set, a.voice, a.music_set, a.era_music,
+                                   a.era_battles, a.music_kbps)
+            for line in r.notes:
+                print(line)
             _print_report(r, "media")
             if r.errors:
                 return 1

@@ -11,13 +11,13 @@ KBPS = {"voice": 48, "sound": 96, "music": 128}
 FFMPEG = "ffmpeg"
 
 
-def encode_opus(src, dst, kind, ffmpeg=None):
-    """src (any file ffmpeg reads) -> dst (.opus) at KBPS[kind]. True when it worked."""
+def encode_opus(src, dst, kind, ffmpeg=None, kbps=None):
+    """src (any file ffmpeg reads) -> dst (.opus) at KBPS[kind] (or kbps). True when it worked."""
     channels = probe_channels(src, ffmpeg)
     cmd = [ffmpeg or FFMPEG, "-v", "error", "-y", "-i", str(src), "-vn", "-map_metadata", "-1"]
     if channels > 2:
         cmd += ["-ac", "2"]
-    cmd += ["-ar", "48000", "-c:a", "libopus", "-b:a", f"{KBPS[kind]}k", "-vbr", "on", "-compression_level", "10",
+    cmd += ["-ar", "48000", "-c:a", "libopus", "-b:a", f"{kbps or KBPS[kind]}k", "-vbr", "on", "-compression_level", "10",
             "-application", "audio", str(dst)]
     return subprocess.run(cmd).returncode == 0
 

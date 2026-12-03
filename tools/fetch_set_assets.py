@@ -28,7 +28,10 @@ stands alone, it never takes pictures or sounds from another installed pack. An 
 --set eras --build makes no copy of Classic: <out>/classic-blizzard-media.cardpack is a media extension of it
 (docs/packs/format.md §14: `tools/pack.py media` on the built packs/eras.cardpack) with only these pictures, sounds,
 voice and music of every level its versions use; install it next to Classic. Its music set `original` is the first
-level's (Classic's); each later level's music is its era's (`--era-music`: the versions of that era play it).
+level's (Classic's); each later level's music is its era's (`--era-music`: the versions of that era play it). Each
+piece of music is stored once (the same audio in several eras or slots: one file, the others link to it), each later
+era keeps one battle track of its own (one no other era and not Classic has; a match goes round Classic's and one
+per era up to its version's), and the music is encoded again at MUSIC_KBPS (`--era-battles`, `--music-kbps`).
 """
 import argparse
 import concurrent.futures as cf
@@ -108,6 +111,8 @@ def chain(name):
 
 
 MEDIA = {"eras": ("classic-blizzard-media", "hs-eras-blizzard", "Classic: Blizzard pictures and sounds (local)")}
+ERA_BATTLES = 1  # the media extension: each later era's own battle tracks (the owner, 2026-12-03: one per era)
+MUSIC_KBPS = 88  # and its music's bit rate (the levels' tracks are 128 kbit/s: about 30 % smaller)
 
 
 def build(name, out):
@@ -125,6 +130,7 @@ def build(name, out):
         local += ["--music-set", f"original={music[0]}"]
         for m in music[1:]:
             local += ["--era-music", f"{m.parent.name}={m}"]
+        local += ["--era-battles", str(ERA_BATTLES), "--music-kbps", str(MUSIC_KBPS)]
     elif music:  # the nearest level's: each folder is a set's whole playlist
         local += ["--music-set", f"original={music[-1]}"]
     before = dst.stat().st_size if dst.exists() else 0
