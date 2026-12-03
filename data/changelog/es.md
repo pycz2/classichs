@@ -4,6 +4,31 @@ Formato: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versiones: [S
 
 ## [Unreleased]
 
+## [0.78.1] - 2026-12-03
+
+### Añadido
+- La búsqueda de la Colección y del editor de mazos también encuentra cartas por raza y por palabra clave. Por ejemplo, «múrloc» muestra todos los múrlocs y «provocar» todas las cartas con Provocar. Los nombres valen en el idioma del juego y en inglés, sin importar mayúsculas ni tildes, y basta con parte de la palabra («murl», «deathr»).
+- En la Arena, una carta de la lista del mazo se puede ver en grande con sus ayudas: pasa el puntero por encima o, en el móvil, mantén el dedo sobre ella. Funciona en la Arena local y en un servidor.
+- Escudo divino es ahora una suave cúpula dorada sobre el esbirro; cuando un golpe quita el escudo, la cúpula destella y se deshace. Inmune rodea a un esbirro o héroe con un anillo plateado y azul con runas. Un esbirro herido con Enfurecer brilla en rojo por dentro, un esbirro con aura envía ondas de luz por la mesa, un esbirro latente queda sellado en ámbar oscuro y un héroe en Forma de las Sombras se cubre de humo violeta.
+- Veneno e Inspirar tienen sus propias marcas. Un Último aliento dado por un hechizo (Espíritu ancestral, Alma del bosque) ahora también muestra la calavera.
+- La copia de una carta con Eco en la mano se ve pálida y translúcida, como un fantasma. Mientras sostienes una carta con Hechizo doble, una copia translúcida ocupa su lugar en la mano, y la copia real aparece justo ahí.
+- Al pasar el puntero por la Misión de un héroe, ambos jugadores ven su progreso y, en la Misión del pícaro, también las cartas más jugadas.
+- Un torneo puede tener dos vetos, y entonces cada jugador lleva dos mazos más. El dado junto al nombre del torneo inventa un nombre con tres palabras inglesas al azar, y la hora de inicio ahora también se mueve de minuto en minuto.
+
+### Cambiado
+- Un mazo Salvaje está rodeado de hiedra pintada, con racimos de hojas en las esquinas y una sombra suave. Así se ven las filas de mazos, la cabecera del editor, las plantillas y los mazos en un servidor y en los torneos. En un servidor, mientras está elegido Estándar, los mazos Salvajes siguen visibles pero en gris, y la ayuda dice por qué.
+- Las cartas tienen algo más de relieve: un grano de papel casi invisible bajo el texto, un ligero tejido de tela sobre el fondo de color, el nombre en una cinta desenrollada como un pergamino y marcos más finos y biselados alrededor de la imagen y de la carta. Los textos y los números se leen igual que antes, y una partida con cartas en la mano incluso va un poco más rápida.
+- Todos los iconos de la interfaz tienen ahora relieve y una sombra suave. Las estrellas de rango son abultadas, y una estrella vacía parece un hueco tallado. Los modos de juego (Jugar y Arena, Informal y Clasificatoria, Estándar y Salvaje) se eligen con iconos con ayuda, y el elegido lleva un borde dorado.
+- Las cartas que se transforman cada turno en la mano ya no tiemblan y se mecen despacio bajo un leve brillo irisado. Con «Efectos reducidos», todos los efectos nuevos de la mesa se dibujan sin animación.
+- El texto de los hechizos y del poder de héroe muestra el daño y la curación tal como serán de verdad, contando Daño con hechizos y Profeta Velen, entre asteriscos como en el original.
+- Un esbirro al que ordenas atacar, la carta que juegas y el poder de héroe dejan de brillar al instante, también en partidas de servidor. Un esbirro con Embestir que este turno solo puede atacar esbirros brilla en un verde un poco más claro.
+- El mazo está recto en su ranura y adelgaza con cada carta robada. Las ventanas de las cartas ya no nombran la expansión.
+
+### Corregido
+- Robo de vida y Fuego Sagrado curan en el mismo momento en que hacen daño. Cambio de forma, Zarpa y Mordedura dan ataque y armadura a la vez, y el ataque del héroe ya no aparece antes que el efecto.
+- Un personaje congelado en su propio turno cuando ya no podía atacar sigue congelado durante todo su turno siguiente.
+- El botón de formato del editor de mazos muestra el formato del mazo. Los iconos de arriba del menú de juego del servidor ya no tapan la línea de debajo, y si una versión no tiene WebRTC, el motivo aparece bajo «Partida por código».
+
 ## [0.78.0] - 2026-12-03
 
 ### Añadido

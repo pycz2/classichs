@@ -4,6 +4,31 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versionen: [Se
 
 ## [Unreleased]
 
+## [0.78.1] - 2026-12-03
+
+### Hinzugefügt
+- Die Suche in der Sammlung und im Deck-Editor findet Karten auch nach Volk und Schlüsselwort. „Murloc“ zeigt zum Beispiel alle Murlocs, „Spott“ alle Karten mit Spott. Die Namen gelten in der Sprache des Spiels und auf Englisch, Groß- und Kleinschreibung und Akzente spielen keine Rolle, und ein Teil des Wortes reicht („murl“, „deathr“).
+- In der Arena lässt sich eine Karte aus der Deckliste groß mit ihren Hinweisen ansehen: Zeiger darauf halten oder auf dem Handy den Finger darauf lassen. Das geht in der lokalen Arena und auf einem Server.
+- Gottesschild ist jetzt eine sanfte goldene Kuppel über dem Diener; nimmt ein Treffer den Schild, blitzt die Kuppel auf und zerfällt. Immun legt einen silberblauen Ring mit Runen um Diener oder Helden. Ein verletzter Diener mit Wutanfall glüht innen rot, ein Diener mit Aura schickt Lichtwellen über den Tisch, ein schlafender Diener steckt in dunklem Bernstein, und ein Held in Schattengestalt ist in violetten Rauch gehüllt.
+- Giftig und Inspiration haben eigene Zeichen. Ein Todesröcheln von einem Zauber (Geist der Ahnen, Seele des Waldes) zeigt jetzt ebenfalls den Schädel.
+- Die Kopie einer Echo-Karte auf der Hand ist blass und durchscheinend wie ein Geist. Solange du eine Karte mit Zwillingszauber hältst, steht an ihrem Platz eine durchscheinende Kopie, und die echte Kopie landet genau dort.
+- Zeigst du auf die Quest eines Helden, sehen beide Spieler ihren Fortschritt, bei der Quest des Schurken auch die meistgespielten Karten.
+- Ein Turnier kann zwei Bans haben; dann bringt jeder zwei Decks mehr mit. Der Würfel neben dem Turniernamen denkt sich einen Namen aus drei zufälligen englischen Wörtern aus, und die Startzeit lässt sich jetzt auch um eine Minute verschieben.
+
+### Geändert
+- Ein Wild-Deck ist von gemaltem Efeu umrankt, mit Blätterbüscheln in den Ecken und einem weichen Schatten. So sehen Deckzeilen, der Kopf des Deck-Editors, Vorlagen und die Decks auf einem Server und in Turnieren aus. Ist auf einem Server Standard gewählt, bleiben Wild-Decks sichtbar, aber ausgegraut, und der Hinweis sagt warum.
+- Karten haben etwas mehr Tiefe: eine kaum sichtbare Papierstruktur unter dem Text, ein leichtes Stoffgewebe auf der farbigen Fläche, der Name auf einem wie eine Schriftrolle entrollten Band und dünnere, abgeschrägte Rahmen um das Bild und die Karte. Texte und Zahlen lesen sich wie vorher, und ein Match mit Karten auf der Hand läuft sogar etwas schneller.
+- Alle Symbole der Oberfläche haben jetzt Tiefe und einen weichen Schatten. Rangsterne sind erhaben, ein leerer Stern sieht aus wie eine eingeschnittene Fassung. Spielmodi (Spielen und Arena, Frei und Gewertet, Standard und Wild) wählst du über Symbole mit Hinweisen, das gewählte hat einen goldenen Rand.
+- Karten, die sich jeden Zug auf der Hand verwandeln, zittern nicht mehr, sondern wiegen sich langsam unter einem schwachen Regenbogenschimmer. Mit „Weniger Effekte“ wird alles Neue auf dem Tisch ohne Animation gezeichnet.
+- Zauber- und Heldenfähigkeitstexte zeigen Schaden und Heilung so, wie sie wirklich ausfallen, mit Zauberschaden und Prophet Velen, zwischen Sternchen wie im Original.
+- Ein Diener, dem du den Angriff befiehlst, die gespielte Karte und die Heldenfähigkeit hören sofort auf zu leuchten, auch in Serverspielen. Ein Diener mit Eifer, der in diesem Zug nur Diener angreifen kann, leuchtet etwas heller grün.
+- Das Deck steht gerade in seinem Schlitz und wird mit jeder gezogenen Karte dünner. Kartenhinweise nennen die Erweiterung nicht mehr.
+
+### Behoben
+- Lebensentzug und Heiliges Feuer heilen im selben Moment, in dem sie Schaden verursachen. Gestaltwandel, Klaue und Biss geben Angriff und Rüstung gleichzeitig, und der Angriff des Helden erscheint nicht mehr vor dem Effekt.
+- Ein Charakter, der in seinem eigenen Zug eingefroren wird, wenn er nicht mehr angreifen konnte, bleibt auch seinen ganzen nächsten Zug eingefroren.
+- Der Formatknopf im Deck-Editor zeigt das Format des Decks. Die oberen Symbole im Spielmenü des Servers überdecken die Linie darunter nicht mehr, und fehlt einem Build WebRTC, steht der Grund unter „Spiel per Code“.
+
 ## [0.78.0] - 2026-12-03
 
 ### Hinzugefügt
