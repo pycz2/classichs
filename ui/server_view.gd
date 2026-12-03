@@ -1141,16 +1141,6 @@ static func portrait(ci: CanvasItem, r: Rect2, hero: String) -> void:
 	Frames.crest(ci, Vector2(r.get_center().x, r.position.y + 6), r.size.x * 0.62)
 
 
-## A star of the rank (filled or empty).
-static func star(ci: CanvasItem, c: Vector2, r: float, filled: bool) -> void:
-	var pts := PackedVector2Array()
-	for i in 10:
-		var a := -PI / 2 + PI * i / 5.0
-		pts.append(c + Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * 0.45))
-	ci.draw_colored_polygon(pts, Color("ffd75e") if filled else Color(0.1, 0.07, 0.04, 0.9))
-	Frames.ring(ci, pts, Color("8a6d2a") if filled else Color("6b5320"), 1.5)
-
-
 ## A deck box: the hero's portrait, the class crest and the deck's name on a plate.
 class DeckBox:
 	extends Button
@@ -1256,7 +1246,7 @@ class RankInfo:
 			return
 		var need := ServerView.stars_needed(n)
 		for i in need:
-			ServerView.star(self, Vector2(118 + i * 30, 62), 12, i < int(rank.get("stars", 0)))
+			Icons.paint(self, "star_full" if i < int(rank.get("stars", 0)) else "star_empty", Rect2(Vector2(104 + i * 30, 48), Vector2(28, 28)))
 
 
 ## The rank's emblem in a gold ring, from the active pack: a card's art, a picture, or the
