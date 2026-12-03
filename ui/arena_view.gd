@@ -57,7 +57,7 @@ func _ready() -> void:
 	var pst := Palette.box(Color(0.08, 0.06, 0.04, 0.85), 10, Color("6b5320"), 2)
 	pst.content_margin_left = 8
 	pst.content_margin_right = 8
-	panel.add_theme_stylebox_override("panel", pst)
+	panel.add_theme_stylebox_override("panel", Tactile.panel(pst))
 	add_child(panel)
 	var col := VBoxContainer.new()
 	panel.add_child(col)

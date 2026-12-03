@@ -180,17 +180,17 @@ static func _board_material(add: bool, strength: float) -> ShaderMaterial:
 
 ## A button's box in a state (normal, hover, pressed, hover_pressed, disabled) made tactile.
 static func button(base: StyleBox, state := "normal") -> StyleBox:
-	return Box.new(base, Box.BUTTON, state)
+	return base if base == null or base is StyleBoxEmpty or base is Box else Box.new(base, Box.BUTTON, state)
 
 
 ## A panel's box made tactile: a raised rim round a tray a little below it, a shadow under it.
 static func panel(base: StyleBox) -> StyleBox:
-	return Box.new(base, Box.PANEL)
+	return base if base == null or base is StyleBoxEmpty or base is Box else Box.new(base, Box.PANEL)
 
 
 ## A field's box (LineEdit, TextEdit) sunk into the surface.
 static func field(base: StyleBox) -> StyleBox:
-	return Box.new(base, Box.FIELD)
+	return base if base == null or base is StyleBoxEmpty or base is Box else Box.new(base, Box.FIELD)
 
 
 ## Makes a button's own boxes (set by its screen) tactile, each in its state.
@@ -264,8 +264,8 @@ class Box:
 		base.draw(ci, r)
 		match kind:
 			BUTTON:
+				_face(ci, r, 0.0, 0.7 if press else 1.0, press)
 				_edge(ci, r, 6.0, -1.0 if press else 1.0, 0.4, 0.5)
-				_face(ci, r, 6.0, 0.7 if press else 1.0, press)
 			PANEL:
 				var b := maxf(border, 1.0) + 1.5
 				_edge(ci, r, b / 2.0, 1.0, 0.3, 0.35)  # the rim, round in section: its outer slope lit at the top...

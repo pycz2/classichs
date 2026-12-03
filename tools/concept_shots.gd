@@ -156,6 +156,7 @@ func _versions() -> void:
 
 func _menu() -> void:
 	m.enter_game(_version())
+	await _wait(2.0)  # (a pack unpacked in the background may rebuild the menu once: its buttons fade in again)
 
 
 func _collection() -> void:
@@ -207,6 +208,8 @@ func _match_hover() -> void:
 	var fan := TableLayout.hand(v.g.players[0].hand.size(), true)
 	var f: Dictionary = fan[2]
 	move(f.pos + Vector2(CardView.SIZE.x * f.scale / 2.0, 60))
+	await _wait(0.8)
+	move(f.pos + Vector2(CardView.SIZE.x * f.scale / 2.0 + 20, 40))  # (the GUI's hover follows the next motion: it turns a little)
 
 
 func _match_target() -> void:

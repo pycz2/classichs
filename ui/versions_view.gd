@@ -154,6 +154,7 @@ func _toggle(kind: String, tip: String, node_name: String, on: bool, flip: Calla
 	if on:  # (lit, so the mode or filter on is plain to see)
 		for st in ["normal", "hover", "pressed", "hover_pressed"]:
 			b.add_theme_stylebox_override(st, Palette.box(Color(0.3, 0.22, 0.06, 0.96), 8, Palette.ATTACK, 2))
+		Tactile.dress(b)  # (raised, lit; the tactile look)
 	b.pressed.connect(flip)
 	return b
 
@@ -257,7 +258,7 @@ func _era_box(era: Dictionary, box: VBoxContainer) -> GridContainer:
 	var panel := PanelContainer.new()
 	panel.name = "EraBox_" + era.id
 	panel.clip_contents = true
-	panel.add_theme_stylebox_override("panel", Palette.box(Color(0.08, 0.06, 0.04, 0.9), 12, Color("6b5320"), 1))
+	panel.add_theme_stylebox_override("panel", Tactile.panel(Palette.box(Color(0.08, 0.06, 0.04, 0.9), 12, Color("6b5320"), 1)))
 	box.add_child(panel)
 	var pic := TextureRect.new()
 	pic.name = "EraPicture"
@@ -739,7 +740,7 @@ func _pair(e: Dictionary, at: Vector2) -> Control:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.position = at
 	p.size = Vector2(PAIR_W, PAIR_H - 12)
-	p.add_theme_stylebox_override("panel", Palette.box(Color(0.1, 0.07, 0.05, 0.85), 10, Color("6b5320"), 1))
+	p.add_theme_stylebox_override("panel", Tactile.panel(Palette.box(Color(0.1, 0.07, 0.05, 0.85), 10, Color("6b5320"), 1)))
 	var old := _card(e.a, a, e.fields)
 	old.name = "Old"
 	old.position = Vector2(8, 7)

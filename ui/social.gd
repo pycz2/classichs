@@ -170,6 +170,7 @@ func _ready() -> void:
 		st.content_margin_top = 10
 		st.content_margin_bottom = 10
 		_toast.add_theme_stylebox_override(k[0], st)
+	Tactile.dress(_toast)  # (raised, lit; the tactile look)
 	_toast.pressed.connect(func():
 		_toast.visible = false
 		if _toast_action.is_valid():
@@ -363,7 +364,7 @@ func _build_panel() -> void:
 	st.border_width_left = 0
 	st.border_width_top = 0
 	st.border_width_bottom = 0
-	_panel.add_theme_stylebox_override("panel", st)
+	_panel.add_theme_stylebox_override("panel", Tactile.panel(st))
 	_panel.visible = false
 	_root.add_child(_panel)
 	_head = Palette.label(tr("Friends"), 28, Palette.ATTACK)
@@ -507,6 +508,7 @@ func rebuild_panel() -> void:
 				st.content_margin_left = 34
 				st.content_margin_right = 10
 				w.add_theme_stylebox_override(k, st)
+			Tactile.dress(w)  # (raised, lit; the tactile look)
 			w.reset_size()
 			row.actions.reset_size()
 		else:
@@ -741,7 +743,7 @@ func _show_invite() -> void:
 	_root.add_child(dim)
 	_dialog = dim
 	var p := Panel.new()
-	p.add_theme_stylebox_override("panel", Palette.frame(Color(0.11, 0.075, 0.045, 0.96), 14, true))
+	p.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame(Color(0.11, 0.075, 0.045, 0.96), 14, true)))
 	p.position = Vector2(380, 200)
 	p.size = Vector2(520, 300)
 	dim.add_child(p)
@@ -1107,7 +1109,7 @@ class ChatWindow:
 		social = s
 		srv = sv
 		user = u
-		add_theme_stylebox_override("panel", Palette.frame(Color(0.1, 0.067, 0.04, 0.97), 12, true))
+		add_theme_stylebox_override("panel", Tactile.panel(Palette.frame(Color(0.1, 0.067, 0.04, 0.97), 12, true)))
 		_header.name = "Header"
 		_header.flat = true
 		_header.focus_mode = Control.FOCUS_NONE
@@ -1182,7 +1184,7 @@ class ChatWindow:
 			st.content_margin_right = 10
 			st.content_margin_top = 4
 			st.content_margin_bottom = 5
-			bubble.add_theme_stylebox_override("panel", st)
+			bubble.add_theme_stylebox_override("panel", Tactile.panel(st))
 			bubble.add_child(l)
 			var row := HBoxContainer.new()
 			row.alignment = BoxContainer.ALIGNMENT_END if mine else BoxContainer.ALIGNMENT_BEGIN

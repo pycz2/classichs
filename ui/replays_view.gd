@@ -138,7 +138,7 @@ func _row(s: Dictionary, on_watch: Callable, on_export: Callable, missing := "")
 	row.name = "Replay%d" % _list.get_child_count()
 	var st := Palette.box(Color(0.09, 0.06, 0.04, 0.92), 14, Color("6b5320"), 2)
 	st.set_content_margin_all(12)
-	row.add_theme_stylebox_override("panel", st)
+	row.add_theme_stylebox_override("panel", Tactile.panel(st))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 14)
 	row.add_child(h)
@@ -212,7 +212,7 @@ func _badge(winner: int, me: int) -> Control:
 	st.content_margin_right = 16
 	st.content_margin_top = 4
 	st.content_margin_bottom = 4
-	p.add_theme_stylebox_override("panel", st)
+	p.add_theme_stylebox_override("panel", Tactile.panel(st))
 	var l := Palette.label({"win": tr("Victory"), "loss": tr("Defeat"), "draw": tr("Draw")}[kind], 18, Color.WHITE)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.custom_minimum_size.x = 96

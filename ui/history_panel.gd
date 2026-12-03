@@ -10,7 +10,7 @@ var _title: Label
 
 
 func _ready() -> void:
-	add_theme_stylebox_override("panel", Palette.box(Palette.PANEL, 10, Color("c9a74a"), 2))
+	add_theme_stylebox_override("panel", Tactile.panel(Palette.box(Palette.PANEL, 10, Color("c9a74a"), 2)))
 	position = Vector2(150, 20)
 	size = Vector2(520, 560)
 	_title = Palette.label(tr("History"), 22, Palette.ATTACK)

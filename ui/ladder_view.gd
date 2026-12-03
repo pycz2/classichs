@@ -121,7 +121,7 @@ func _build() -> void:
 	var panel := Panel.new()
 	panel.position = Vector2(110, 192)
 	panel.size = Vector2(1060, 454)
-	panel.add_theme_stylebox_override("panel", Palette.frame())
+	panel.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame()))
 	_body.add_child(panel)
 	_body.add_child(_header())
 	var scroll := ScrollContainer.new()
@@ -257,7 +257,7 @@ func _row(r: Dictionary) -> Control:
 	st.content_margin_left = 12
 	st.content_margin_top = 2
 	st.content_margin_bottom = 2
-	row.add_theme_stylebox_override("panel", st)
+	row.add_theme_stylebox_override("panel", Tactile.panel(st))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 0)
 	row.add_child(h)

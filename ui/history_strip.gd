@@ -140,7 +140,7 @@ func _make_popup(it: Array, y: float) -> void:
 	popup.name = "HistoryPopup"
 	var style := Palette.box(Palette.PANEL, 10, _edge(it[1]), 2)
 	style.set_content_margin_all(10)
-	popup.add_theme_stylebox_override("panel", style)
+	popup.add_theme_stylebox_override("panel", Tactile.panel(style))
 	popup.top_level = true
 	popup.z_index = 95
 	popup.mouse_filter = Control.MOUSE_FILTER_IGNORE

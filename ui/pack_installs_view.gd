@@ -65,7 +65,7 @@ func _row(j: PackInstall) -> Dictionary:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := Palette.frame(Color(0.11, 0.075, 0.045, 0.92), 10)
 	style.set_content_margin_all(8)
-	row.add_theme_stylebox_override("panel", style)
+	row.add_theme_stylebox_override("panel", Tactile.panel(style))
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 2)

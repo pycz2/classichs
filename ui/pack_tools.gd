@@ -78,7 +78,7 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	panel.position = LIST.position
 	panel.size = LIST.size
-	panel.add_theme_stylebox_override("panel", Palette.frame())
+	panel.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame()))
 	add_child(panel)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

@@ -162,7 +162,7 @@ func _panel(at: Vector2, sz: Vector2, parent: Control = _body) -> Panel:
 	var p := Panel.new()
 	p.position = at
 	p.size = sz
-	p.add_theme_stylebox_override("panel", Palette.frame())
+	p.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame()))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(p)
 	return p
@@ -385,7 +385,7 @@ func _build_lobby() -> void:
 	st.border_width_bottom = 3
 	st.shadow_color = Color(0, 0, 0, 0.5)
 	st.shadow_size = 8
-	bar.add_theme_stylebox_override("panel", st)
+	bar.add_theme_stylebox_override("panel", Tactile.panel(st))
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.add_child(bar)
 	var tw := 184.0

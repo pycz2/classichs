@@ -156,7 +156,7 @@ func _build() -> void:
 	p.name = "MatchPanel"
 	p.position = Vector2(160, 40)
 	p.size = Vector2(960, 640)
-	p.add_theme_stylebox_override("panel", Palette.frame(Color(0.11, 0.075, 0.045, 0.96), 14, true))
+	p.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame(Color(0.11, 0.075, 0.045, 0.96), 14, true)))
 	_root.add_child(p)
 	var title := Palette.label(str(cur.get("name", tr("Tournament"))), 20, Palette.MUTED)
 	title.position = Vector2(30, 18)
@@ -243,6 +243,7 @@ func _build_chip() -> void:
 		sb.content_margin_top = 6
 		sb.content_margin_bottom = 6
 		_chip.add_theme_stylebox_override(st, sb)
+	Tactile.dress(_chip)  # (raised, lit; the tactile look)
 	_chip.icon = ImageTexture.create_from_image(Image.create(30, 30, false, Image.FORMAT_RGBA8))  # (room for the cup)
 	var cup := TournamentsView.Trophy.new()
 	cup.position = Vector2(8, 6)
@@ -291,7 +292,7 @@ func _magic(from: Rect2, to: Rect2, closing: bool) -> void:
 	var ghost := Panel.new()
 	ghost.name = "Ghost"
 	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ghost.add_theme_stylebox_override("panel", Palette.frame())
+	ghost.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame()))
 	ghost.position = from.position
 	ghost.size = from.size
 	_root.add_child(ghost)

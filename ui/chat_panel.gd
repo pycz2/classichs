@@ -34,7 +34,7 @@ var sending := false  # a message sent, its push not back yet (the server's erro
 
 func _init() -> void:
 	name = "Chat"
-	add_theme_stylebox_override("panel", Palette.frame(Color(0.09, 0.065, 0.04, 0.94), 12))
+	add_theme_stylebox_override("panel", Tactile.panel(Palette.frame(Color(0.09, 0.065, 0.04, 0.94), 12)))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	add_child(v)

@@ -72,7 +72,7 @@ func _ready() -> void:
 	add_child(back_b)
 	_panel.position = RIGHT.position
 	_panel.size = RIGHT.size
-	_panel.add_theme_stylebox_override("panel", Palette.box(Palette.PANEL, 12, Color("6b5320"), 2))
+	_panel.add_theme_stylebox_override("panel", Tactile.panel(Palette.box(Palette.PANEL, 12, Color("6b5320"), 2)))
 	add_child(_panel)
 	var inner := Rect2(RIGHT.position + Vector2(12, 12), RIGHT.size - Vector2(24, 24))
 	# the list of decks
@@ -202,7 +202,7 @@ func _show_mode() -> void:
 	_edit_box.visible = editing != null
 	var cls := editing.card_class() if editing else ""
 	var edge := Palette.of_class(cls) if editing else Color("6b5320")
-	_panel.add_theme_stylebox_override("panel", Palette.box(Palette.PANEL, 12, edge, 3 if editing else 2))
+	_panel.add_theme_stylebox_override("panel", Tactile.panel(Palette.box(Palette.PANEL, 12, edge, 3 if editing else 2)))
 
 
 ## Saves the decks; changed: the deck that changed (a server game: sent to the server).
@@ -526,7 +526,7 @@ func _popup(title: String) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", Palette.frame(Color(0.11, 0.075, 0.045, 1.0)))
+	panel.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame(Color(0.11, 0.075, 0.045, 1.0))))
 	center.add_child(panel)
 	panel.add_child(box)
 	var head := Palette.label(title, 26, Palette.ATTACK)
@@ -610,6 +610,7 @@ func _template_row(t: Dictionary) -> Control:
 	b.add_theme_stylebox_override("normal", Palette.box(Color(0.08, 0.06, 0.04), 10, Color("6b5320"), 1))
 	b.add_theme_stylebox_override("hover", Palette.box(Color(0.16, 0.11, 0.06), 10, Color("c9a74a"), 2))
 	b.add_theme_stylebox_override("pressed", Palette.box(Color(0.16, 0.11, 0.06), 10, Color("c9a74a"), 2))
+	Tactile.dress(b)  # (raised, lit; the tactile look)
 	b.pressed.connect(func():
 		_close()
 		new_from(t))

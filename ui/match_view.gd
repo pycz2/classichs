@@ -375,6 +375,7 @@ func _build_watch_bar() -> void:
 	eye_b.focus_mode = Control.FOCUS_NONE
 	for st in ["normal", "hover", "pressed"]:
 		eye_b.add_theme_stylebox_override(st, Palette.box(Color(0.1, 0.07, 0.05, 0.9 if st == "normal" else 1.0), 20, Color("c9a74a") if st != "normal" else Color("6b5320"), 2))
+	Tactile.dress(eye_b)  # (raised, lit; the tactile look)
 	Icons.attach(eye_b, "eye", 28)
 	add_child(eye_b)
 	var bar := PanelContainer.new()
@@ -390,7 +391,7 @@ func _build_watch_bar() -> void:
 	st.content_margin_right = 18
 	st.content_margin_top = 1
 	st.content_margin_bottom = 1
-	bar.add_theme_stylebox_override("panel", st)
+	bar.add_theme_stylebox_override("panel", Tactile.panel(st))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -915,6 +916,7 @@ func _build_menu() -> void:
 	deck.focus_mode = Control.FOCUS_NONE
 	for st in ["normal", "hover", "pressed"]:
 		deck.add_theme_stylebox_override(st, Palette.box(Color(0.1, 0.07, 0.05, 0.9 if st == "normal" else 1.0), 20, Color("c9a74a") if st != "normal" else Color("6b5320"), 2))
+	Tactile.dress(deck)  # (raised, lit; the tactile look)
 	deck.pressed.connect(func():
 		Settings.data.tracker = not Settings.data.tracker
 		Settings.save()
@@ -926,7 +928,7 @@ func _build_menu() -> void:
 	_menu.name = "GameMenu"
 	_menu.z_index = 100
 	_menu.visible = false
-	_menu.add_theme_stylebox_override("panel", Palette.box(Color(0.1, 0.07, 0.05, 0.95), 10, Color("c9a74a"), 2))
+	_menu.add_theme_stylebox_override("panel", Tactile.panel(Palette.box(Color(0.1, 0.07, 0.05, 0.95), 10, Color("c9a74a"), 2)))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	_menu.add_child(box)
@@ -964,6 +966,7 @@ func _build_emote_wheel() -> void:
 		b.position = OWN_HERO + spots[i]
 		b.add_theme_stylebox_override("normal", Palette.box(Color("f4ead5"), 20, Color("2a2118"), 3))
 		b.add_theme_stylebox_override("hover", Palette.box(Color("fff8e8"), 20, Color("c9a74a"), 3))
+		Tactile.dress(b)  # (raised, lit; the tactile look)
 		b.add_theme_color_override("font_color", Color("2a2118"))
 		b.add_theme_color_override("font_hover_color", Color("2a2118"))
 		var e: String = ids[i]
@@ -3904,7 +3907,7 @@ class _Bubble:
 		st.shadow_color = Color(0, 0, 0, 0.35)
 		st.shadow_size = 6
 		st.shadow_offset = Vector2(2, 4)
-		add_theme_stylebox_override("panel", st)
+		add_theme_stylebox_override("panel", Tactile.panel(st))
 
 	func _draw() -> void:  # the tail, drawn over the panel's right edge
 		var y := size.y * 0.62
@@ -4068,7 +4071,7 @@ func _open_overlay(title: String, framed := false) -> VBoxContainer:
 		var panel := PanelContainer.new()
 		var frame := Palette.frame()
 		frame.set_content_margin_all(28)
-		panel.add_theme_stylebox_override("panel", frame)
+		panel.add_theme_stylebox_override("panel", Tactile.panel(frame))
 		panel.add_child(box)
 		center.add_child(panel)
 		_overlay.add_child(center)

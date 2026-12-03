@@ -33,7 +33,7 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	var style := Palette.box(Palette.TABLE, 12)
 	style.set_content_margin_all(20)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", Tactile.panel(style))
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panel.offset_left = 160
 	panel.offset_right = -160

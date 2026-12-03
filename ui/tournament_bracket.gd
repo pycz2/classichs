@@ -351,7 +351,7 @@ func _build_cross() -> void:
 				pair[k] = []
 			pair[k].append(m)
 	var back := PanelContainer.new()
-	back.add_theme_stylebox_override("panel", Palette.frame(Color(0.08, 0.055, 0.035, 0.9), 12))
+	back.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame(Color(0.08, 0.055, 0.035, 0.9), 12)))
 	add_child(back)
 	var grid := GridContainer.new()
 	grid.name = "Cross"
@@ -420,6 +420,7 @@ func _cell_button(m: Dictionary, who: String) -> Button:
 	for k in ["normal", "hover", "pressed", "focus"]:
 		var st := Palette.raw_box(fill.lightened(0.12) if k == "hover" else fill, 8, col.darkened(0.15), 2)
 		b.add_theme_stylebox_override(k, st)
+	Tactile.dress(b)  # (raised, lit; the tactile look)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, col.lightened(0.35) if is_done(m) and w != "" else col)
 	b.pressed.connect(func(): match_pressed.emit(m))
@@ -538,7 +539,7 @@ func _build_teams() -> void:
 		by_pair[p[1] + "|" + p[0]] = m
 	var back := PanelContainer.new()
 	back.position = Vector2(8, y + 24)
-	back.add_theme_stylebox_override("panel", Palette.frame(Color(0.08, 0.055, 0.035, 0.9), 12))
+	back.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame(Color(0.08, 0.055, 0.035, 0.9), 12)))
 	add_child(back)
 	var grid := GridContainer.new()
 	grid.name = "TeamGrid"
