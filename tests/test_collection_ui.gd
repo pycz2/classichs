@@ -40,6 +40,59 @@ func test_browse_pages_tabs_cost_and_search() -> void:
 	c.free()
 
 
+## The search finds cards by tribe and keyword too, by their names in the interface's language and in English, in any
+## case, without accents, by a part of a word.
+func test_search_by_tribe_and_keyword() -> void:
+	var c := CollectionView.new()
+	root().add_child(c)
+	c.set_tab("NEUTRAL")
+	var old := TranslationServer.get_locale()
+	var finds := func(q: String, id: String) -> bool:
+		c.query = q
+		return c.filtered().has(id)
+	for lang in ["en", "ru"]:
+		TranslationServer.set_locale(lang)
+		for q in ["murloc", "MURL", "múrloc"] + (["Мурлок", "мурл"] if lang == "ru" else []):
+			check(finds.call(q, "VAN_CS2_168"), "%s: \"%s\" finds Murloc Raider" % [lang, q])
+		for q in ["taunt", "Tau"] + (["Провокация", "провок"] if lang == "ru" else []):
+			check(finds.call(q, "VAN_CS2_179"), "%s: \"%s\" finds a Taunt minion" % [lang, q])
+		check(finds.call("deathr", "VAN_EX1_556"), lang + ": a Deathrattle minion by a part of the word")
+		check(not finds.call("taunt", "VAN_CS2_182"), lang + ": not a minion without Taunt")
+		check(finds.call("yeti", "VAN_CS2_182"), lang + ": still by the name")
+	TranslationServer.set_locale("en")
+	check(not finds.call("Мурлок", "VAN_CS2_168"), "en: not by another language's name")
+	TranslationServer.set_locale(old)
+	c.free()
+
+
+## A deck row with preview: the card big beside it (and its tips) while hovered or held (a long press), gone after.
+func test_a_deck_row_previews_its_card() -> void:
+	var t := DeckTiles.DeckTile.new("VAN_EX1_556", 1)
+	t.preview = true
+	t.position = Vector2(960, 200)
+	t.size = Vector2(280, 34)
+	root().add_child(t)
+	t.notification(Control.NOTIFICATION_MOUSE_ENTER)
+	var big := t._big  # (its own: another test's may still be going)
+	check(big != null and big.get_parent() == t.get_viewport(), "hovered: the card big, over everything")
+	if big:
+		var cv: CardView = big.find_children("*", "CardView", true, false)[0]
+		eq(cv.card_id, "VAN_EX1_556", "that card")
+		check(cv.get_global_rect().end.x <= t.get_global_rect().position.x, "left of a row at the right")
+		check(big.find_children("*", "KeywordTips", true, false).size() > 0, "with its tips (Deathrattle)")
+	t.notification(Control.NOTIFICATION_MOUSE_EXIT)
+	check(big == null or big.is_queued_for_deletion(), "gone when the mouse leaves")
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	t._gui_input(press)
+	t.long_press()
+	big = t._big
+	check(big != null and is_instance_valid(big), "a long press shows it too")
+	t.free()
+	check(not is_instance_valid(big) or big.is_queued_for_deletion(), "and it goes with the row")
+
+
 func test_builder_add_limits_and_remove() -> void:
 	_store_reset()
 	var v := DeckListView.new()

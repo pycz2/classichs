@@ -50,6 +50,16 @@ var _own: ShaderMaterial
 static var _shade := StyleBoxFlat.new()
 
 
+## The card's shadow and glow, on a layer behind it (show_behind_parent, with the card's material): a playable card's
+## glow pulses every frame without drawing the whole card again.
+var _halo := _Halo.new()
+
+
+func _init() -> void:
+	super()
+	add_child(_halo, false, INTERNAL_MODE_FRONT)
+
+
 static func make(id: String, scale_factor := 1.0) -> CardView:
 	var v := CardView.new()
 	v.card_id = id
@@ -151,6 +161,7 @@ func _set_ghost(on: bool) -> void:
 	if on == (ghost != null):
 		return
 	self_modulate = GHOST_TINT if on else Color.WHITE
+	_halo.self_modulate = self_modulate  # (its shadow and glow as see-through as the card)
 	if not on:
 		ghost.queue_free()
 		ghost = null
@@ -224,13 +235,8 @@ func _draw() -> void:
 	var other := pack != null and pack != Packs.active()
 	if other:
 		CardDb.begin(pack)
-	var k := 1.0 + (bump("card") - 1.0) * 0.18  # changed in a hand (pop("card")): it grows a little and back, from its bottom
-	var lean := sway()
-	var bob := Vector2(0, 0.8 * sin(_t * TAU * 0.4 + 1.2)) if shifting and face_up and Tactile.fx() else Vector2.ZERO
-	var moved := k != 1.0 or lean != 0.0 or bob != Vector2.ZERO
-	if moved:  # (about its bottom's middle)
-		var foot := Vector2(size.x / 2.0, size.y)
-		draw_set_transform(foot - (foot * k).rotated(lean) + bob, lean, Vector2(k, k))
+	var moved := _move(self)
+	_halo.queue_redraw()
 	_draw_card()
 	if shifting and face_up and not Tactile.fx():
 		_draw_shimmer()
@@ -240,6 +246,19 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 	if other:
 		CardDb.end()
+
+
+## Grows it a little and back when it changed in a hand (pop("card")), a shifting card sways and bobs: the transform
+## on ci (the card or its glow's layer), about its bottom's middle. Whether it moved.
+func _move(ci: CanvasItem) -> bool:
+	var k := 1.0 + (bump("card") - 1.0) * 0.18
+	var lean := sway()
+	var bob := Vector2(0, 0.8 * sin(_t * TAU * 0.4 + 1.2)) if shifting and face_up and Tactile.fx() else Vector2.ZERO
+	if k == 1.0 and lean == 0.0 and bob == Vector2.ZERO:
+		return false
+	var foot := Vector2(size.x / 2.0, size.y)
+	ci.draw_set_transform(foot - (foot * k).rotated(lean) + bob, lean, Vector2(k, k))
+	return true
 
 
 func _process(delta: float) -> void:
@@ -302,24 +321,50 @@ func _draw_upgrade() -> void:
 			draw_circle(c - Vector2(1.3, 1.3) * k, r * 0.35, Color(1, 1, 1, 0.8))
 
 
-func _draw_card() -> void:
+func _pulse() -> void:
+	_halo.queue_redraw()
+
+
+## On the layer behind the card (ci): its soft shadow on the table, a little farther when it is lifted, and its glow;
+## moved with the card.
+func _draw_under(ci: CanvasItem) -> void:
 	var k := size.x / SIZE.x
 	var r := Rect2(Vector2.ZERO, size)
-	var sh := Tactile.card_shadow(_lift, k)  # its soft shadow on the table, a little farther when it is lifted
+	_move(ci)
+	var sh := Tactile.card_shadow(_lift, k)
 	_shade.bg_color = Color(0, 0, 0, 0)
 	_shade.shadow_color = Color(0, 0, 0, sh.alpha)
 	_shade.shadow_size = int(sh.blur)
 	_shade.shadow_offset = sh.offset
 	_shade.set_corner_radius_all(int(11 * k))
-	draw_style_box(_shade, r.grow(-2.0 * k))
-	_draw_glow(r, int(12 * k))
+	ci.draw_style_box(_shade, r.grow(-2.0 * k))
+	_draw_glow(r, int(12 * k), ci)
+
+
+class _Halo:
+	extends Control
+
+	func _init() -> void:
+		name = "Halo"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		show_behind_parent = true
+		use_parent_material = true
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+
+	func _draw() -> void:
+		(get_parent() as CardView)._draw_under(self)
+
+
+func _draw_card() -> void:
+	var k := size.x / SIZE.x
+	var r := Rect2(Vector2.ZERO, size)
 	if not face_up or card_id == "":
 		DeckPile.draw_back(self, r)
 		return
 	var c := CardDb.card(card_id)
 	var type: String = c.get("type", "MINION")
 	var frame := Palette.of_class(c.get("cardClass", "NEUTRAL"))
-	draw_style_box(Palette.raw_box(frame.darkened(0.25), int(12 * k), Frames.GOLD.darkened(0.2), int(3 * k)), r)
+	draw_style_box(Palette.raw_box(frame.darkened(0.25), int(12 * k), Frames.GOLD.darkened(0.2), maxi(1, roundi(2 * k))), r)
 	var classes: Array = c.get("classes", [])
 	if classes.size() > 1:  # a multi-class card: its frame in the colours of its classes, side by side
 		var band := r.grow(-3 * k)
@@ -335,14 +380,19 @@ func _draw_card() -> void:
 			sb.corner_radius_bottom_right = rad if i == classes.size() - 1 else 0
 			draw_style_box(sb, part)
 	draw_style_box(Palette.raw_box(frame.darkened(0.55), int(8 * k)), r.grow(-6 * k))
+	# the tactile card: a faint cloth over its body, its frame a little raised round a sunk middle
+	draw_texture_rect(Frames.cloth(), r, false, Color(1, 1, 1, 0.055))
+	Frames.bevel(self, r.grow(-2 * k), int(10 * k), 1.0 * k, 0.3, 0.35)
+	Frames.bevel(self, r.grow(-6 * k), int(8 * k), 1.0 * k, 0.18, 0.4, true)
 	var shape: String = {"MINION": "oval", "WEAPON": "circle", "SPELL": "arch", "HERO_POWER": "circle", "HERO": "arch"}.get(type, "arch")
 	var art := {"oval": Rect2(Vector2(22, 8), Vector2(76, 84)), "circle": Rect2(Vector2(25, 10), Vector2(70, 70)),
 		"arch": Rect2(Vector2(14, 10), Vector2(92, 76))}[shape] as Rect2
 	art = Rect2(art.position * k, art.size * k)
 	var outline := Art.outline(shape, art)
-	draw_colored_polygon(Art.outline(shape, art.grow(3 * k)), Frames.GOLD.darkened(0.35))
+	draw_colored_polygon(Art.outline(shape, art.grow(2 * k)), Frames.GOLD.darkened(0.35))
 	Art.paint_in(self, art, art_id if art_id != "" else card_id, shape)
-	Frames.ring(self, outline, Frames.GOLD.darkened(0.1), 2 * k)
+	Frames.moulding(self, Art.outline(shape, art.grow(1 * k)), art.get_center(), Frames.GOLD.darkened(0.1), 1.7 * k)  # fine, bevelled
+	Frames.ring(self, outline, Color(0, 0, 0, 0.45), 0.7 * k)  # where the picture sinks in
 	if type == "HERO":  # a hero card (Knights of the Frozen Throne): a portrait in a double steel-and-gold rim
 		Frames.ring(self, Art.outline(shape, art.grow(3 * k)), Color("aeb8c2"), 2.5 * k)
 		Frames.ring(self, Art.outline(shape, art.grow(5 * k)), Frames.GOLD, 1.5 * k)
@@ -350,12 +400,13 @@ func _draw_card() -> void:
 		Frames.crest(self, Vector2(60, 5) * k, 104 * k)  # along the card's top edge
 	# text box (parchment) and the name banner across it
 	draw_style_box(Palette.raw_box(Color("efe0bd"), int(6 * k), Color("8a6d3b"), int(2 * k)), Rect2(Vector2(9, 100) * k, Vector2(102, 60) * k))
+	draw_texture_rect(Frames.paper(), Rect2(Vector2(10, 101) * k, Vector2(100, 58) * k), false, Color(0.95, 0.85, 0.7, 0.08))  # its paper
 	var mark := Packs.set_mark(CardText.set_key(card_id))
 	if mark:  # the card's set, faint behind its text (the packs after Classic)
 		draw_texture_rect(mark, Rect2(Vector2(42, 114) * k, Vector2(36, 36) * k), false, SET_MARK)
 	var bend := 4.0 * k if type == "MINION" else 0.0
 	var banner := PackedVector2Array([Vector2(4, 86) * k, Vector2(60 * k, 86 * k - bend), Vector2(116, 86) * k, Vector2(116, 102) * k, Vector2(60 * k, 102 * k - bend), Vector2(4, 102) * k])
-	draw_colored_polygon(banner, frame.darkened(0.15))
+	Frames.ribbon(self, banner, frame.darkened(0.15), k)
 	if classes.size() > 1:  # the name banner in the classes' colours too
 		var w := 112.0 * k / classes.size()
 		for i in classes.size():
@@ -363,7 +414,7 @@ func _draw_card() -> void:
 			var slab := PackedVector2Array([Vector2(x0, 0), Vector2(x0 + w, 0), Vector2(x0 + w, size.y), Vector2(x0, size.y)])
 			for part in Geometry2D.intersect_polygons(banner, slab):
 				draw_colored_polygon(part, Palette.of_class(classes[i]).darkened(0.3))
-	Frames.ring(self, banner, Color("2a2118"), 1.5 * k)
+	Frames.ring(self, banner, Color("2a2118"), 1.2 * k)
 	Frames.rarity(self, Vector2(60, 104.5) * k - Vector2(0, bend), c.get("rarity", ""), 4.5 * k)  # under the name, at the banner's edge
 	_draw_words(k)
 	if silenced:  # a red cross over the text box, drawn like two brush strokes with a dark edge

@@ -101,11 +101,12 @@ func outer_mark() -> Color:
 	return Color(Palette.OPPONENT, 0.55) if opp_mark and glow.a > 0.0 else Color.TRANSPARENT
 
 
-func _draw_glow(rect: Rect2, radius: int) -> void:
+func _draw_glow(rect: Rect2, radius: int, on: CanvasItem = null) -> void:
+	var ci: CanvasItem = on if on else self
 	if outer_mark().a > 0.0:  # under the own glow: the glows are filled shapes
-		soft_glow(self, func(g: float) -> PackedVector2Array: return PackedVector2Array(), outer_mark(), rect.grow(MARK_OUT), radius + int(MARK_OUT))
+		soft_glow(ci, func(g: float) -> PackedVector2Array: return PackedVector2Array(), outer_mark(), rect.grow(MARK_OUT), radius + int(MARK_OUT))
 	if shown_glow().a > 0.0:
-		soft_glow(self, func(g: float) -> PackedVector2Array: return PackedVector2Array(), shown_glow(), rect, radius)
+		soft_glow(ci, func(g: float) -> PackedVector2Array: return PackedVector2Array(), shown_glow(), rect, radius)
 
 
 ## A soft light around a shape, not a line: layers of the shape grown wider and
@@ -201,6 +202,11 @@ func flash(col := Color(1.0, 0.9, 0.45)) -> void:
 
 
 ## How big a number draws now (1.0 when it is not popping).
+## The glow pulses: draws it again (a card draws only its glow's layer).
+func _pulse() -> void:
+	queue_redraw()
+
+
 func bump(stat: String) -> float:
 	var p: float = _pops.get(stat, 0.0)
 	return 1.0 + 0.55 * sin(PI * (1.0 - p)) if p > 0.0 else 1.0
@@ -208,7 +214,7 @@ func bump(stat: String) -> float:
 
 func _process(delta: float) -> void:
 	if glow.a > 0.0 or _flash > 0.0:
-		queue_redraw()  # the glow pulses
+		_pulse()
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash - delta / maxf(0.01, Anim.d(0.7)))
 	if _pops.is_empty():

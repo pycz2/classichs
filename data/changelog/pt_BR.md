@@ -4,6 +4,31 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões: 
 
 ## [Unreleased]
 
+## [0.78.1] - 2026-12-03
+
+### Adicionado
+- A busca da Coleção e do editor de baralho também encontra cards por raça e por palavra-chave. Por exemplo, "murloc" mostra todos os murlocs e "provocar" todos os cards com Provocar. Os nomes valem no idioma do jogo e em inglês, maiúsculas e acentos não importam, e basta parte da palavra ("murl", "deathr").
+- Na Arena, um card da lista do baralho pode ser visto grande com suas dicas: passe o ponteiro sobre ele ou, no celular, segure o dedo nele. Funciona na Arena local e em um servidor.
+- Escudo Divino agora é uma suave cúpula dourada sobre o lacaio; quando um golpe tira o escudo, a cúpula brilha e se desfaz. Imune envolve um lacaio ou herói num anel prateado e azul com runas. Um lacaio ferido com Enfurecer brilha em vermelho por dentro, um lacaio com aura espalha ondas de luz pela mesa, um lacaio adormecido fica selado em âmbar escuro e um herói em Forma de Sombra fica envolto em fumaça violeta.
+- Venenoso e Inspirar têm marcas próprias. Um Último Suspiro dado por um feitiço (Espírito Ancestral, Alma da Floresta) agora também mostra a caveira.
+- A cópia de um card com Eco na mão fica pálida e translúcida, como um fantasma. Enquanto você segura um card com Feitiço Duplo, uma cópia translúcida fica no lugar dele na mão, e a cópia de verdade aparece exatamente ali.
+- Ao passar o ponteiro sobre a Missão de um herói, os dois jogadores veem o progresso dela e, na Missão do ladino, também os cards mais jogados.
+- Um torneio pode ter dois banimentos, e então cada um traz dois baralhos a mais. O dado ao lado do nome do torneio inventa um nome com três palavras inglesas aleatórias, e o horário de início agora também anda de um em um minuto.
+
+### Alterado
+- Um baralho Livre fica envolto em hera pintada, com cachos de folhas nos cantos e uma sombra suave. Assim aparecem as linhas de baralho, o topo do editor, os modelos e os baralhos no servidor e nos torneios. No servidor, enquanto Padrão está escolhido, os baralhos Livres continuam visíveis, mas cinza, e a dica diz por quê.
+- Os cards ganharam um pouco mais de relevo: uma textura de papel quase invisível sob o texto, uma trama leve de tecido sobre o fundo colorido, o nome numa fita desenrolada como um pergaminho e molduras mais finas e chanfradas em volta da imagem e do card. Textos e números se leem como antes, e uma partida com cards na mão até roda um pouco mais rápido.
+- Todos os ícones da interface agora têm relevo e uma sombra suave. As estrelas de rank são em relevo, e uma estrela vazia parece um encaixe entalhado. Os modos de jogo (Jogar e Arena, Casual e Ranqueada, Padrão e Livre) são escolhidos por ícones com dica, e o escolhido tem contorno dourado.
+- Os cards que se transformam a cada turno na mão não tremem mais e balançam devagar sob um leve brilho furta-cor. Com "Efeitos reduzidos", todos os novos efeitos da mesa são desenhados sem animação.
+- O texto dos feitiços e do Poder Heroico mostra o dano e a cura como realmente serão, contando Dano Mágico e Profeta Velen, entre asteriscos como no original.
+- Um lacaio que você manda atacar, o card jogado e o Poder Heroico param de brilhar na hora, também em partidas no servidor. Um lacaio com Rapidez que neste turno só pode atacar lacaios brilha num verde um pouco mais claro.
+- O baralho fica em pé, reto, na sua fenda e afina a cada card comprado. As janelas dos cards não citam mais a expansão.
+
+### Corrigido
+- Roubar Vida e Fogo Sagrado curam no mesmo instante em que causam dano. Metamorfose, Garra e Morder dão ataque e armadura juntos, e o ataque do herói não aparece mais antes do efeito.
+- Um personagem congelado no próprio turno, quando já não podia atacar, continua congelado durante todo o turno seguinte.
+- O botão de formato do editor de baralho mostra o formato do baralho. Os ícones do topo do menu de jogo no servidor não cobrem mais a linha abaixo, e se uma versão não tem WebRTC, o motivo aparece sob "Partida por código".
+
 ## [0.78.0] - 2026-12-03
 
 ### Adicionado

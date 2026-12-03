@@ -181,3 +181,143 @@ static func ring(ci: CanvasItem, pts: PackedVector2Array, col: Color, w: float) 
 	var closed := pts.duplicate()
 	closed.append(pts[0])
 	ci.draw_polyline(closed, col, w, true)
+
+
+# --- the tactile card (0.78.1): paper, cloth, a bevelled moulding, an unrolled ribbon -------------------------------
+
+const LIGHT := Vector2(-0.6, -0.8)  # towards the lamp: the upper left
+static var _paper: Texture2D
+static var _cloth: Texture2D
+
+
+## The text box's paper: a faint mottled grain, made once (seamless noise), rounded like the box. Draw it over the
+## box with a low alpha.
+static func paper() -> Texture2D:
+	if _paper == null:
+		var n := FastNoiseLite.new()
+		n.seed = 7
+		n.frequency = 0.09
+		n.fractal_octaves = 4
+		var fine := FastNoiseLite.new()
+		fine.seed = 11
+		fine.frequency = 0.5
+		_paper = _grain(Vector2i(153, 90), 9.0, func(x: int, y: int) -> float:
+			return 0.65 * n.get_noise_2d(x, y) + 0.35 * fine.get_noise_2d(x, y))
+	return _paper
+
+
+## The card's cloth: a faint weave (threads over and under, 3 card px apart) with a little noise, made once, rounded
+## like the card. Draw it over the card's body with a low alpha.
+static func cloth() -> Texture2D:
+	if _cloth == null:
+		var n := FastNoiseLite.new()
+		n.seed = 3
+		n.frequency = 0.12
+		_cloth = _grain(Vector2i(CardView.SIZE), 12.0, func(x: int, y: int) -> float:
+			var over := (int(x / 3.0) + int(y / 3.0)) % 2 == 0  # which thread lies on top here
+			var thread := absf(sin((y if over else x) * PI / 3.0))  # its round section: lit in the middle
+			return 0.7 * (thread - 0.6) + 0.3 * n.get_noise_2d(x, y))
+	return _cloth
+
+
+## A texture of size from v(x, y) (about -1..1): white where above 0, black below, its alpha how far; rounded corners
+## of `radius` px (none outside them).
+static func _grain(size: Vector2i, radius: float, v: Callable) -> Texture2D:
+	var data := PackedByteArray()
+	data.resize(size.x * size.y * 2)
+	var inner := Rect2(Vector2.ONE * radius, Vector2(size) - Vector2.ONE * radius * 2.0)
+	for y in size.y:
+		for x in size.x:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var edge := clampf(radius + 0.5 - p.distance_to(p.clamp(inner.position, inner.end)), 0.0, 1.0)
+			var a: float = v.call(x, y)
+			data[(y * size.x + x) * 2] = 255 if a > 0.0 else 0
+			data[(y * size.x + x) * 2 + 1] = int(clampf(absf(a) * 1.6, 0.0, 1.0) * edge * 255.0)
+	return ImageTexture.create_from_image(Image.create_from_data(size.x, size.y, false, Image.FORMAT_LA8, data))
+
+
+## A fine moulding along a closed outline (around c): lit where it faces the lamp, shaded where it faces away; a
+## dark hairline inside it where the picture sinks.
+static func moulding(ci: CanvasItem, pts: PackedVector2Array, c: Vector2, base: Color, w: float) -> void:
+	var key := [pts.size(), pts[0] - c, base]  # (the same shape and size: the same colours; kept)
+	if not _lit_cols.has(key):
+		var cols := PackedColorArray()
+		for p in pts:
+			var t := (p - c).normalized().dot(LIGHT.normalized())
+			cols.append(base.lightened(0.45 * t) if t > 0.0 else base.darkened(-0.5 * t))
+		cols.append(cols[0])
+		_lit_cols[key] = cols
+	var closed := pts.duplicate()
+	closed.append(pts[0])
+	ci.draw_polyline_colors(closed, _lit_cols[key], w, true)
+
+
+static var _lit_cols := {}
+static var _bevels := {}
+
+
+## A raised edge round a rounded rect: a light line on its upper and left sides, a dark one on its lower and right
+## (sunk: the other way round, a step down into it).
+static func bevel(ci: CanvasItem, r: Rect2, radius: int, w: float, light := 0.35, dark := 0.35, sunk := false) -> void:
+	var key := [radius, maxi(1, roundi(w)), light, dark, sunk]
+	if not _bevels.has(key):
+		_bevels[key] = _bevel_boxes(radius, w, light, dark, sunk)
+	for box in _bevels[key]:
+		ci.draw_style_box(box, r)
+
+
+static func _bevel_boxes(radius: int, w: float, light: float, dark: float, sunk: bool) -> Array:
+	var lit := StyleBoxFlat.new()
+	lit.draw_center = false
+	lit.set_corner_radius_all(radius)
+	lit.border_color = Color(0, 0, 0, dark) if sunk else Color(1, 0.97, 0.88, light)
+	lit.border_width_top = maxi(1, roundi(w))
+	lit.border_width_left = maxi(1, roundi(w))
+	var shade := lit.duplicate() as StyleBoxFlat
+	shade.border_color = Color(1, 0.97, 0.88, light) if sunk else Color(0, 0, 0, dark)
+	shade.border_width_top = 0
+	shade.border_width_left = 0
+	shade.border_width_bottom = maxi(1, roundi(w))
+	shade.border_width_right = maxi(1, roundi(w))
+	return [lit, shade]
+
+
+## The name banner as an unrolled ribbon (its outline: the top edge left to right, then the bottom edge right to
+## left, 3 points each): a soft shadow under it, rolled ends, lit above and shaded below, a lit upper edge. One
+## triangle list (a card in an animation redraws every frame: few draw commands keep it cheap).
+static func ribbon(ci: CanvasItem, band: PackedVector2Array, col: Color, k: float) -> void:
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var quad := func(q: Array, c: Array) -> void:  # a convex quad as two triangles, a colour per corner
+		for i in [0, 1, 2, 0, 2, 3]:
+			pts.append(q[i])
+			cols.append(c[i])
+	var halves := [[band[0], band[1], band[4], band[5]], [band[1], band[2], band[3], band[4]]]  # (a minion's band bends)
+	for s in [[Vector2(0, 3.5) * k, 0.12], [Vector2(0.6, 2.0) * k, 0.28]]:
+		var c := Color(0, 0, 0, s[1])
+		for h in halves:
+			quad.call(h.map(func(p): return p + s[0]), [c, c, c, c])
+	var top := col.lightened(0.14)
+	var bottom := col.darkened(0.22)
+	for h in halves:
+		quad.call(h, [top, top, bottom, bottom])
+	var roll := col.darkened(0.3)
+	for end in [[band[0], band[5]], [band[2], band[3]]]:  # the rolls: little cylinders lit on their left
+		var a: Vector2 = end[0] + Vector2(0, -1.2 * k)
+		var b: Vector2 = end[1] + Vector2(0, 1.2 * k)
+		var half := Vector2(2.4 * k, 0)
+		var sh := Color(0, 0, 0, 0.25)
+		var off := Vector2(0.6, 2.0) * k
+		quad.call([a - half + off, a + half + off, b + half + off, b - half + off], [sh, sh, sh, sh])
+		quad.call([a - half, a, b, b - half], [roll.lightened(0.3), roll, roll, roll.lightened(0.3)])
+		quad.call([a, a + half, b + half, b], [roll, roll.darkened(0.45), roll.darkened(0.45), roll])
+	var lit := Color(1, 0.97, 0.85, 0.32)
+	var low := Color(0, 0, 0, 0.25)
+	var w := Vector2(0, 0.9 * k)
+	for i in 2:  # the lit upper edge and the shaded lower one, as thin strips
+		quad.call([band[i] + w * 0.5, band[i + 1] + w * 0.5, band[i + 1] + w * 1.5, band[i] + w * 1.5], [lit, lit, lit, lit])
+		quad.call([band[5 - i] - w * 1.5, band[4 - i] - w * 1.5, band[4 - i] - w * 0.5, band[5 - i] - w * 0.5], [low, low, low, low])
+	var idx := PackedInt32Array()
+	for i in pts.size():
+		idx.append(i)
+	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), idx, pts, cols)

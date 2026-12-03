@@ -4,6 +4,31 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Wersjonowanie:
 
 ## [Unreleased]
 
+## [0.78.1] - 2026-12-03
+
+### Dodano
+- Wyszukiwanie w Kolekcji i w edytorze talii znajduje karty także po rasie i słowie kluczowym. Na przykład „murlok” pokaże wszystkie murloki, a „prowokacja” wszystkie karty z Prowokacją. Nazwy działają w języku gry i po angielsku, wielkość liter i znaki diakrytyczne nie mają znaczenia, a wystarczy część słowa („murl”, „deathr”).
+- Na Arenie kartę z listy talii można obejrzeć w powiększeniu z podpowiedziami: najedź na nią wskaźnikiem albo na telefonie przytrzymaj na niej palec. Działa to na lokalnej Arenie i na serwerze.
+- Boska tarcza to teraz miękka złota kopuła nad stronnikiem; gdy cios zdejmuje tarczę, kopuła rozbłyska i się rozpada. Niewrażliwość otacza stronnika lub bohatera srebrno-niebieskim pierścieniem z runami. Ranny stronnik z Szałem świeci od środka na czerwono, stronnik z aurą puszcza po stole fale światła, uśpiony stronnik jest zatopiony w ciemnym bursztynie, a bohater w Postaci cienia spowity fioletowym dymem.
+- Trucizna i Inspiracja mają własne znaki. Agonia nadana przez zaklęcie (Duch przodków, Dusza kniei) też pokazuje teraz czaszkę.
+- Kopia karty z Echem w ręce jest blada i przezroczysta jak duch. Gdy trzymasz kartę z Dwuczarem, na jej miejscu w ręce stoi przezroczysta kopia, a prawdziwa kopia ląduje dokładnie tam.
+- Po najechaniu na Zadanie bohatera obaj gracze widzą jego postęp, a przy Zadaniu łotrzyka także najczęściej zagrywane karty.
+- Turniej może mieć dwa bany, a wtedy każdy przynosi o dwie talie więcej. Kostka obok nazwy turnieju wymyśla nazwę z trzech losowych angielskich słów, a godzinę startu można teraz przesuwać także o minutę.
+
+### Zmieniono
+- Dziką talię oplata malowany bluszcz z kępkami liści w rogach i miękkim cieniem. Tak wyglądają wiersze talii, nagłówek edytora, szablony oraz talie na serwerze i w turniejach. Na serwerze, gdy wybrany jest Standardowy, Dzikie talie są widoczne, ale szare, a podpowiedź mówi dlaczego.
+- Karty mają trochę więcej głębi: ledwo widoczną fakturę papieru pod tekstem, lekki splot tkaniny na kolorowym tle, nazwę na wstędze rozwiniętej jak zwój oraz cieńsze, fazowane ramki wokół obrazka i samej karty. Teksty i liczby czyta się tak jak wcześniej, a mecz z kartami w ręce działa nawet nieco szybciej.
+- Wszystkie ikony interfejsu mają teraz głębię i miękki cień. Gwiazdki rangi są wypukłe, a pusta gwiazdka wygląda jak wycięte gniazdo. Tryby gry (Graj i Arena, Zwykła i Rankingowa, Standardowy i Dziki) wybiera się ikonami z podpowiedziami, a wybrana ma złotą obwódkę.
+- Karty, które co turę zmieniają się w ręce, już nie drżą, tylko powoli się kołyszą pod słabym tęczowym połyskiem. Z opcją „Mniej efektów” wszystko nowe na stole jest rysowane bez animacji.
+- Tekst zaklęć i mocy bohatera pokazuje obrażenia i leczenie takie, jakie naprawdę będą, z Obrażeniami zaklęć i Prorokiem Velenem, między gwiazdkami jak w oryginale.
+- Stronnik, któremu każesz zaatakować, zagrana karta i moc bohatera od razu przestają świecić, także w grze na serwerze. Stronnik ze Zrywem, który w tej turze może atakować tylko stronników, świeci nieco jaśniejszą zielenią.
+- Talia stoi prosto w szczelinie i chudnie po każdej dobranej karcie. Okienka kart nie podają już dodatku.
+
+### Naprawiono
+- Kradzież życia i Święty ogień leczą w tej samej chwili, w której zadają obrażenia. Zmiennokształtność, Pazur i Ugryzienie dają atak i pancerz jednocześnie, a atak bohatera nie pojawia się już przed efektem.
+- Postać zamrożona we własnej turze, gdy nie mogła już atakować, pozostaje zamrożona przez całą następną turę.
+- Przycisk formatu w edytorze talii pokazuje format talii. Ikony u góry menu gry na serwerze nie nachodzą już na linię pod nimi, a jeśli w kompilacji brakuje WebRTC, pod „Gra przez kody” jest napisane dlaczego.
+
 ## [0.78.0] - 2026-12-03
 
 ### Dodano

@@ -4,6 +4,31 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.78.1] - 2026-12-03
+
+### Added
+- The search in the Collection and in the deck editor finds cards by tribe and by keyword. For example, "murloc" shows every Murloc and "taunt" every card with Taunt. Names work in the game's language and in English, case and accents don't matter, and part of a word is enough ("murl", "deathr").
+- In the Arena, a card in the deck list can be seen big with its tips: hover over it, or on a phone hold your finger on it. This works in the local Arena and on a server.
+- Divine Shield is now a soft golden dome over the minion, and when a hit takes the shield, the dome flashes and falls apart. Immune puts a silver-blue ring with runes around a minion or a hero. A damaged minion with Enrage glows red from inside, a minion with an aura sends ripples of light across the table, a Dormant minion is sealed in dark amber, and a hero in Shadowform is veiled in violet smoke.
+- Poisonous and Inspire have their own marks. A Deathrattle given by a spell (Ancestral Spirit, Soul of the Forest) now shows the skull too.
+- The copy of an Echo card in your hand is pale and see-through, like a ghost. While you hold a Twinspell card, a see-through copy stands in its place in your hand, and the real copy lands exactly there.
+- Hovering a hero's Quest shows both players its progress, and for the Rogue's Quest also the cards played most.
+- A tournament can have two bans, and then everyone brings two more decks. The dice next to a tournament's name makes up a name of three random English words, and the start time now also moves by one minute.
+
+### Changed
+- A Wild deck is wrapped in painted ivy with clusters of leaves in the corners and a soft shadow. Deck rows, the deck editor's header, templates and the decks on a server and in tournaments all look this way. On a server, while Standard is chosen, Wild decks stay in the list but greyed out, and the tooltip says why.
+- Cards have a little more depth. There is a faint paper grain under the text, a light cloth weave over the coloured body, the name sits on a ribbon unrolled like a scroll, and the frames around the picture and around the card are thinner and bevelled. Texts and numbers read as before, and a match with cards in hand even runs a bit faster.
+- Every interface icon now has depth and a soft shadow. Rank stars are raised, and an empty star looks like a socket. Game modes (Play and Arena, Casual and Ranked, Standard and Wild) are chosen with icons that have tooltips, and the chosen one has a gold outline.
+- Cards that transform in your hand each turn no longer jitter and sway slowly under a faint rainbow sheen. With Reduced effects on, all the new table effects are drawn still.
+- Spell and Hero Power texts show damage and healing as they will really be, with Spell Damage and Prophet Velen counted, between asterisks as in the original.
+- A minion you order to attack, the card you play and the Hero Power stop glowing at once, in server games too. A Rush minion that can only attack minions this turn glows a slightly lighter green.
+- The deck stands straight up in its slot and gets thinner with each card drawn. Card pop-ups no longer name the card's expansion.
+
+### Fixed
+- Lifesteal and Holy Fire heal at the same moment they deal damage. Shapeshift, Claw and Bite add attack and armor together, and the hero's attack no longer shows before the effect reaches it.
+- A character frozen on its own turn when it could no longer attack stays frozen through its next turn.
+- The format button in the deck editor shows the deck's format. The top icons of the server's game menu no longer overlap the line under them, and if a build lacks WebRTC, the reason is written under Code play.
+
 ## [0.78.0] - 2026-12-03
 
 ### Added

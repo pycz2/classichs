@@ -951,6 +951,7 @@ func _deck_list(d: Deck) -> void:
 	for it in d.sorted_counts():
 		var t := DeckTiles.DeckTile.new(it[0], it[1])
 		t.custom_minimum_size.x = 268
+		t.preview = true
 		list.add_child(t)
 	if not _picked.is_empty():  # the card just picked flies into its row
 		ArenaView.fly_to_list(self, _picked[0], _picked[1], list)

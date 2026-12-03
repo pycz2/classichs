@@ -4,6 +4,31 @@ Formato: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+## [0.78.1] - 2026-12-03
+
+### Aggiunto
+- La ricerca della Collezione e dell'editor del mazzo trova le carte anche per tribù e per parola chiave. Per esempio, «murloc» mostra tutti i Murloc e «provocazione» tutte le carte con Provocazione. I nomi valgono nella lingua del gioco e in inglese, maiuscole e accenti non contano, e basta una parte della parola («murl», «deathr»).
+- Nell'Arena una carta della lista del mazzo si può vedere in grande con i suoi suggerimenti: passaci sopra il puntatore o, sul telefono, tieni il dito su di essa. Funziona nell'Arena locale e su un server.
+- Scudo Divino ora è una morbida cupola dorata sopra il servitore; quando un colpo toglie lo scudo, la cupola lampeggia e si sgretola. Immune circonda un servitore o un eroe con un anello argento e azzurro con rune. Un servitore ferito con Rabbia brilla di rosso dall'interno, un servitore con un'aura manda onde di luce sul tavolo, un servitore dormiente è sigillato in ambra scura e un eroe in Forma d'Ombra è avvolto da un fumo viola.
+- Veleno e Ispirazione hanno i loro simboli. Un Rantolo di Morte dato da una magia (Spirito Ancestrale, Anima della Foresta) ora mostra anche lui il teschio.
+- La copia di una carta con Eco nella mano è pallida e trasparente, come un fantasma. Mentre tieni una carta con Magia Gemella, una copia trasparente resta al suo posto nella mano, e la copia vera arriva proprio lì.
+- Passando il puntatore sulla Missione di un eroe, entrambi i giocatori ne vedono i progressi e, per la Missione del ladro, anche le carte giocate più spesso.
+- Un torneo può avere due ban, e allora ognuno porta due mazzi in più. Il dado accanto al nome del torneo inventa un nome di tre parole inglesi a caso, e l'orario d'inizio ora si sposta anche di un minuto.
+
+### Modificato
+- Un mazzo Selvaggio è avvolto da edera dipinta, con ciuffi di foglie negli angoli e un'ombra morbida. Così appaiono le righe dei mazzi, l'intestazione dell'editor, i modelli e i mazzi su un server e nei tornei. Su un server, finché è scelto Standard, i mazzi Selvaggi restano visibili ma in grigio, e il suggerimento dice perché.
+- Le carte hanno un po' più di rilievo: una grana di carta appena visibile sotto il testo, una leggera trama di tessuto sul fondo colorato, il nome su un nastro srotolato come una pergamena e cornici più sottili e smussate intorno all'immagine e alla carta. Testi e numeri si leggono come prima, e una partita con carte in mano va persino un po' più veloce.
+- Tutte le icone dell'interfaccia ora hanno rilievo e un'ombra morbida. Le stelle del grado sono in rilievo, e una stella vuota sembra un incavo intagliato. Le modalità di gioco (Gioca e Arena, Amichevole e Classificata, Standard e Selvaggio) si scelgono con icone con suggerimento, e quella scelta ha un bordo dorato.
+- Le carte che si trasformano ogni turno nella mano non tremano più e ondeggiano piano sotto un leggero riflesso iridescente. Con «Effetti ridotti», tutti i nuovi effetti del tavolo sono disegnati senza animazione.
+- Il testo delle magie e del Potere Eroe mostra danni e cure come saranno davvero, contando Danni Magici e Profeta Velen, tra asterischi come nell'originale.
+- Un servitore a cui ordini di attaccare, la carta giocata e il Potere Eroe smettono subito di brillare, anche nelle partite su server. Un servitore con Assalto che in questo turno può attaccare solo servitori brilla di un verde un po' più chiaro.
+- Il mazzo sta dritto nella sua fessura e si assottiglia a ogni carta pescata. I riquadri delle carte non nominano più l'espansione.
+
+### Corretto
+- Furto Vitale e Fuoco Sacro curano nello stesso istante in cui infliggono danni. Mutaforma, Sfregio e Morso danno attacco e armatura insieme, e l'attacco dell'eroe non compare più prima dell'effetto.
+- Un personaggio congelato nel proprio turno quando non poteva più attaccare resta congelato per tutto il turno successivo.
+- Il pulsante del formato nell'editor del mazzo mostra il formato del mazzo. Le icone in alto nel menu di gioco del server non coprono più la linea sotto, e se una versione non ha WebRTC, il motivo è scritto sotto «Partita con codice».
+
 ## [0.78.0] - 2026-12-03
 
 ### Aggiunto

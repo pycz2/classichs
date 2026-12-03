@@ -4,6 +4,31 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+## [0.78.1] - 2026-12-03
+
+### Ajouté
+- La recherche de la Collection et de l’éditeur de deck trouve aussi les cartes par race et par mot-clé. Par exemple, « murloc » montre tous les murlocs et « provocation » toutes les cartes avec Provocation. Les noms marchent dans la langue du jeu et en anglais, sans tenir compte des majuscules ni des accents, et un bout de mot suffit (« murl », « deathr »).
+- Dans l’Arène, une carte de la liste du deck s’affiche en grand avec ses aides : survolez-la, ou sur téléphone gardez le doigt dessus. Cela marche dans l’Arène locale et sur un serveur.
+- Bouclier divin devient un doux dôme doré au-dessus du serviteur ; quand un coup retire le bouclier, le dôme s’illumine et se brise. Insensible entoure un serviteur ou un héros d’un anneau bleu argenté orné de runes. Un serviteur blessé avec Accès de rage rougeoie de l’intérieur, un serviteur avec une aura répand des ondes de lumière sur la table, un serviteur endormi est pris dans de l’ambre sombre, et un héros en Forme d’Ombre est voilé d’une fumée violette.
+- Toxicité et Exaltation ont leurs propres marques. Un Râle d’agonie donné par un sort (Esprit ancestral, Âme de la forêt) montre lui aussi le crâne.
+- La copie d’une carte Écho dans la main est pâle et translucide, comme un fantôme. Tant que vous tenez une carte avec Sort double, une copie translucide reste à sa place dans la main, et la vraie copie arrive exactement là.
+- En survolant la Quête d’un héros, les deux joueurs voient sa progression, et pour la Quête du voleur les cartes jouées le plus souvent.
+- Un tournoi peut avoir deux bannissements, et chacun apporte alors deux decks de plus. Le dé à côté du nom d’un tournoi invente un nom de trois mots anglais au hasard, et l’heure de début avance aussi d’une minute.
+
+### Modifié
+- Un deck Libre est entouré de lierre peint, avec des grappes de feuilles aux coins et une ombre douce. Les lignes de deck, l’en-tête de l’éditeur, les modèles et les decks sur un serveur et en tournoi ont tous ce cadre. Sur un serveur, tant que Standard est choisi, les decks Libres restent visibles mais grisés, et l’info-bulle dit pourquoi.
+- Les cartes ont un peu plus de relief : un grain de papier à peine visible sous le texte, un léger tissage sur le fond coloré, le nom sur un ruban déroulé comme un parchemin, et des cadres plus fins et biseautés autour de l’image et de la carte. Les textes et les nombres se lisent comme avant, et une partie avec des cartes en main tourne même un peu plus vite.
+- Toutes les icônes de l’interface ont du relief et une ombre douce. Les étoiles de rang sont en relief, et une étoile vide ressemble à une alvéole creusée. Les modes de jeu (Jouer et Arène, Partie libre et Classé, Standard et Libre) se choisissent par des icônes avec info-bulle, la choisie cerclée d’or.
+- Les cartes qui se transforment chaque tour dans la main ne tremblent plus et se balancent lentement sous un léger reflet irisé. Avec « Effets réduits », tous les nouveaux effets de la table sont dessinés sans animation.
+- Le texte des sorts et du pouvoir héroïque montre les dégâts et les soins tels qu’ils seront vraiment, avec Dégâts des sorts et Prophète Velen, entre astérisques comme dans l’original.
+- Un serviteur à qui vous ordonnez d’attaquer, la carte jouée et le pouvoir héroïque cessent de briller tout de suite, en partie sur serveur aussi. Un serviteur avec Ruée qui ne peut attaquer que des serviteurs ce tour-ci brille d’un vert un peu plus clair.
+- Le deck se tient droit dans sa fente et s’amincit à chaque carte piochée. Les bulles des cartes ne nomment plus l’extension.
+
+### Corrigé
+- Vol de vie et Flammes sacrées soignent au moment même où ils infligent les dégâts. Changeforme, Griffe et Morsure donnent l’attaque et l’armure en même temps, et l’attaque du héros n’apparaît plus avant l’effet.
+- Un personnage gelé pendant son propre tour alors qu’il ne pouvait plus attaquer reste gelé pendant tout son tour suivant.
+- Le bouton de format de l’éditeur de deck montre le format du deck. Les icônes du haut du menu de jeu sur serveur ne chevauchent plus la ligne en dessous, et si une version n’a pas WebRTC, la raison est écrite sous « Partie par code ».
+
 ## [0.78.0] - 2026-12-03
 
 ### Ajouté
