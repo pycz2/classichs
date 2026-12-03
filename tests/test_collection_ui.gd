@@ -73,8 +73,8 @@ func test_a_deck_row_previews_its_card() -> void:
 	t.size = Vector2(280, 34)
 	root().add_child(t)
 	t.notification(Control.NOTIFICATION_MOUSE_ENTER)
-	var big := root().find_child("CardPreview", false, false) as Control
-	check(big != null, "hovered: the card big")
+	var big := t._big  # (its own: another test's may still be going)
+	check(big != null and big.get_parent() == t.get_viewport() and big.name.begins_with("CardPreview"), "hovered: the card big")
 	if big:
 		var cv: CardView = big.find_children("*", "CardView", true, false)[0]
 		eq(cv.card_id, "VAN_EX1_556", "that card")
@@ -87,9 +87,10 @@ func test_a_deck_row_previews_its_card() -> void:
 	press.pressed = true
 	t._gui_input(press)
 	t.long_press()
-	check(root().find_child("CardPreview", false, false) != null, "a long press shows it too")
+	big = t._big
+	check(big != null and is_instance_valid(big), "a long press shows it too")
 	t.free()
-	check(root().find_child("CardPreview", false, false) == null or root().find_child("CardPreview", false, false).is_queued_for_deletion(), "and it goes with the row")
+	check(not is_instance_valid(big) or big.is_queued_for_deletion(), "and it goes with the row")
 
 
 func test_builder_add_limits_and_remove() -> void:

@@ -75,7 +75,7 @@ func test_a_pick_goes_to_the_deck_list_and_the_curve() -> void:
 	check(v.find_child("Entry_" + id, true, false) != null, "and in the list on the right")
 	var row := v.find_child("Entry_" + id, true, false) as DeckTiles.DeckTile
 	row.notification(Control.NOTIFICATION_MOUSE_ENTER)
-	var big := row.get_viewport().find_child("CardPreview", false, false)
+	var big := row._big
 	check(big != null and big.find_children("*", "CardView", true, false).any(func(c): return c.card_id == id),
 		"hovering its row shows the card big")
 	row.notification(Control.NOTIFICATION_MOUSE_EXIT)
