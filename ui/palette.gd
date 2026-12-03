@@ -20,6 +20,7 @@ const HEALTH := Color("d0302a")
 const ARMOR := Color("9aa3ad")
 const BUFFED := Color("3fd14b")
 const PLAYABLE := Color("3fd14b")
+const RUSH := Color("a4e84e")  # a Rush minion that may attack only minions now: a lighter, yellower green
 const TARGET := Color("ff5a36")
 const SELECTED := Color("ffe14a")
 const COMBO := Color("ffc21a")  # a playable Combo card whose Combo is on

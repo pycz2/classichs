@@ -1603,7 +1603,9 @@ func _own_glows() -> void:
 			"hero_power": g.players[viewer()].hero_power.id}.get(a.type, -1)
 		if _views.has(id):  # a card whose condition holds now (the engine's glow: Combo on…) yellow, else green
 			var lit: bool = a.type == "play" and plan.ent(id) != null and plan.ent(id).glow
-			_views[id].set_glow(Palette.COMBO if lit else Palette.PLAYABLE)
+			var e := g.ent(id)  # a Rush minion that came this turn may hit only minions (the engine's only_minions_now)
+			var rush: bool = a.type == "attack" and e != null and e.has("EXHAUSTED") and e.has("RUSH") and not e.has("CHARGE")
+			_views[id].set_glow(Palette.COMBO if lit else Palette.RUSH if rush else Palette.PLAYABLE)
 
 
 ## The friendly minion a Magnetic minion put at board place gap fuses into (the one there, right of it: of its race,
