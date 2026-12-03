@@ -22,6 +22,7 @@ const KINDS := {
 	"attack_minion": ["Attack a minion", "Its attack sound and line play; both take damage."],
 	"attack_hero": ["Attack the enemy hero", "Its attack sound and line play; the hero takes damage."],
 	"rush": ["Play it and attack at once", "Charge or Rush: it attacks the turn it comes."],
+	"echo": ["Play it twice (Echo)", "The copy comes to the hand as a ghost; played, it costs its mana again; the last copy goes at the end of the turn."],
 	"damage": ["It takes damage", "The damage shows (a Divine Shield pops instead); its effects on damage happen."],
 	"death": ["It dies", "Its death sound plays; its Deathrattle happens."],
 	"silence": ["It is silenced", "Its text, keywords and buffs are gone."],
@@ -117,6 +118,8 @@ static func generic(id: String) -> Array:
 						[CardText.name(str(opts[i])) if CardDb.has(str(opts[i])) else str(i + 1)])
 			else:
 				_add(out, id, "play", me_two, two, [play] + after)
+				if mech.has("ECHO"):  # its copy (the hand's first card then) played too, a new ghost copy left
+					_add(out, id, "echo", me_two, two, [play] + after + [play] + after)
 			if h.get("target", false):
 				_add(out, id, "targets", me_two, two, [])
 		"HERO_POWER":  # (a power without hooks does nothing: its scene only)
