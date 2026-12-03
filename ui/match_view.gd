@@ -1936,6 +1936,12 @@ func _begin_batch(item: Dictionary) -> void:
 			if e.card_id != "":
 				_hand_costs[e.id] = g.cost(e)
 	_show(item.snap, item.hist)
+	for v in _views.values():  # a hero's attack: the game's after the batch (a weapon, the turn) less its buffs, which come with their steps
+		if v is HeroView and g.ent(v.entity_id):
+			v.s._atk = g.hero_atk(g.ent(v.entity_id))
+			for ev in item.events:
+				if ev.type == "buff" and int(ev.get("target", -1)) == v.entity_id and not ev.has("set_atk"):
+					v.s._atk -= int(ev.get("atk", 0))
 	_stage = st
 	_stage_events = item.events
 	_stage_at = -1

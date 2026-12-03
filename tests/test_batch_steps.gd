@@ -114,11 +114,23 @@ func test_shapeshift_attack_and_armor_go_up_together() -> void:
 	eq(_kinds(steps), ["power", "hit"], "the attack and the armor: one step")
 	var hero: int = v.g.hero(0).id
 	v._begin_batch({"events": r.events, "snap": v.controller.game.snapshot, "hist": v.controller.game.history.size()})
+	eq(v._views[hero].shown_atk(), 0, "the portrait shows no attack before the step (not the game's after the batch)")
 	v._step_apply(steps[0])
 	eq([v._views[hero].s.atk(), int(v._views[hero].s.tags.get("ARMOR", 0))], [0, 0], "nothing yet as the power shows")
 	v._step_apply(steps[1])
-	eq([v._views[hero].s.atk(), int(v._views[hero].s.tags.get("ARMOR", 0))], [1, 1], "then both at once")
+	eq([v._views[hero].shown_atk(), int(v._views[hero].s.tags.get("ARMOR", 0))], [1, 1], "then both at once")
 	v._end_batch()
+	v.free()
+
+
+## A weapon's attack shows on the hero as the batch begins (as before: only the hero's own buffs wait for their steps).
+func test_a_weapon_shows_its_attack_on_the_hero() -> void:
+	var v := _view({"hero": "HERO_01", "hand": ["VAN_CS2_106"]})
+	var item := _batch(v, "VAN_CS2_106")
+	v._begin_batch(item)
+	eq(v._views[v.g.hero(0).id].shown_atk(), 3, "Fiery War Axe: 3")
+	v._end_batch()
+	eq(v._views[v.g.hero(0).id].shown_atk(), 3, "and after")
 	v.free()
 
 
