@@ -182,8 +182,8 @@ static func kinds(before: GameView.Ent, now: GameView.Ent) -> Array:
 		out.append("buff")
 	elif down and not up and not (now.silenced and not before.silenced):  # Silence takes buffs away
 		out.append("debuff")
-	if before.has("DIVINE_SHIELD") and not now.has("DIVINE_SHIELD") and not now.silenced:
-		out.append("pop")
+	if before.has("DIVINE_SHIELD") and not now.has("DIVINE_SHIELD") and not now.silenced and not Tactile.fx():
+		out.append("pop")  # (with the shaders the bubble itself breaks: Wards)
 	for k in ["TAUNT", "DIVINE_SHIELD", "STEALTH", "WINDFURY", "CHARGE", "IMMUNE"]:
 		if now.has(k) and not before.has(k):
 			out.append("gain")
