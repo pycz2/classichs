@@ -109,6 +109,10 @@ static func _raster(kind: String, size: int) -> Image:
 
 ## A polygon (even-odd) filled row by row, over what is there.
 static func _fill(img: Image, pts: PackedVector2Array, col: Color) -> void:
+	var see_through: Image = null  # a colour not quite opaque is laid over what is there (a shadow, a glow)
+	if col.a < 1.0:
+		see_through = Image.create(img.get_width(), 1, false, Image.FORMAT_RGBA8)
+		see_through.fill(col)
 	var top := INF
 	var bottom := -INF
 	for v in pts:
@@ -126,14 +130,16 @@ static func _fill(img: Image, pts: PackedVector2Array, col: Color) -> void:
 		for i in range(0, xs.size() - 1, 2):
 			var x0 := clampi(roundi(xs[i]), 0, img.get_width())
 			var x1 := clampi(roundi(xs[i + 1]), 0, img.get_width())
-			if x1 > x0:
+			if x1 > x0 and see_through:
+				img.blend_rect(see_through, Rect2i(0, 0, x1 - x0, 1), Vector2i(x0, y))
+			elif x1 > x0:
 				img.fill_rect(Rect2i(x0, y, x1 - x0, 1), col)
 
 
 static func paint(ci: CanvasItem, kind: String, rect: Rect2) -> void:
 	if kind in CLASSES and Sprites.draw(ci, "class_" + kind, rect.get_center(), minf(rect.size.x, rect.size.y)):
 		return  # the generated emblem
-	if kind.begins_with("set:"):  # a set's mark (or the placeholder when the pack has none)
+	if kind.begins_with("set:") or kind.begins_with("star_"):  # a set's mark (or a placeholder); a rank star (smooth)
 		var side := minf(rect.size.x, rect.size.y)
 		ci.draw_texture_rect(texture(kind, maxi(8, int(side))), Rect2(rect.get_center() - Vector2(side, side) / 2.0, Vector2(side, side)), false)
 		return
@@ -742,8 +748,43 @@ class _Pen:
 		gem(Color("fd7e14"))
 
 	func i_star_full() -> void:
-		star(0.5, 0.54, 0.46, 0.19, Icons.GOLD)
+		rank_star(false)
 
 	func i_star_empty() -> void:
-		star(0.5, 0.54, 0.46, 0.19, Icons.GOLD)
-		star(0.5, 0.55, 0.33, 0.135, Icons.DARK)
+		rank_star(true)
+
+	## A rank star in relief under the lamp (Tactile.LIGHT, up and a little left): a soft shadow under it, a dark rim,
+	## each ray split along its ridge into two facets lit by how they face the lamp, the edges towards it caught by
+	## the light, a glow in the middle. sunk: an empty star's socket carved into the plate instead: dark inside, the
+	## light the other way round (the wall towards the lamp in shade, the far one lit), a gold lip around it.
+	func rank_star(sunk: bool) -> void:
+		var c := Vector2(0.5, 0.53)
+		var ro := 0.43
+		var ri := 0.185
+		var g := Palette.ui(Icons.GOLD)
+		if sunk:
+			star(c.x, c.y, ro + 0.045, ri + 0.03, g.darkened(0.3))  # the lip
+		else:
+			star(c.x + 0.02, c.y + 0.035, ro + 0.035, ri + 0.025, Color(0, 0, 0, 0.45))  # the shadow
+			star(c.x, c.y, ro + 0.04, ri + 0.025, g.darkened(0.6))  # the rim
+		var tips := []
+		var inner := []
+		for i in 5:
+			tips.append(c + Vector2.from_angle(-PI / 2.0 + i * TAU / 5.0) * ro)
+			inner.append(c + Vector2.from_angle(-PI / 2.0 + (i + 0.5) * TAU / 5.0) * ri)
+		for i in 5:
+			var t: Vector2 = tips[i]
+			for e: Vector2 in [inner[(i + 4) % 5], inner[i]]:  # the ray's two halves: the ridge c–t and an edge t–e
+				var n := (t - e).orthogonal().normalized()
+				if n.dot(t - c) < 0:
+					n = -n  # (outwards)
+				var lit := n.dot(Tactile.LIGHT) * (-1.0 if sunk else 1.0)
+				var col := Color("0d0805").lerp(g.darkened(0.62), (lit + 1.0) / 2.0) if sunk else g.darkened(0.5).lerp(g.lightened(0.25), (lit + 1.0) / 2.0)
+				poly([c.x, c.y, t.x, t.y, e.x, e.y], col)
+				if not sunk and lit > 0.3:  # the rim light along an edge facing the lamp
+					var a := t.lerp(c, 0.06)
+					var b := e.lerp(c, 0.1)
+					line(a.x, a.y, b.x, b.y, Color(1, 0.97, 0.82, 0.75 * lit), 0.03)
+		if not sunk:  # the glow inside
+			circle(c.x, c.y, 0.11, Color(1, 0.9, 0.6, 0.3))
+			circle(c.x - 0.01, c.y - 0.015, 0.05, Color(1, 0.97, 0.85, 0.45))
