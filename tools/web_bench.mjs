@@ -1,5 +1,5 @@
 // Runs tools/pack_bench.gd in a web build in headless Chrome and prints what it prints (docs/perf/pack-storage.md).
-// node tools/web_bench.mjs <the web export's folder> [port]
+// node tools/web_bench.mjs <the web export's folder> [port] [query: "bench" by default; "probe=match" for tools/fps_probe.gd]
 // The export: godot --headless --path . --export-release "Web" <dir>/index.html && tools/web_finish.sh <dir>
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 
 const dir = process.argv[2];
 const port = Number(process.argv[3] || 8791);
+const query = process.argv[4] || "bench";
 const types = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".pck": "application/octet-stream", ".png": "image/png", ".json": "application/json" };
 const server = createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
@@ -44,7 +45,7 @@ const end = async (code) => {
 ws.onopen = () => {
   send("Runtime.enable");
   send("Page.enable");
-  send("Page.navigate", { url: `http://127.0.0.1:${port}/index.html?bench` });
+  send("Page.navigate", { url: `http://127.0.0.1:${port}/index.html?${query}` });
 };
 ws.onmessage = (e) => {
   const m = JSON.parse(e.data);

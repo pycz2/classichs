@@ -25,6 +25,12 @@ var flashes := 0
 
 
 var _under_mouse := false
+## The tactile look (Tactile): a token (a minion, a hero, a hero power) picked up — attacking (`raised`: the table sets
+## it), or chosen to attack — rises off the board (_rise 0..1), its shadow farther below it.
+var raised := false
+var _rise := 0.0
+var _lift_mat: ShaderMaterial
+const LIFT_SHADER := preload("res://ui/tactile_lift.gdshader")
 
 
 func _init() -> void:
@@ -112,6 +118,39 @@ static func soft_glow(ci: CanvasItem, shape: Callable, col: Color, rect := Rect2
 			ci.draw_style_box(Palette.box(c, radius + int(gr)), rect.grow(gr))
 		else:
 			ci.draw_colored_polygon(shape.call(gr), c)
+
+
+## Eases _rise towards picked up or not (c: the middle it grows from), with the lift's material while it is up.
+func _rise_to(delta: float, c: Vector2) -> void:
+	var up := 1.0 if raised or glow == Palette.SELECTED else 0.0
+	if _rise == up:
+		return
+	_rise = move_toward(_rise, up, delta * 7.0)
+	if material == null or material == _lift_mat:
+		if _rise > 0.0 and Tactile.fx():
+			if _lift_mat == null:
+				_lift_mat = ShaderMaterial.new()
+				_lift_mat.shader = LIFT_SHADER
+			_lift_mat.set_shader_parameter("center", c)
+			_lift_mat.set_shader_parameter("lift", _rise)
+			material = _lift_mat
+		else:
+			material = null
+	queue_redraw()
+
+
+## A token's soft shadow on the board (its outline pts round c), drawn first: it stays on the board when the token
+## rises (the lift's material moves everything the view draws: the shadow is drawn where the lift puts it back).
+func _token_shadow(pts: PackedVector2Array, c: Vector2) -> void:
+	if material == _lift_mat and _rise > 0.0:
+		var k := 1.0 + Tactile.LIFT_GROW * _rise
+		var up := Vector2(0, Tactile.LIFT_RISE * _rise)
+		var back := PackedVector2Array()
+		for p in pts:
+			back.append(c + (p + up - c) / k)
+		pts = back
+		c = c + up / k
+	Tactile.shadow(self, pts, c, Tactile.token_shadow(_rise))
 
 
 ## A number in a coloured circle (cost, attack, health).

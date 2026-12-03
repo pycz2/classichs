@@ -39,8 +39,13 @@ static func _number(ci: CanvasItem, c: Vector2, value: int, size: float, col := 
 	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var at := c + Vector2(-w / 2.0, fs * 0.36)
 	var outline := maxi(4, int(fs * 0.34))  # a thick black edge keeps every colour readable on every gem
+	var u := maxf(0.8, fs / 18.0)
 	ci.draw_string_outline(font, at + Vector2(0, 1.5), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, Color(0, 0, 0, 0.6))
+	ci.draw_string_outline(font, at + Vector2(0.6, 2.2) * u, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline + 3, Color(0, 0, 0, 0.25))
 	ci.draw_string_outline(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, Color.BLACK)
+	# embossed (the tactile look): its lower edge in shade, its upper edge faintly lit by the lamp
+	ci.draw_string(font, at + Vector2(0.3, 1.0) * u, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col.darkened(0.5))
+	ci.draw_string(font, at + Vector2(-0.3, -0.8) * u, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col.lerp(Color.WHITE, 0.35))
 	ci.draw_string(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 

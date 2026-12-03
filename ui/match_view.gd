@@ -189,6 +189,9 @@ func _ready() -> void:
 	board.offset_top = -12  # its middle line meets the line between the two rows of minions
 	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(board)
+	var lamp := Tactile.board_lamp()  # a warm lamp over the middle, the corners in a cool shadow (null: reduced effects)
+	if lamp:
+		add_child(lamp)
 	_rope.name = "Rope"
 	_rope.visible = false
 	add_child(_rope)
@@ -852,7 +855,7 @@ func _aim_click_mode() -> void:
 func _style_end_turn() -> void:
 	_end_halo.visible = end_turn_ready
 	for st in [["normal", 1.0], ["hover", 1.15], ["pressed", 0.85]]:
-		_end_turn.add_theme_stylebox_override(st[0], Fonts.end_turn(end_turn_ready, st[1]))
+		_end_turn.add_theme_stylebox_override(st[0], Tactile.button(Fonts.end_turn(end_turn_ready, st[1]), st[0]))
 	var text := Palette.tc("end_turn.text")
 	if text.a > 0.0:
 		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
@@ -3695,6 +3698,7 @@ func _lunge(attacker: int, defender: int, land: Callable) -> void:
 	var home: Vector2 = v.get_meta("leap_home", v.position)
 	v.remove_meta("leap_home")
 	v.z_index = 40
+	v.raised = true  # (it rises off the board: Tactile)
 	_hold[attacker] = true  # the layout leaves it to the leap back
 	if _views.has(defender):
 		var target := _home_of(defender) - v.size * v.scale / 2.0  # (a Defender just summoned is on its way there)
@@ -3712,6 +3716,7 @@ func _lunge(attacker: int, defender: int, land: Callable) -> void:
 	await back.finished
 	_hold.erase(attacker)
 	v.z_index = 0
+	v.raised = false
 
 
 ## The attacker sets off at its target and stops half-way: something happens on its way
@@ -3722,6 +3727,7 @@ func _lunge_half(attacker: int, toward: int) -> void:
 		return
 	v.set_meta("leap_home", v.position)
 	v.z_index = 40
+	v.raised = true
 	_hold[attacker] = true
 	# not far: the rows touch, and what comes on the way (a Defender, Snakes) must show beside it
 	var target := _center_of(toward) - v.size * v.scale / 2.0

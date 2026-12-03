@@ -36,9 +36,16 @@ static func make(ent: GameView.Ent, game: GameView, k: Kind, hide := false) -> P
 	return v
 
 
+func _process(delta: float) -> void:
+	super(delta)
+	_rise_to(delta, size / 2.0)
+
+
 func _draw() -> void:
 	var c := size / 2
 	var r := size.x / 2 - 4
+	if kind == Kind.POWER or kind == Kind.WEAPON:
+		_token_shadow(Art.outline("circle", Rect2(c - Vector2(r + 3, r + 3), Vector2(r + 3, r + 3) * 2.0)), c)
 	var gl := shown_glow()
 	if outer_mark().a > 0.0:  # under the own glow: the glows are filled shapes
 		var ro := r + MARK_OUT
@@ -82,6 +89,7 @@ func _draw() -> void:
 				Frames.ring(self, Art.outline("circle", art), Frames.GOLD.darkened(0.4), 3)
 			else:
 				Art.paint_in(self, art, s.card_id, "circle")
+				Tactile.light(self, Art.outline("circle", art), art)
 				Frames.ring(self, Art.outline("circle", art), Frames.GOLD, 3)
 				if not CardDb.passive_power(s.card_id):  # (a passive one cannot be used: no cost)
 					Frames.mana(self, Vector2(c.x, 9), _cost, 11 * bump("cost"), cost_color())
@@ -94,6 +102,7 @@ func _draw() -> void:
 				Frames.ring(self, Art.outline("circle", art), Frames.GOLD.darkened(0.45), 3)
 				return
 			Art.paint_in(self, art, s.card_id, "circle")
+			Tactile.light(self, Art.outline("circle", art), art)
 			var c0 := s.card()
 			var legendary: bool = c0.get("rarity", "") == "LEGENDARY"  # (Kobolds & Catacombs: one per class) as a minion's
 			Frames.ring(self, Art.outline("circle", art), Frames.GOLD if legendary else Color("8a7a5c"), 3)

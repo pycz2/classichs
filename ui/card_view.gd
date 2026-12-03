@@ -37,6 +37,13 @@ var shifting := false
 ## A Spellstone in a hand: (progress, goal) to its upgrade, gems over its name; (0, 0) none.
 var upgrade := Vector2i.ZERO
 var _t := 0.0
+## The tactile look (Tactile): how high it is lifted (0 lying, 1 hovered or shown big: its shadow), how far it turned
+## towards the cursor, the cursor over it (its own coordinates), its own material while it is turned.
+var _lift := 0.0
+var _tilt := Vector2.ZERO
+var _mouse := Vector2.ZERO
+var _own: ShaderMaterial
+static var _shade := StyleBoxFlat.new()
 
 
 static func make(id: String, scale_factor := 1.0) -> CardView:
@@ -202,6 +209,36 @@ func _process(delta: float) -> void:
 	if shifting and face_up:
 		_t += delta
 		queue_redraw()
+	var up := clampf((scale.x - 1.0) * 2.5, 0.0, 1.0)  # (a hand's card raised under the mouse is 1.45 times as big)
+	if absf(up - _lift) > 0.02 or (up != _lift and (up == 0.0 or up == 1.0)):
+		_lift = up
+		queue_redraw()
+	_lean(delta)
+
+
+func _gui_input(ev: InputEvent) -> void:
+	super(ev)
+	if ev is InputEventMouseMotion:
+		_mouse = ev.position
+
+
+## Turns a little towards the cursor over it (Tactile.TILT at most), back when it leaves; the glint's material.
+func _lean(delta: float) -> void:
+	var m := material as ShaderMaterial
+	if m != null and m.shader != Tactile.CARD_SHADER:
+		return  # another effect's (a card burning)
+	var want := Vector2.ZERO
+	if _under_mouse and face_up and Tactile.fx():
+		want = ((_mouse - size / 2.0) / (size / 2.0)).clamp(-Vector2.ONE, Vector2.ONE) * Tactile.TILT
+	if _tilt != want:
+		_tilt = want if _tilt.distance_to(want) < 0.002 else _tilt.lerp(want, clampf(delta * 8.0, 0.0, 1.0))
+	if _tilt == Vector2.ZERO:
+		material = Tactile.card_material(size)  # (shared by the cards of its size: they batch)
+		return
+	if _own == null or _own.get_shader_parameter("size") != size:
+		_own = Tactile.tilted_material(size)
+	_own.set_shader_parameter("tilt", _tilt)
+	material = _own
 
 
 ## A card that changes each turn: a band of pale, many-coloured light passes over it, again and again.
@@ -232,6 +269,13 @@ func _draw_upgrade() -> void:
 func _draw_card() -> void:
 	var k := size.x / SIZE.x
 	var r := Rect2(Vector2.ZERO, size)
+	var sh := Tactile.card_shadow(_lift, k)  # its soft shadow on the table, a little farther when it is lifted
+	_shade.bg_color = Color(0, 0, 0, 0)
+	_shade.shadow_color = Color(0, 0, 0, sh.alpha)
+	_shade.shadow_size = int(sh.blur)
+	_shade.shadow_offset = sh.offset
+	_shade.set_corner_radius_all(int(11 * k))
+	draw_style_box(_shade, r.grow(-2.0 * k))
 	_draw_glow(r, int(12 * k))
 	if not face_up or card_id == "":
 		DeckPile.draw_back(self, r)

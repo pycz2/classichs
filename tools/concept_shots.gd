@@ -2,8 +2,9 @@ extends SceneTree
 ## The skeuomorphic concepts' shots (~/ClassicHS-local/concepts/skeuo/BRIEF.md): the same 12 screens and the same
 ## board for every variant, from the real screens, in a profile of its own. Needs a window (never the owner's
 ## profile, never his mouse: the window lets the mouse through; hover and drags are pushed as events).
-## Usage: CHS_SKIN=<variant> godot --path . --script res://tools/concept_shots.gd -- [shot names…]
-##   (no CHS_SKIN: "current", today's look). Out: ~/ClassicHS-local/concepts/skeuo/<variant>/<shot>.png.
+## Usage: CHS_SHOTS=<folder> godot --path . --script res://tools/concept_shots.gd -- [shot names…]
+##   (no CHS_SHOTS: "final"). Out: ~/ClassicHS-local/concepts/skeuo/<folder>/<shot>.png.
+##   `-- fps [match|collection]`: the frame rate (tools/fps_probe.gd).
 ##   `-- clip <button|card|attack>`: frames for a clip (run with --write-movie <dir>/f.png --fixed-fps 30).
 ## Hand hover needs one line in MatchView._track_hand_hover: `var m: Vector2 = get_meta("mouse", get_local_mouse_position())`.
 
@@ -30,7 +31,7 @@ var eras: Pack
 
 
 func _init() -> void:
-	variant = OS.get_environment("CHS_SKIN") if OS.get_environment("CHS_SKIN") != "" else "current"
+	variant = OS.get_environment("CHS_SHOTS") if OS.get_environment("CHS_SHOTS") != "" else "final"
 	ProjectSettings.set_setting("application/config/use_custom_user_dir", true)
 	ProjectSettings.set_setting("application/config/custom_user_dir_name", "classichs-concept-" + variant)
 	DirAccess.make_dir_recursive_absolute(OS.get_user_data_dir())
@@ -40,6 +41,9 @@ func _initialize() -> void:
 	root.size = Vector2i(1280, 720)
 	root.content_scale_factor = 1.0
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_MOUSE_PASSTHROUGH, true)
+	# the system's own mouse and keys never reach the game (a hover from the real cursor spoiled a shot): only the
+	# events this script pushes do
+	DisplayServer.window_set_input_event_callback(func(_e: InputEvent): pass)
 	out = OS.get_environment("HOME") + "/ClassicHS-local/concepts/skeuo/" + variant
 	DirAccess.make_dir_recursive_absolute(out)
 	_run()
@@ -50,6 +54,12 @@ func _run() -> void:
 	while Rules.missing() == "loading":
 		await process_frame
 	var args := OS.get_cmdline_user_args()
+	if args.size() >= 1 and args[0] == "fps":  # 07_match's (or the Collection's) frame rate, vsync off: tools/fps_probe.gd
+		await _open()
+		await load("res://tools/fps_probe.gd").run(m, args[1] if args.size() > 1 else "match")
+		m.free()
+		quit()
+		return
 	if args.size() >= 2 and args[0] == "clip":
 		await _clip(args[1])
 		quit()
@@ -85,6 +95,7 @@ func _open(fake := false) -> void:
 	Settings.first_run = false
 	Settings.data.language = "en"
 	Settings.data.tracker = false
+	Settings.data.reduced_fx = OS.get_environment("CHS_REDUCED") != ""  # (the "Reduced effects" setting)
 	Settings.data.servers = [{"url": "ws://localhost:7441", "name": "Tavern"}] if fake else []
 	Settings.save()
 	Settings.apply()
@@ -148,20 +159,26 @@ func _menu() -> void:
 
 
 func _collection() -> void:
+	_deck()
 	m.show_collection()
 	await process_frame
 	m.screen.browser.set_tab("MAGE")
 
 
 func _deckbuilder() -> void:
+	_deck()
+	m.show_collection()
+	await process_frame
+	m.screen.edit_deck(0)
+
+
+## The same deck in every profile: Tempo Mage, 20 cards of the Mage's template.
+func _deck() -> void:
 	var t: Dictionary = Decks.templates().filter(func(x): return x.deck.hero == "HERO_08").front() \
 		if Decks.templates().any(func(x): return x.deck.hero == "HERO_08") else Decks.templates()[0]
 	var d: Dictionary = t.deck.to_dict().merged({"name": "Tempo Mage"}, true)
 	d.cards = Array(d.cards).slice(0, 20)
 	DeckStore.write(DeckStore.file(), [d])
-	m.show_collection()
-	await process_frame
-	m.screen.edit_deck(0)
 
 
 func _tournament() -> void:
@@ -181,7 +198,7 @@ func _match() -> void:
 	await _wait(0.5)
 	seed(BOARD_SEED)
 	m.start_match({"scenario": SCENE}, [false, true], false)
-	await _wait(1.0)
+	await _wait(2.5)  # (the weapon sheathes and the turn banner goes: the board settles)
 	move(Vector2(640, 300))  # the mouse on the empty table
 
 
@@ -252,22 +269,21 @@ func _clip(which: String) -> void:
 			await _wait(1.2)
 			var b: Button = _first_button(m.screen)
 			var c := b.get_global_rect().get_center()
-			move(c + Vector2(0, 200))
+			move(c + Vector2(420, 0))
 			await _wait(0.6)
 			move(c)
 			await _wait(1.0)
 			button(c, true)
 			await _wait(0.5)
-			button(c + Vector2(0, 200), false)  # released outside: nothing happens
-			move(c + Vector2(0, 200))
+			move(c + Vector2(420, 0))  # moved away and released outside: nothing happens
+			button(c + Vector2(420, 0), false)
 			await _wait(0.8)
 			move(c)
 			await _wait(0.6)
 			button(c, true)
-			await _wait(0.4)
-			button(c + Vector2(0, 200), false)
-			move(c + Vector2(0, 200))
-			await _wait(1.0)
+			await _wait(0.35)
+			button(c, false)  # a click: the menu goes on
+			await _wait(1.2)
 		"card":  # a hand card hovered, dragged, played
 			await _match()
 			var v: MatchView = m.screen
@@ -275,6 +291,11 @@ func _clip(which: String) -> void:
 			for i in [1, 2, 3]:
 				move(fan[i].pos + Vector2(CardView.SIZE.x * fan[i].scale / 2.0, 60))
 				await _wait(0.7)
+			var mid: Vector2 = fan[3].pos + Vector2(CardView.SIZE.x * fan[3].scale / 2.0, 60)
+			for k in 60:  # the mouse wanders over the raised card: it turns towards it
+				var t := k / 59.0 * TAU
+				move(mid + Vector2(sin(t) * 30.0, -30.0 + sin(t * 2.0) * 25.0))
+				await process_frame
 			var hid: int = v.g.players[0].hand[3].id  # Water Elemental... any minion of the hand
 			for e in v.g.players[0].hand:
 				if e.is_minion():
