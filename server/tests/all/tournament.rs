@@ -268,6 +268,8 @@ async fn single_elimination_bo3_conquest_with_bans() {
         for (_, last) in &seen.last {
             assert_eq!(last["phase"], "done");
             let mine = last["mine"].as_array().unwrap();
+            assert!(mine.iter().all(|d| d["format"] == "standard"), "the own decks' format (Classic: Standard): {last}");
+            assert!(last["theirs"].as_array().unwrap().iter().all(|d| d.get("format").is_none()), "not the opponent's (decks hidden): {last}");
             let count = |s: &str| mine.iter().filter(|d| d["state"] == s).count();
             assert_eq!(count("banned"), 1, "{}: {last}", c.name);
             if last["winner"] == c.name.as_str() {
@@ -290,8 +292,13 @@ async fn single_elimination_bo3_conquest_with_bans() {
 #[tokio::test]
 async fn round_robin_three_bo1() {
     let (addr, app) = server().await;
-    let (cs, id, _) = field(addr, "rr", 3, json!({"format": "round_robin", "options": {"rounds": 1}})).await;
+    let (cs, id, _) = field(addr, "rr", 3, json!({"format": "round_robin", "options": {"rounds": 1}, "deck_reveal": true})).await;
     let out = play(&app, cs, id, by_name).await;
+    for (_, _, seen) in &out {
+        for last in seen.last.values() {
+            assert_eq!(last["theirs"][0]["format"], "standard", "open decks: the opponent's format too: {last}");
+        }
+    }
     let fin = &out[0].1;
     let pl = places(fin);
     assert_eq!((pl["rr0"], pl["rr1"], pl["rr2"]), (1, 2, 3));

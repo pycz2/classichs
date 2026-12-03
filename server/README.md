@@ -657,10 +657,13 @@ human `text` (`server` for a database error).
 - The steps: `t_accept {match}`, `t_ban {match, deck: index into the opponent's decks}`,
   `t_pick {match, deck: own index}`. Pushed to both sides on every change of their match:
   `t_match {tournament, name, match, phase: "accept"|"ban"|"pick"|"wait"|"done", status,
-  deadline, opponent, score: [mine, theirs], mine: [{hero, name, state}], theirs: [{hero,
-  state}], pick (my deck for the coming game, or null), game (while playing), series,
+  deadline, opponent, score: [mine, theirs], mine: [{hero, name, state, format}], theirs: [{hero,
+  state, format?}], pick (my deck for the coming game, or null), game (while playing), series,
   best_of, bans, winner}`; deck `state`: `ok` | `banned` | `won` (Conquest: spent) | `lost`
-  (LHS: out).
+  (LHS: out); `format` (0.78.1): `standard` | `wild` (null for decks given before 0.78.1 and Arena
+  decks), the opponent's only once the decks are open (`deck_reveal`, 10 minutes before the start).
+  `t_join` / `t_decks` decks may carry `format: "wild"` (a deck made Wild; ignored in a Standard
+  tournament); the server keeps each deck's format with it.
 - Rounds: round robin (circle method, an odd count sits one out per round) and Scheveningen are
   made at seeding; Swiss pairs a round when the previous one is over (same points first, no
   rematch when avoidable, a bye = a match won for the lowest without one); elimination: a

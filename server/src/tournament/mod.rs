@@ -424,8 +424,21 @@ fn t_match_msg(t: &T, m: &tmatch::Model, side: usize, names: &HashMap<i64, Strin
     };
     let decks = |x: usize| t.decks_of(p[x]);
     let state = |x: usize, i: usize| s.decks[x].get(i).cloned().unwrap_or_else(|| "ok".into());
-    let mine: Vec<Value> = decks(side).iter().enumerate().map(|(i, d)| json!({"hero": d["hero"], "name": d["name"], "state": state(side, i)})).collect();
-    let theirs: Vec<Value> = decks(1 - side).iter().enumerate().map(|(i, d)| json!({"hero": d["hero"], "state": state(1 - side, i)})).collect();
+    // a deck's format (0.78.1: the tiles' vines): the own ones', the opponent's only once the decks are open
+    let revealed = t.t.deck_reveal && now_ms() >= t.t.start_at - 10 * MINUTE;
+    let mine: Vec<Value> =
+        decks(side).iter().enumerate().map(|(i, d)| json!({"hero": d["hero"], "name": d["name"], "state": state(side, i), "format": d["format"]})).collect();
+    let theirs: Vec<Value> = decks(1 - side)
+        .iter()
+        .enumerate()
+        .map(|(i, d)| {
+            let mut v = json!({"hero": d["hero"], "state": state(1 - side, i)});
+            if revealed {
+                v["format"] = d["format"].clone();
+            }
+            v
+        })
+        .collect();
     let score = [m.score_a, m.score_b];
     json!({"t": "t_match", "tournament": t.t.id, "name": t.t.name, "match": m.id, "phase": phase, "status": m.status, "deadline": m.deadline,
            "opponent": p[1 - side].and_then(|a| names.get(&a)), "score": [score[side], score[1 - side]], "mine": mine, "theirs": theirs,
@@ -1059,7 +1072,7 @@ async fn draft(app: &AppRef, me: i64, v: &Value, id: i64, now: i64) -> Res<()> {
 // --- what players send ---------------------------------------------------------------------------
 
 /// The checked decks of a join (`count` of them, each of another class, each valid in the
-/// pack): [{name, hero, cards}].
+/// pack): [{name, hero, cards, format}] (`format` as a kept deck's: "wild" asked for, or a card not in Standard).
 fn check_decks(rules: &GameRules, decks: &Value, count: usize) -> Res<String> {
     let list = decks.as_array().ok_or_else(|| no("decks: a list"))?;
     if list.len() != count {
@@ -1085,7 +1098,9 @@ fn check_decks(rules: &GameRules, decks: &Value, count: usize) -> Res<String> {
         if !classes.insert(rs.class_of_champion(&deck.hero).unwrap_or_default().to_string()) {
             return Err(no("Each deck must be of another class"));
         }
-        out.push(json!({"name": name, "hero": deck.hero, "cards": deck.cards}));
+        let asked = if rules.format == "standard" { "" } else { d.get("format").and_then(Value::as_str).unwrap_or("") };
+        let format = crate::ws::deck_format(rs, &deck.cards, asked);
+        out.push(json!({"name": name, "hero": deck.hero, "cards": deck.cards, "format": format}));
     }
     Ok(Value::Array(out).to_string())
 }

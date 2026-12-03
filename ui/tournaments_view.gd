@@ -1248,7 +1248,7 @@ func _build_picker(change: bool, n: int, all: Array) -> void:
 
 ## Sends the chosen decks: t_join, or t_decks to change them.
 func send_decks(change: bool) -> void:
-	var decks: Array = chosen.map(func(d: Deck): return {"name": d.name, "hero": d.hero, "cards": Array(d.cards)})
+	var decks: Array = chosen.map(func(d: Deck): return {"name": d.name, "hero": d.hero, "cards": Array(d.cards), "format": d.format})
 	link.send({"t": "t_decks" if change else "t_join", "id": wire_id(page_id), "pack": game_hash(), "decks": decks})
 	close_overlay()
 	say(tr("Sent…"))

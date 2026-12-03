@@ -340,6 +340,7 @@ func _tiles(parent: Control, list: Variant, id: String, own_names: bool, fn: Cal
 		tile.hero = str(d.get("hero", ""))
 		tile.title = str(d.get("name", "")) if own_names and d.get("name") is String else CardText.name(tile.hero)
 		tile.state = str(d.get("state", "ok"))
+		tile.format = _format(d)
 		tile.custom_minimum_size = Vector2(278, 118)
 		tile.disabled = answered or tile.state != "ok"
 		tile.pressed.connect(fn.bind(i))
@@ -359,9 +360,17 @@ func _small(parent: Control, title: String, list: Variant) -> void:
 			tile.hero = str(d.get("hero", ""))
 			tile.title = str(d.get("name", "")) if d.get("name") is String else CardText.name(tile.hero)
 			tile.state = str(d.get("state", "ok"))
+			tile.format = _format(d)
 			tile.custom_minimum_size = Vector2(172, 60)
 			tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			row.add_child(tile)
+
+
+## A deck's format to mark it by (the server's: the own decks, the opponent's once the decks are open), "" in a game
+## with one format or when not sent.
+static func _format(d: Dictionary) -> String:
+	var f = d.get("format")
+	return f if f is String and f in ["standard", "wild"] and CardDb.formats().size() > 1 else ""
 
 
 func accept() -> void:
