@@ -102,6 +102,8 @@ var _gap := -1
 ## A press on a view that may become a drag: {id, at}.
 var _press := {}
 var _dragging := false
+## A Twinspell card held: {spell: its id, view: a ghost of its copy to come, where it stood in the hand} (_twin_ghost).
+var _twin := {}
 var _arrow := TargetArrow.new()
 var _strip := HistoryStrip.new()
 ## Online: what the opponent points at.
@@ -715,11 +717,52 @@ func _start_drag() -> void:
 	_sel = {"id": id, "actions": acts, "dragging": true}
 	var dv: EntityView = _views.get(id)
 	_drag_home = [id, dv.position, dv.scale.x, dv.rotation] if dv and dv.get_meta("kind") == "hand" else []
+	_twin_ghost()
 	_apply_glows()
 	if not _targets(acts).is_empty():
 		for t in _targets(acts):
 			if _views.has(t):
 				_views[t].set_glow(Palette.TARGET)
+
+
+## The held Twinspell card's copy to come (the engine adds "<card>ts" to the hand as it is cast) as a ghost in the
+## card's hand place: put back, it goes (_drop_twin); played, the copy takes its place (_step_apply). A soft pulse
+## of its light unless Reduced effects.
+func _twin_ghost() -> void:
+	_drop_twin()
+	var e := g.ent(_drag_home[0]) if not _drag_home.is_empty() else null
+	if e == null or not CardDb.has(e.card_id + "ts"):
+		return
+	var cv := CardView.make(e.card_id + "ts")
+	cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cv.face_up = true
+	cv.pivot_offset = _views[e.id].pivot_offset
+	cv.position = _drag_home[1]
+	cv.scale = Vector2(_drag_home[2], _drag_home[2])
+	cv.rotation = _drag_home[3]
+	cv.self_modulate = CardView.GHOST_TINT
+	_fx.add_child(cv)
+	if Tactile.fx() and not Anim.instant:
+		var tw := cv.create_tween().set_loops()
+		tw.tween_property(cv, "self_modulate:a", 0.45, 0.7).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(cv, "self_modulate:a", CardView.GHOST_TINT.a, 0.7).set_trans(Tween.TRANS_SINE)
+	_twin = {"spell": e.id, "view": cv}
+
+
+## The copy a played Twinspell card adds (its "<card>ts" in the batch) when its ghost waits for it, else -1.
+func _twin_copy(ev: Dictionary) -> int:
+	if ev.type != "play" or _twin.get("spell", -1) != ev.entity or not is_instance_valid(_twin.get("view")):
+		return -1
+	for e in _stage_events:
+		if e.type == "add_to_hand" and e.player == ev.player and str(e.get("card", "")) == str(ev.get("card", "")) + "ts":
+			return int(e.entity)
+	return -1
+
+
+func _drop_twin() -> void:
+	if _twin.has("view") and is_instance_valid(_twin.view):
+		_twin.view.queue_free()
+	_twin = {}
 
 
 func _actions_for(id: int) -> Array:
@@ -1199,6 +1242,7 @@ func _return_dragged() -> void:
 		if v:
 			_glide(v, _drag_home[1], _drag_home[2], _drag_home[3])
 		_drag_home = []
+		_drop_twin()
 
 
 func show_hint(text: String, seconds := 2.0) -> void:
@@ -1641,6 +1685,7 @@ func _pos_from_x(x: float) -> int:
 func cancel() -> void:
 	_stop_aim()
 	_end_drag()
+	_drop_twin()
 	if not _sel.is_empty():
 		_sel = {}
 		refresh()
@@ -1953,6 +1998,8 @@ func _begin_batch(item: Dictionary) -> void:
 
 ## After the steps: everything as in the game after the batch.
 func _end_batch() -> void:
+	if _twin.has("spell") and not _own_hand(_twin.spell) and not _dragging:
+		_drop_twin()  # (its spell went without a copy: countered)
 	for id in _quests:
 		var q := g.ent(id)
 		if q and q.zone == "SECRET" and int(q.tags.get("QUEST_PROGRESS", 0)) > _quests[id]:
@@ -2399,8 +2446,15 @@ func _step_apply(st: Dictionary) -> Dictionary:
 	for ev in st.evs:
 		match ev.type:
 			"play", "discard", "faded":
-				_left[ev.entity] = _stage.hand[ev.player].find(ev.entity)
-				_stage.hand[ev.player].erase(ev.entity)
+				var at: int = _stage.hand[ev.player].find(ev.entity)
+				_left[ev.entity] = at
+				var copy := _twin_copy(ev) if at >= 0 else -1
+				if copy >= 0:  # the ghost of the held Twinspell card becomes its copy, right where it stands
+					_stage.hand[ev.player][at] = copy
+					_moved[copy] = _twin.view.position + _twin.view.size * _twin.view.scale / 2.0
+					_drop_twin()
+				else:
+					_stage.hand[ev.player].erase(ev.entity)
 				moved = true
 			"summon":
 				_stage_insert(ev.player, ev.entity)
