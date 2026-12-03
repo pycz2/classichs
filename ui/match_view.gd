@@ -2036,7 +2036,7 @@ static func steps(events: Array, aimed := -1) -> Array:
 				k = "hit"
 				if not (ev.type == "damage" and _one_by_one(ev)):
 					var seen := {}
-					var kinds: Array = COLD if COLD.has(ev.type) else [ev.type]  # (a Frostbolt's hit and its freeze land together)
+					var kinds: Array = COLD if COLD.has(ev.type) else NUMBERS if NUMBERS.has(ev.type) else [ev.type]  # (a Frostbolt's hit and its freeze land together)
 					j = _run(events, i, func(e):
 						var t := "%s %s" % [e.type, e.get("target", e.get("player"))]
 						if not kinds.has(e.type) or e.get("by_id", e.get("source", -2)) != ev.get("by_id", ev.get("source", -2)) or seen.has(t):
@@ -2129,6 +2129,8 @@ static func steps(events: Array, aimed := -1) -> Array:
 
 ## A spell's or a blow's damage and its freeze are one step (Frostbolt, Blizzard, Cone of Cold: hit and frozen together).
 const COLD := ["damage", "freeze", "divine_shield_lost"]
+## One source's buffs, armor and heals are one step too (Shapeshift, Claw, Bite: the attack and the armor go up together).
+const NUMBERS := ["buff", "armor", "heal"]
 
 
 ## The freezes right after an attack's blow (past its after_attack), by one of its two on one of its two (Water
@@ -2570,6 +2572,7 @@ func _hit(st: Dictionary) -> void:
 	var missiles := {}
 	var places := {}  # "hand p" / "deck p" -> the colour: an effect on cards in a hand or a deck shows there, once
 	var reached := {}  # "hand p" -> the cards of that hand the step changed
+	var shot := {}  # [source, target] -> true: a bolt already flies there
 	for ev in st.evs:
 		var t := _target_id(ev)
 		var src: int = ev.get("by_id", ev.get("source", -1))
@@ -2584,7 +2587,8 @@ func _hit(st: Dictionary) -> void:
 					_shoot(from, _place_center(place), places[place])  # one bolt to the hand or the deck
 					shots += 1
 			continue
-		if t >= 0 and _views.has(t) and from != null and TableFx.named(ev.get("by", ""), "cast") != "none":
+		if t >= 0 and _views.has(t) and from != null and TableFx.named(ev.get("by", ""), "cast") != "none" and not shot.has([src, t]):
+			shot[[src, t]] = true  # (one bolt for a buff and armor on one hero: Claw)
 			_shoot(from, _center_of(t), _fx_color(ev))
 			shots += 1
 			missiles[Sound.card_sound(ev.get("by", ""), "missile")] = true
