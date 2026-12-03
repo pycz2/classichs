@@ -167,10 +167,11 @@ func enraged() -> bool:
 ## It gives others an ongoing effect (the engine's aura hooks, or a cost aura of an AURA card), not silenced; Enrage's
 ## own aura (on itself while damaged) is not one.
 func has_aura() -> bool:
-	if s.silenced or KeywordTips.keywords_of(s.card_id).has("ENRAGED"):
+	if s.silenced:
 		return false
 	var h := Rules.hooks(s.art())
-	return h.has("aura") or (h.has("cost_mod") and s.card().get("mechanics", []).has("AURA"))
+	return (h.has("aura") or (h.has("cost_mod") and s.card().get("mechanics", []).has("AURA"))) \
+		and not KeywordTips.keywords_of(s.card_id).has("ENRAGED")  # (asked every frame: the cheap checks first)
 
 
 ## An aura's ripples: its class's colour, a warm gold for a neutral minion.
