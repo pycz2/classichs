@@ -133,3 +133,20 @@ func test_the_rank_stars_have_light_and_depth() -> void:
 				sum[0] += lum.call(f, Vector2(x, y))
 				sum[1] += lum.call(e, Vector2(x, y))
 		check(sum[0] > sum[1] * 1.5, "%d px: a full star plainly brighter than an empty one" % s)
+
+
+## 0.78.1: every interface icon is raised under the lamp: the edge towards the lamp lighter than the one away, a soft
+## shadow down and to the right; the tournament's own icons too.
+func test_icons_are_raised() -> void:
+	var img := Icons.texture("pause", 64).get_image()
+	var at := func(u: float, v: float) -> Color: return img.get_pixel(roundi((0.03 + 0.92 * u) * 64), roundi((0.02 + 0.92 * v) * 64))
+	var top: Color = at.call(0.36, 0.23)
+	var bottom: Color = at.call(0.36, 0.77)
+	check(top.a > 0.9 and bottom.a > 0.9, "on the bar")
+	check(top.get_luminance() > bottom.get_luminance() + 0.05, "lit at the top, shaded at the bottom: %.2f %.2f" % [top.get_luminance(), bottom.get_luminance()])
+	var shadow: Color = at.call(0.47, 0.85)
+	check(shadow.a > 0.05 and shadow.a < 0.6 and shadow.get_luminance() < 0.2, "a soft dark shadow down and right: " + str(shadow))
+	var t := TournamentIcons.texture("swiss", 48).get_image()
+	check(t.get_used_rect().size.x > 30, "a tournament icon as a texture")
+	var corner := t.get_pixel(43, 44)
+	check(corner.a > 0.02 and corner.get_luminance() < 0.2, "with its shadow: " + str(corner))

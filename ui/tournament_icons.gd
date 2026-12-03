@@ -37,11 +37,34 @@ static func button(kind: String, tip: String, side := 48.0) -> Button:
 	return b
 
 
-## Paints the icon in rect (col: the main colour of the drawn ones).
+## Paints the icon in rect (col: the main colour of the drawn ones; its alpha fades the whole): its texture, raised
+## and smooth as the game's own icons (Icons.relief).
 static func paint(ci: CanvasItem, kind: String, rect: Rect2, col := GOLD) -> void:
+	var side := minf(rect.size.x, rect.size.y)
+	var sq := Rect2(rect.get_center() - Vector2(side, side) / 2.0, Vector2(side, side))
 	if kind in SHARED:
-		ci.draw_texture_rect(Icons.texture(kind, int(maxf(rect.size.x, rect.size.y))), rect, false)
+		ci.draw_texture_rect(Icons.texture(kind, maxi(8, ceili(side))), sq, false, Color(1, 1, 1, col.a))
 		return
+	ci.draw_texture_rect(texture(kind, maxi(8, ceili(side)), Color(col, 1.0)), sq, false, Color(1, 1, 1, col.a))
+
+
+static var _textures := {}  # "<kind>|<size>|<colour>" -> Texture2D
+
+
+## A tournament icon as a size x size texture: drawn 4x bigger (_Shapes records the drawing as Icons' shapes), shrunk,
+## raised.
+static func texture(kind: String, size: int, col := GOLD) -> Texture2D:
+	var key := "%s|%d|%s|%s" % [kind, size, col.to_html(), Palette.ui(Icons.GOLD).to_html()]
+	if not _textures.has(key):
+		var n := size * 4
+		var rec := _Shapes.new()
+		_draw_kind(rec, kind, Rect2(n * 0.03, n * 0.02, n * 0.92, n * 0.92), col)
+		_textures[key] = ImageTexture.create_from_image(Icons.relief(Icons.fill(rec.out, size)))
+	return _textures[key]
+
+
+## Draws the icon in rect on ci (a CanvasItem, or a _Shapes that records it).
+static func _draw_kind(ci: Object, kind: String, rect: Rect2, col: Color) -> void:
 	var side := minf(rect.size.x, rect.size.y)
 	var o := rect.position + (rect.size - Vector2(side, side)) / 2.0
 	var p := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * side
@@ -170,6 +193,40 @@ static func paint(ci: CanvasItem, kind: String, rect: Rect2, col := GOLD) -> voi
 				line.call(pts + [pts[0]], col, w * 0.7)
 		_:
 			ring.call(0.5, 0.5, 0.4)  # (a kind not drawn yet)
+
+
+## Records the drawing calls _draw_kind makes as Icons' shapes (circle, poly, line), to fill them on an image.
+class _Shapes:
+	var out := []
+
+	func draw_colored_polygon(pts: PackedVector2Array, c: Color) -> void:
+		out.append(["poly", pts, c])
+
+	func draw_circle(at: Vector2, r: float, c: Color, _filled := true, _width := -1.0, _aa := false) -> void:
+		out.append(["circle", at, r, c])
+
+	func draw_polyline(pts: PackedVector2Array, c: Color, width := -1.0, _aa := false) -> void:
+		for i in pts.size() - 1:
+			out.append(["line", pts[i], pts[i + 1], c, width])
+			if i > 0:  # (a round joint)
+				out.append(["circle", pts[i], width / 2.0, c])
+
+	func draw_arc(at: Vector2, r: float, a0: float, a1: float, n: int, c: Color, width := -1.0, _aa := false) -> void:
+		var pts := PackedVector2Array()
+		for i in n + 1:
+			pts.append(at + Vector2.from_angle(lerpf(a0, a1, float(i) / n)) * (r + width / 2.0))
+		for i in range(n, -1, -1):
+			pts.append(at + Vector2.from_angle(lerpf(a0, a1, float(i) / n)) * (r - width / 2.0))
+		out.append(["poly", pts, c])
+
+	func draw_rect(r: Rect2, c: Color, filled := true, width := -1.0, _aa := false) -> void:
+		if filled:
+			out.append(["poly", PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), c])
+			return
+		var p := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+		for i in 4:
+			out.append(["line", p[i], p[(i + 1) % 4], c, width])
+			out.append(["circle", p[i], width / 2.0, c])
 
 
 ## A bracket of four into one, in the box (x, y, w, h) of the unit square.

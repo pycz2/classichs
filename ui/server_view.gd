@@ -390,32 +390,19 @@ func _build_lobby() -> void:
 	_body.add_child(bar)
 	for i in TABS.size():  # Play and the Arena: icon tabs
 		var t: String = TABS[i]
-		var b := Icons.tab("play" if t == "Play" else "arena", t, t == tab, 46)
+		var b := Icons.tab("play" if t == "Play" else "arena", t, t == tab, 42)  # (its shadow clear of the bar's line)
 		b.name = "Tab" + t
-		b.position = Vector2(20 + i * 58, 8)
+		b.position = Vector2(20 + i * 52, 7)
 		b.pressed.connect(func():
 			tab = t
 			link.remember({"tab": t})
 			_go("lobby"))
 		_body.add_child(b)
-	var gx := 160.0
-	var games := Marquee.make(_game_line(), 20, Palette.ATTACK if link.has_game(Packs.active()) else Palette.OPPONENT)
-	games.name = "GameName"  # (a long name slides back and forth)
-	games.position = Vector2(gx, 8)
-	games.size = Vector2(448, 46)
-	games.tooltip_text = link.game_problem(Packs.active())
-	games.mouse_filter = Control.MOUSE_FILTER_PASS
-	_body.add_child(games)
+	var gx := 136.0
 	var me := link.me
-	var nx := gx + games.size.x + 12
 	var px := 1108.0  # the player's picture, then the Scoreboard and Log out icons
 	var l := Palette.label(player_label(me), 22, Palette.ATTACK)
 	l.name = "PlayerName"
-	l.position = Vector2(nx, 4)
-	l.size = Vector2(px - 10 - nx, 28)  # (the player's picture right of them)
-	l.clip_text = true
-	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_body.add_child(l)
 	var rb := RankBadge.new()  # under the tag: the emblem, the number and the stars
 	rb.name = "RankLine"
@@ -424,18 +411,33 @@ func _build_lobby() -> void:
 	rb.custom_minimum_size.y = 24
 	_body.add_child(rb)
 	rb.position = Vector2(px - 10 - rb.size.x, 33)
+	# the game's name takes the room up to the player's name and rank (at most half the bar for them)
+	var tag_w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+	var nx := maxf(gx + 300.0, px - 10 - maxf(tag_w, rb.size.x) - 4)
+	l.position = Vector2(nx, 4)
+	l.size = Vector2(px - 10 - nx, 28)  # (the player's picture right of them)
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var games := Marquee.make(_game_line(), 20, Palette.ATTACK if link.has_game(Packs.active()) else Palette.OPPONENT)
+	games.name = "GameName"  # (a long name slides back and forth)
+	games.position = Vector2(gx, 8)
+	games.size = Vector2(nx - 16 - gx, 46)
+	games.tooltip_text = link.game_problem(Packs.active())
+	games.mouse_filter = Control.MOUSE_FILTER_PASS
+	_body.add_child(games)
 	var pic := Avatar.node(_str(me.get("tag")), 50, str(me.get("avatar", "")))
 	pic.name = "PlayerAvatar"
 	pic.position = Vector2(px, 6)
 	_body.add_child(pic)
-	var lad := Icons.button("scoreboard", "Scoreboard", 46)
+	var lad := Icons.button("scoreboard", "Scoreboard", 42)
 	lad.name = "Ladder"
-	lad.position = Vector2(px + 58, 8)
+	lad.position = Vector2(px + 60, 7)
 	lad.pressed.connect(func(): ladder.emit("arena" if tab == "Arena" else "ranked"))
 	_body.add_child(lad)
-	var out := Icons.button("logout", "Log out", 46)
+	var out := Icons.button("logout", "Log out", 42)
 	out.name = "Logout"
-	out.position = Vector2(px + 112, 8)
+	out.position = Vector2(px + 114, 7)
 	out.pressed.connect(log_out)
 	_body.add_child(out)
 	if tab == "Arena":
@@ -520,8 +522,15 @@ func _build_play() -> void:
 	var book := _panel(Vector2(24, 76), Vector2(800, 576))
 	book.name = "DeckBook"
 	var head := Palette.label(tr("Choose a deck"), 24, Palette.ATTACK)
-	head.position = Vector2(46, 86)
-	_body.add_child(head)
+	head.position = Vector2(18, 4)
+	var head_plate := Panel.new()  # (raised, lit as the buttons are)
+	head_plate.name = "DeckHead"
+	head_plate.add_theme_stylebox_override("panel", Tactile.panel(Palette.box(Color("3a2610"), 10, Frames.GOLD.darkened(0.35), 2)))
+	head_plate.position = Vector2(36, 84)
+	head_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head_plate.add_child(head)
+	_body.add_child(head_plate)
+	head_plate.size = Vector2(head.get_combined_minimum_size().x + 36, 38)  # (in the tree: the theme's font)
 	var coll := Palette.button(tr("Collection"), "Collection")  # (beside Back: create or import a deck, and back here)
 	coll.tooltip_text = tr("Collection: create or import a deck")
 	coll.position = Vector2(210, 664)
@@ -1129,16 +1138,32 @@ static func band(ci: CanvasItem, rect: Rect2, card_id: String, focus := 0.3) -> 
 	ci.draw_texture_rect_region(tex, rect, src)
 
 
-## A big arched hero portrait in a gold frame (the crest on top).
+## A big arched hero portrait in a raised gold frame (the tactile look: a soft shadow under it, its edge lit towards
+## the lamp and shaded away from it, the lamp's slope over the picture; the crest on top).
 static func portrait(ci: CanvasItem, r: Rect2, hero: String) -> void:
 	var cls := Decks.card_class(hero) if hero != "" else "NEUTRAL"
-	ci.draw_colored_polygon(Art.outline("arch", r.grow(9)), Color("2a1a0b"))
-	ci.draw_colored_polygon(Art.outline("arch", r.grow(6)), Frames.GOLD.darkened(0.25))
+	var frame := Art.outline("arch", r.grow(6))
+	Tactile.shadow(ci, frame, r.get_center(), {"offset": Vector2(6, 11), "blur": 20.0, "alpha": 0.7})
+	ci.draw_colored_polygon(frame, Frames.GOLD.darkened(0.3))
 	ci.draw_colored_polygon(Art.outline("arch", r.grow(2)), Palette.of_class(cls).darkened(0.35))
 	if hero != "":
 		Art.paint_in(ci, r, hero, "arch", "hero")
-	Frames.ring(ci, Art.outline("arch", r), Frames.GOLD, 3)
+	var face := Art.outline("arch", r)
+	Tactile.light(ci, face, r, 1.0)
+	_lit_edge(ci, frame, r.get_center(), 2.5)
+	_lit_edge(ci, face, r.get_center(), 1.5, true)
 	Frames.crest(ci, Vector2(r.get_center().x, r.position.y + 6), r.size.x * 0.62)
+
+
+## A shape's edge under the lamp: light where it faces Tactile.LIGHT, dark where it faces away (sunk: the other way
+## round, an inner edge).
+static func _lit_edge(ci: CanvasItem, pts: PackedVector2Array, c: Vector2, width: float, sunk := false) -> void:
+	for i in pts.size():
+		var a := pts[i]
+		var b := pts[(i + 1) % pts.size()]
+		var t := ((a + b) / 2.0 - c).normalized().dot(Tactile.LIGHT) * (-1.0 if sunk else 1.0)
+		var col := Color(1, 0.95, 0.75, 0.75 * t) if t > 0 else Color(0.08, 0.04, 0.01, 0.6 * -t)
+		ci.draw_line(a, b, col, width, true)
 
 
 ## A deck box: the hero's portrait, the class crest and the deck's name on a plate.
