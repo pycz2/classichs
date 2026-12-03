@@ -1312,7 +1312,8 @@ func _refresh() -> void:
 		_mana[i].set_values(p.mana, p.max_mana, p.overload_locked, p.overload_owed)
 		_names[i].text = Profile.short(_side_name(p.index))
 		_show_player(i, p.index)
-		_piles[i].count = p.deck_count
+		if _stage.is_empty():  # (while a batch plays its steps count the cards leaving and coming)
+			_piles[i].count = p.deck_count
 		_piles[i].hand = p.hand.size()
 	var hovered := g.ent(_hover_hand)  # the crystals a card would spend blink, when there is mana for it
 	var price := g.cost(hovered) if hovered and hovered.zone == "HAND" else 0
@@ -2459,6 +2460,8 @@ func _step_apply(st: Dictionary) -> Dictionary:
 			"summon":
 				_stage_insert(ev.player, ev.entity)
 				_placed.erase(ev.entity)
+				if _from_deck.has(ev.entity):  # (recruited)
+					_deck_less(ev.player)
 				moved = true
 			"fuse":  # (one the player put down leaves its place)
 				_placed.erase(ev.entity)
@@ -2473,6 +2476,8 @@ func _step_apply(st: Dictionary) -> Dictionary:
 						_stage.weapon[p] = -1
 				moved = true
 			"draw", "add_to_hand":
+				if ev.type == "draw":
+					_deck_less(ev.player)
 				var hand: Array = _stage.hand[ev.player]
 				if not hand.has(ev.entity):  # (a Twinspell copy: where its spell was)
 					var at: int = _left.get(ev.get("by_id"), -1) if ev.get("twin", false) else -1
@@ -2973,6 +2978,7 @@ func _burn(ev: Dictionary) -> void:
 	cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fx.add_child(cv)
 	var pile: DeckPile = _piles[0] if own else _piles[1]
+	_deck_less(int(ev.player))
 	cv.position = pile.position
 	cv.pivot_offset = cv.size / 2.0
 	cv.scale = Vector2(0.5, 0.5)
@@ -3233,6 +3239,12 @@ func _hand_origin(ev: Dictionary) -> Vector2:
 
 func _pile_of(p: int) -> DeckPile:
 	return _piles[0 if p == viewer() else 1]
+
+
+## A card left player p's deck in a step (drawn, burnt, recruited): the deck shows one less (thinner) at once.
+func _deck_less(p: int) -> void:
+	var pile := _pile_of(p)
+	pile.count = maxi(0, pile.count - 1)
 
 
 ## The centre of the top card of player p's deck.
