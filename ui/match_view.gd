@@ -1173,6 +1173,7 @@ func _act(a: Dictionary) -> void:
 		_placed[e.id] = a.pos  # it stays where it was put while the game plays it
 	if not controller.submit(a).get("ok", true):
 		_placed.erase(a.get("entity", -1))
+	_apply_glows()  # (an order sent can't be taken back: what acted stops glowing now, not when its animation or state comes)
 
 
 ## The orders waiting for the animations, in order; an order that is no longer
