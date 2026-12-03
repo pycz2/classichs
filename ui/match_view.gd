@@ -2041,15 +2041,19 @@ static func steps(events: Array, aimed := -1) -> Array:
 					j = _freezes(events, j, [ev.attacker, ev.defender])
 			"damage", "heal", "buff", "freeze", "silence", "divine_shield_lost", "destroy", "armor":
 				k = "hit"
+				var src = ev.get("by_id", ev.get("source", -2))
 				if not (ev.type == "damage" and _one_by_one(ev)):
 					var seen := {}
-					var kinds: Array = COLD if COLD.has(ev.type) else NUMBERS if NUMBERS.has(ev.type) else [ev.type]  # (a Frostbolt's hit and its freeze land together)
+					var kinds: Array = COLD + ["heal"] if COLD.has(ev.type) else NUMBERS if NUMBERS.has(ev.type) else [ev.type]  # (a Frostbolt's hit and its freeze land together)
 					j = _run(events, i, func(e):
 						var t := "%s %s" % [e.type, e.get("target", e.get("player"))]
-						if not kinds.has(e.type) or e.get("by_id", e.get("source", -2)) != ev.get("by_id", ev.get("source", -2)) or seen.has(t):
-							return false
+						if not kinds.has(e.type) or e.get("by_id", e.get("source", -2)) != src or (seen.has(t) and e.type != "heal"):
+							return false  # (Lifesteal before patch 10.0.0.22611: a heal of the hero for each hit)
 						seen[t] = true
 						return true)
+				else:  # a random hit's Lifesteal heal lands with it
+					while j < events.size() and events[j].type == "heal" and events[j].get("by_id", events[j].get("source", -2)) == src:
+						j += 1
 			"transform", "take_control":
 				k = "hit"
 			"return_to_hand":
@@ -2152,12 +2156,12 @@ static func _freezes(events: Array, j: int, ids: Array) -> int:
 	return f if f > k else j
 
 
-## An event of an attack's blow: the two hits, a Divine Shield or armor taking one.
+## An event of an attack's blow: the two hits, a Divine Shield or armor taking one, a Lifesteal heal of a hit.
 static func _attack_hit(e: Dictionary, a: int, d: int) -> bool:
 	if e.has("by"):
 		return false
 	match e.type:
-		"damage":
+		"damage", "heal":
 			return e.get("source", -1) in [a, d]
 		"divine_shield_lost", "armor_lost":
 			return e.get("target", -1) in [a, d]
@@ -2594,6 +2598,8 @@ func _hit(st: Dictionary) -> void:
 					_shoot(from, _place_center(place), places[place])  # one bolt to the hand or the deck
 					shots += 1
 			continue
+		if ev.type == "heal" and st.evs[0].type == "damage":
+			continue  # Lifesteal (Holy Fire): the hero heals as the bolt hits, no bolt of its own
 		if t >= 0 and _views.has(t) and from != null and TableFx.named(ev.get("by", ""), "cast") != "none" and not shot.has([src, t]):
 			shot[[src, t]] = true  # (one bolt for a buff and armor on one hero: Claw)
 			_shoot(from, _center_of(t), _fx_color(ev))
