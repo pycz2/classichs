@@ -293,7 +293,7 @@ func _refresh_deck() -> void:
 	_bar.ratio = n / float(editing.goal())
 	_count.add_theme_color_override("font_color", Palette.BUFFED if n == editing.goal() else Palette.TEXT)
 	if _format_b:
-		_format_b.icon = Icons.texture(editing.format, 24)
+		(_format_b.get_node("Icon") as IconView).kind = editing.format  # (the button draws its icon, not .icon)
 		_format_b.tooltip_text = tr("Standard deck: make it Wild") if editing.format == "standard" else tr("Wild deck: make it Standard")
 		_vines.visible = editing.format == "wild"
 

@@ -108,6 +108,10 @@ class DeckRow:
 			return ""
 		return tr("Wild deck") if deck.wild_only() else tr("Standard deck")
 
+	## A Wild deck in a game with both formats: drawn in the ivy frame.
+	func framed() -> bool:
+		return format_tip() != "" and deck.wild_only()
+
 	func _get_tooltip(_at: Vector2) -> String:
 		return tooltip_text if tooltip_text != "" else format_tip()
 
@@ -129,7 +133,7 @@ class DeckRow:
 		var edge := Color("c9a74a", 0.7) if is_hovered() else Color(0, 0, 0, 0)
 		draw_style_box(Palette.box(Color(0, 0, 0, 0), 12, edge, 3), r)
 		if format_tip() != "":
-			if deck.wild_only():
+			if framed():
 				DeckFrames.wild(self, r)
 			draw_texture_rect(Icons.texture(deck.format, 22), Rect2(Vector2(size.x - 32, 8), Vector2(22, 22)), false)
 

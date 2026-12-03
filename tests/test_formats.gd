@@ -157,28 +157,34 @@ func test_format_of_any_pack() -> void:
 	_teardown()
 
 
-## The vines of a Wild deck: drawn on a canvas item, or as a node over a rect.
+## The ivy of a Wild deck: drawn on a canvas item, or as a node over a rect.
 func test_the_wild_frame() -> void:
 	var node: Control = DeckFrames.wild(Rect2(10, 20, 300, 68))
 	check(node is Control and node.position == Vector2(10, 20) and node.size == Vector2(300, 68), "a node over the rect")
 	eq(node.mouse_filter, Control.MOUSE_FILTER_IGNORE, "it takes no clicks")
 	node.free()
-	var r := Rect2(0, 0, 100, 50)
-	eq([DeckFrames._along(r, 10), DeckFrames._along(r, 120), DeckFrames._along(r, 200), DeckFrames._along(r, 290)],
-		[[Vector2(10, 0), Vector2.UP], [Vector2(100, 20), Vector2.RIGHT], [Vector2(50, 50), Vector2.DOWN], [Vector2(0, 10), Vector2.LEFT]],
-		"the vine goes round the edge, leaves turned outwards")
+	var row := DeckFrames.pieces(Rect2(0, 0, 300, 64))
+	eq(row.slice(0, 4).map(func(p): return p[1].origin), [Vector2(3, 3), Vector2(297, 3), Vector2(297, 61), Vector2(3, 61)],
+		"a corner at each corner, its stems 3 px in")
+	eq(row.slice(0, 4).map(func(p): return p[0].resource_path.get_file()), ["corner_a.png", "corner_b.png", "corner_a.png", "corner_b.png"],
+		"the two corner pictures by turns")
+	check(row.slice(0, 4).all(func(p): return absf((p[1] * p[3].end - p[1].origin).y) <= 29.01), "a low row: each corner reaches half way down")
+	var edges := row.slice(4)
+	check(not edges.is_empty() and edges.all(func(p): return p[1].origin.y in [3.0, 61.0]), "edge pieces only on the long sides, on the stem's line")
+	var box := DeckFrames.pieces(Rect2(0, 0, 244, 160))
+	check(box.slice(4).any(func(p): return p[1].x.x == 0.0 and p[1].x.y != 0.0), "a tall box: the ivy goes down its sides too")
 
 
-## The concepts' rounded ring: clockwise from the top edge, outward normals, every point on the rounded rect's edge.
-func test_the_concepts_ring() -> void:
-	var r := Rect2(0, 0, 100, 50)
-	var ring := DeckFrames._ring(r, 10)
-	eq([ring[0][0], ring[0][1]], [Vector2(10, 0), Vector2.UP], "it starts at the top edge's left end, facing up")
-	check(ring.all(func(p): return r.grow(0.01).has_point(p[0]) and absf(p[1].length() - 1.0) < 0.001), "on the rect, unit normals")
-	var corner: Array = ring.filter(func(p): return p[0].x > 90 and p[0].y < 10)
-	check(corner.all(func(p): return absf(p[0].distance_to(Vector2(90, 10)) - 10.0) < 0.01), "the corners are round")
-	check(absf(ring.size() * 2.0 - (2 * 80 + 2 * 30 + TAU * 10)) < 8.0, "about 2 px apart")
-	eq(DeckFrames.STYLES[0], "current", "today's vines unless CHS_VINES picks a concept")
+## A deck row wears the ivy only for a Wild deck of a game with both formats.
+func test_a_wild_row_wears_the_frame() -> void:
+	_setup()
+	var basic := Decks.basic("MAGE", "standard")
+	var std := DeckTiles.DeckRow.new(_deck("Std", basic))
+	var wild := DeckTiles.DeckRow.new(_deck("Wild", basic.slice(0, 29) + ["FP1_002"]))
+	eq([std.framed(), wild.framed()], [false, true], "the Wild row framed, the Standard one plain")
+	std.free()
+	wild.free()
+	_teardown()
 
 
 func test_training_in_standard_or_wild() -> void:
@@ -277,6 +283,7 @@ func test_new_decks_in_a_format_and_make_wild() -> void:
 	(v.find_child("DeckFormat", true, false) as Button).pressed.emit()
 	(v.find_child("ConfirmWild", true, false) as Button).pressed.emit()
 	eq([d.format, v.browser.format_filter, vines.visible], ["wild", "wild", true], "made Wild")
+	eq(v.find_child("DeckFormat", true, false).get_node("Icon").kind, "wild", "its button shows the Wild mark")
 	eq(DeckStore.load_all()[1].format, "wild", "and saved")
 	v.browser.click_card("FP1_002")
 	eq(d.cards, ["FP1_002"] as Array[String], "now it takes it")
