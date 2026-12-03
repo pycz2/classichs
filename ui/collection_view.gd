@@ -320,10 +320,51 @@ func filtered(of_tab := "") -> Array:
 	return out
 
 
+## What the search looks in (folded): the card's name and text, its English name, its tribe's and keywords' names in
+## the interface's language and in English (a card of every tribe answers to each tribe's name). Kept per game and
+## language.
+static func search_text(id: String) -> String:
+	var at := [Packs.active(), TranslationServer.get_locale()]
+	if _search_of != at:
+		_search_of = at
+		_search = {}
+	if not _search.has(id):
+		var words := [CardText.name(id), CardText.text(id), CardText.name(id, "en")]
+		var race: String = CardDb.card(id).get("race", "")
+		var kw := KeywordTips._keywords()
+		for lang in [TranslationServer.get_locale(), "en"]:
+			var pl := CardText.pack_lang(CardText.hs_locale(lang))
+			if race == "ALL":
+				var names = CardDb.pack().locale(pl).get("races", {}) if CardDb.pack() else {}
+				words.append_array(names.values() if names is Dictionary else [])
+			elif race != "":
+				words.append(CardText.race(id, lang))
+			for k in KeywordTips.keywords_of(id):
+				if kw.has(k):
+					words.append(str(kw[k].name.get(pl, kw[k].name.en)))
+		_search[id] = fold(" ".join(words))
+	return _search[id]
+
+
+static var _search := {}
+static var _search_of := []
+const _PLAIN := {"àáâãäåā": "a", "çćč": "c", "èéêëēę": "e", "ìíîïī": "i", "ñń": "n", "òóôõöøō": "o", "ùúûüū": "u", "ýÿ": "y",
+	"śš": "s", "źżž": "z", "ł": "l", "ß": "ss", "ё": "е"}
+
+
+## Lower case without accents ("Múrloc" -> "murloc", "Ёж" -> "еж"): how the search compares.
+static func fold(s: String) -> String:
+	s = s.to_lower()
+	for from: String in _PLAIN:
+		for ch in from:
+			s = s.replace(ch, _PLAIN[from])
+	return s
+
+
 ## The cards of a tab that match every filter (first_only: one is enough).
 func _matching(t: String, first_only: bool) -> Array:
 	var out: Array = []
-	var q := query.strip_edges().to_lower()
+	var q := fold(query.strip_edges())
 	var fmt := "standard" if format_filter == "standard" and not include_tokens else ""
 	for id in (CardDb.all_ids() if include_tokens else CardDb.collectible(fmt)):
 		var c := CardDb.card(id)
@@ -341,7 +382,7 @@ func _matching(t: String, first_only: bool) -> Array:
 			continue
 		if not set_filter.is_empty() and not set_filter.has(CardText.set_key(id)):
 			continue
-		if q != "" and not CardText.name(id).to_lower().contains(q) and not CardText.text(id).to_lower().contains(q):
+		if q != "" and not search_text(id).contains(q):
 			continue
 		out.append(id)
 		if first_only:

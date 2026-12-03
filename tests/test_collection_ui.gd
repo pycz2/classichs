@@ -40,6 +40,31 @@ func test_browse_pages_tabs_cost_and_search() -> void:
 	c.free()
 
 
+## The search finds cards by tribe and keyword too, by their names in the interface's language and in English, in any
+## case, without accents, by a part of a word.
+func test_search_by_tribe_and_keyword() -> void:
+	var c := CollectionView.new()
+	root().add_child(c)
+	c.set_tab("NEUTRAL")
+	var old := TranslationServer.get_locale()
+	var finds := func(q: String, id: String) -> bool:
+		c.query = q
+		return c.filtered().has(id)
+	for lang in ["en", "ru"]:
+		TranslationServer.set_locale(lang)
+		for q in ["murloc", "MURL", "múrloc"] + (["Мурлок", "мурл"] if lang == "ru" else []):
+			check(finds.call(q, "VAN_CS2_168"), "%s: \"%s\" finds Murloc Raider" % [lang, q])
+		for q in ["taunt", "Tau"] + (["Провокация", "провок"] if lang == "ru" else []):
+			check(finds.call(q, "VAN_CS2_179"), "%s: \"%s\" finds a Taunt minion" % [lang, q])
+		check(finds.call("deathr", "VAN_EX1_556"), lang + ": a Deathrattle minion by a part of the word")
+		check(not finds.call("taunt", "VAN_CS2_182"), lang + ": not a minion without Taunt")
+		check(finds.call("yeti", "VAN_CS2_182"), lang + ": still by the name")
+	TranslationServer.set_locale("en")
+	check(not finds.call("Мурлок", "VAN_CS2_168"), "en: not by another language's name")
+	TranslationServer.set_locale(old)
+	c.free()
+
+
 func test_builder_add_limits_and_remove() -> void:
 	_store_reset()
 	var v := DeckListView.new()
