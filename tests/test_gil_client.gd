@@ -166,7 +166,7 @@ func test_echo_marks_and_the_ghostly_copy() -> void:
 	var copy: GameView.Ent = v.g.players[0].hand.filter(func(e): return e.card_id == ANGLER)[0]
 	check(copy.has("GHOSTLY"), "the copy is GHOSTLY")
 	var cv: CardView = v._views[copy.id]
-	check(cv.echo and cv.ghost != null and cv.self_modulate == Color.WHITE, "it looks ghostly: grey flames over its top, its text as clear as any card's")
+	check(cv.echo and cv.ghost != null and cv.self_modulate == CardView.GHOST_TINT, "it looks ghostly: grey flames over its top, pale and see-through (0.78.1), its text still readable")
 	var hist := v.controller.game.history.size()
 	v.controller.submit({"type": "end_turn", "player": 0})
 	var evs: Array = []
