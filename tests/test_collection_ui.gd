@@ -74,7 +74,7 @@ func test_a_deck_row_previews_its_card() -> void:
 	root().add_child(t)
 	t.notification(Control.NOTIFICATION_MOUSE_ENTER)
 	var big := t._big  # (its own: another test's may still be going)
-	check(big != null and big.get_parent() == t.get_viewport() and big.name.begins_with("CardPreview"), "hovered: the card big")
+	check(big != null and big.get_parent() == t.get_viewport(), "hovered: the card big, over everything")
 	if big:
 		var cv: CardView = big.find_children("*", "CardView", true, false)[0]
 		eq(cv.card_id, "VAN_EX1_556", "that card")
@@ -553,8 +553,7 @@ func test_set_filter_and_set_marks() -> void:
 	eq(CardText.set_key("VAN_CS2_182"), "VANILLA:FREE", "a Basic card")
 	check(Packs.set_mark("NAXX") != null and Packs.set_mark("VANILLA:FREE") != null, "marks of every set")
 	var tips := KeywordTips.make("FP1_001")
-	var box := tips.find_child("SetName", true, false) as Label
-	eq(box.text if box else "", "Curse of Naxxramas", "the big card names its set")
+	check(tips.find_child("SetMark", true, false) == null, "the big card's tips name no set (0.78.1: the filter does)")
 	tips.free()
 	c.free()
 	Packs.set_active(Packs.all().filter(func(p): return p.id() == Packs.CLASSIC)[0])

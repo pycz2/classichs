@@ -166,7 +166,7 @@ func test_echo_marks_and_the_ghostly_copy() -> void:
 	var copy: GameView.Ent = v.g.players[0].hand.filter(func(e): return e.card_id == ANGLER)[0]
 	check(copy.has("GHOSTLY"), "the copy is GHOSTLY")
 	var cv: CardView = v._views[copy.id]
-	check(cv.echo and cv.ghost != null and cv.self_modulate == Color.WHITE, "it looks ghostly: grey flames over its top, its text as clear as any card's")
+	check(cv.echo and cv.ghost != null and cv.self_modulate == CardView.GHOST_TINT, "it looks ghostly: grey flames over its top, pale and see-through (0.78.1), its text still readable")
 	var hist := v.controller.game.history.size()
 	v.controller.submit({"type": "end_turn", "player": 0})
 	var evs: Array = []
@@ -247,5 +247,15 @@ func test_shifting_cards_shimmer_and_spellstones_show_their_progress() -> void:
 	hand[2].tags["SPELLSTONE"] = 2
 	view.call(2).show_entity(hand[2], v.g)
 	eq(view.call(2).upgrade, Vector2i(2, 3), "2 of 3: 1 more")
+	# the shimmer: an oil-slick sheen (one material for the cards of a size) and a slow sway, no jitter
+	var peasant: CardView = view.call(0)
+	check(peasant.iris != null and peasant.iris.material == view.call(3).iris.material, "a shifting card's sheen, shared")
+	eq(view.call(1).iris, null, "none on a Yeti")
+	peasant._t = 0.6  # (a quarter of a sway: at its farthest)
+	check(absf(peasant.sway()) > 0.0 and absf(peasant.sway()) <= 0.015, "it leans a little: %s" % peasant.sway())
+	Settings.data.reduced_fx = true
+	peasant._process(0.0)
+	eq([peasant.iris, peasant.sway()], [null, 0.0], "Reduced effects: still (a faint tint drawn)")
+	Settings.data.reduced_fx = false
 	v.free()
 	_classic()

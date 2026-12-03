@@ -531,3 +531,50 @@ func test_tournament_decks_mark_wild_decks() -> void:
 		v.free()
 		l.free()
 	_teardown()
+
+
+## 0.78.1: a tournament match's deck tiles (ban, pick) show the format the server sends: a Wild deck in vines with
+## its mark; a game with one format marks none. The decks sent to join carry their format (a deck made Wild).
+func test_tournament_match_tiles_mark_wild_decks() -> void:
+	_setup()
+	var p := TournamentPanel.new()
+	root().add_child(p)
+	var l := FakeLink.new()
+	l.dispatch({"t": "auth", "ok": true, "token": "x", "me": ME})
+	var m := {"t": "t_match", "tournament": 7.0, "name": "Cup", "match": 31.0, "opponent": "bob", "score": [0.0, 0.0],
+		"phase": "ban", "deadline": float(TournamentsView.now_ms() + 60000),
+		"mine": [{"hero": "HERO_08", "name": "Fire", "state": "ok", "format": "wild"}, {"hero": "HERO_01", "name": "Axe", "state": "ok", "format": "standard"}],
+		"theirs": [{"hero": "HERO_02", "state": "ok", "format": "wild"}, {"hero": "HERO_03", "state": "ok"}]}
+	p.show_match(m, l)
+	var t0 := p.find_child("Theirs0", true, false) as TournamentsView.DeckChip
+	var t1 := p.find_child("Theirs1", true, false) as TournamentsView.DeckChip
+	check(t0 != null and t0.format == "wild" and t0.find_child("WildFrame", false, false) != null, "ban: their Wild deck in vines")
+	check(t1 != null and t1.format == "" and t1.find_child("WildFrame", false, false) == null, "ban: a deck of unknown format unmarked")
+	m.phase = "pick"
+	p.show_match(m, l)
+	var m0 := p.find_child("Mine0", true, false) as TournamentsView.DeckChip
+	var m1 := p.find_child("Mine1", true, false) as TournamentsView.DeckChip
+	check(m0 != null and m0.format == "wild" and m0.find_child("WildFrame", false, false) != null, "pick: my Wild deck in vines")
+	check(m1 != null and m1.format == "standard" and m1.find_child("WildFrame", false, false) == null, "pick: my Standard deck with its mark, no vines")
+	Packs.set_active(Packs.all().filter(func(x): return x.id() == "classic-2014")[0])
+	p.show_match(m, l)
+	var c0 := p.find_child("Mine0", true, false) as TournamentsView.DeckChip
+	check(c0 != null and c0.format == "", "a game with one format: no mark")
+	p.free()
+	l.free()
+	Packs.set_active(_pack)
+	var made := _deck("Made", Decks.basic("MAGE", "standard"))
+	made.make_wild()
+	TournamentsView.cache = {}
+	var v := TournamentsView.new()
+	var vl := FakeLink.new()
+	vl.dispatch({"t": "auth", "ok": true, "token": "x", "me": ME})
+	v.link = vl
+	v.page_id = 7
+	root().add_child(v)
+	v.chosen = [made]
+	v.send_decks(false)
+	eq(vl.of("t_join")[0].decks[0].get("format"), "wild", "a deck made Wild says so")
+	v.free()
+	vl.free()
+	_teardown()

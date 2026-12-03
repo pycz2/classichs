@@ -120,7 +120,7 @@ fn rating(lib: &Library, d: &Value) -> f64 {
 pub(super) fn steps(t: &mut T, i: usize, now: i64) {
     let lib = library(&t.t.pack);
     let bans = t.t.bans;
-    for _ in 0..4 {
+    for _ in 0..6 {  // (accept, the bans (two at most), pick)
         let m = &t.ms[i];
         if !matches!(m.status.as_str(), "accept" | "ban" | "pick") {
             return;
@@ -133,7 +133,7 @@ pub(super) fn steps(t: &mut T, i: usize, now: i64) {
             let m = &t.ms[i];
             let (kind, deck) = match m.status.as_str() {
                 "accept" if !s.acc[side] => ("t_accept", None),
-                "ban" if s.ban[side].is_none() => {
+                "ban" if s.banned_by(side) < bans => {
                     let theirs = t.decks_of(p[1 - side]);
                     let usable = s.usable(1 - side);
                     let d = if level == Level::Easy {

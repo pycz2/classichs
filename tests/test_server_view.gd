@@ -35,6 +35,25 @@ func _press(parent: Node, button_name: String) -> void:
 		b.pressed.emit()
 
 
+## 0.78.1: the top bar's tabs and icons stay clear of the bar's lower line; the game's name takes the room up to the
+## player's name; "Choose a deck" on a raised plate.
+func test_the_lobby_top_bar_and_heading() -> void:
+	var v := _view(true)
+	var bar := v.find_child("TopBar", true, false) as Control
+	for n in ["TabPlay", "TabArena", "Ladder", "Logout"]:
+		var b := v.find_child(n, true, false) as Control
+		check(b.get_global_rect().end.y <= bar.get_global_rect().end.y - 10, "%s clear of the line under it (its shadow too): %s" % [n, b.get_global_rect()])
+	var game := v.find_child("GameName", true, false) as Control
+	var who := v.find_child("PlayerName", true, false) as Label
+	var text_x := who.get_global_rect().end.x - who.get_theme_font("font").get_string_size(who.text, HORIZONTAL_ALIGNMENT_LEFT, -1, who.get_theme_font_size("font_size")).x
+	text_x = minf(text_x, (v.find_child("RankLine", true, false) as Control).get_global_rect().position.x)  # (the rank under the name)
+	check(game.get_global_rect().end.x >= text_x - 40, "the game's name reaches the player's name and rank: %s, %s" % [game.get_global_rect().end.x, text_x])
+	check(game.get_global_rect().end.x <= text_x - 8, "and stays clear of it")
+	var head := v.find_child("DeckHead", true, false) as Panel
+	check(head != null and head.get_theme_stylebox("panel") is Tactile.Box, "Choose a deck on a raised plate")
+	_free(v)
+
+
 func test_null_tag_and_arena_after_login() -> void:
 	var v := _view()
 	eq(v.stage, "login", "an open connection without a session: log in")

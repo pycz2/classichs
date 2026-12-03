@@ -22,6 +22,8 @@ var flash_color := Color.TRANSPARENT
 var _flash := 0.0
 ## How many times it flashed (tests see it even when Anim.instant makes it end at once).
 var flashes := 0
+## How many times a look on it broke (Wards: a Divine Shield popped, Dormant's amber cracked off; tests see it).
+var breaks := 0
 
 
 var _under_mouse := false
@@ -124,6 +126,7 @@ static func soft_glow(ci: CanvasItem, shape: Callable, col: Color, rect := Rect2
 ## Eases _rise towards picked up or not (c: the middle it grows from), with the lift's material while it is up.
 func _rise_to(delta: float, c: Vector2) -> void:
 	var up := 1.0 if raised or glow == Palette.SELECTED else 0.0
+	_lift_looks(c)
 	if _rise == up:
 		return
 	_rise = move_toward(_rise, up, delta * 7.0)
@@ -138,6 +141,17 @@ func _rise_to(delta: float, c: Vector2) -> void:
 		else:
 			material = null
 	queue_redraw()
+
+
+## The looks on it with their own material (Wards, the frost, the arcane glow: meta `at`, their place) rise with it.
+func _lift_looks(c: Vector2) -> void:
+	var k := 1.0 + Tactile.LIFT_GROW * (_rise if material == _lift_mat else 0.0)
+	var up := Tactile.LIFT_RISE * (_rise if material == _lift_mat else 0.0)
+	for n in get_children():
+		if n is Control and n.has_meta("at"):
+			n.pivot_offset = c - n.get_meta("at")
+			n.scale = Vector2(k, k)
+			n.position = n.get_meta("at") - Vector2(0, up)
 
 
 ## A token's soft shadow on the board (its outline pts round c), drawn first: it stays on the board when the token

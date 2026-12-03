@@ -42,8 +42,8 @@ func sync() -> void:
 
 func _animated() -> bool:
 	var h := Rules.hooks(s.art())
-	return glow.a > 0.0 or s.has("UNTOUCHABLE") or s.silenced or s.spellpower() > 0 or s.has("ELUSIVE") or s.has("FOE_SPELLPROOF") or s.has("DIVINE_SHIELD") or s.has("WINDFURY") or s.has("IMMUNE") or s.has("STEALTH") or _sleeping() \
-		or (not s.silenced and (h.has("on") or h.has("aura")))
+	return glow.a > 0.0 or s.silenced or s.spellpower() > 0 or s.has("ELUSIVE") or s.has("FOE_SPELLPROOF") or s.has("WINDFURY") or s.has("STEALTH") or _sleeping() \
+		or (not s.silenced and h.has("on"))
 
 
 func _sleeping() -> bool:
@@ -54,6 +54,7 @@ func _process(delta: float) -> void:
 	super(delta)
 	_show_arcane(s != null and s.spellpower() > 0 and not s.silenced)
 	frost = set_frost(self, frost, s != null and s.has("FROZEN"), _frost_material(), FROST_AREA)
+	_put_wards()
 	_rise_to(delta, OVAL.get_center())
 	if s and _animated():
 		_t += delta
@@ -100,6 +101,7 @@ static func set_frost(v: Control, cur: ColorRect, on: bool, mat: ShaderMaterial,
 	r.size = area.size
 	r.material = mat
 	r.color = Color(randf(), 1, 1, 0.0 if slow else 1.0)
+	r.set_meta("at", area.position)  # (it rises with a lifted token)
 	v.add_child(r)
 	if slow:
 		r.create_tween().tween_property(r, "color:a", 1.0, Anim.d(0.45)).set_trans(Tween.TRANS_SINE)
@@ -133,7 +135,49 @@ func _show_arcane(on: bool) -> void:
 	_arcane.size = SIZE + Vector2.ONE * ARCANE_PAD * 2.0
 	_arcane.color = Color(randf(), 1, 1, 1)
 	_arcane.material = _arcane_mat
+	_arcane.set_meta("at", _arcane.position)
 	add_child(_arcane)
+
+
+const GEMS := [Vector3(16, 98, 16), Vector3(80, 98, 16)]  # the stat gems, left clear of the looks over the portrait
+## Its looks (Wards), null when it has none: Divine Shield, Immune, Enrage, an aura, Dormant.
+var shield: ColorRect
+var immune: ColorRect
+var enrage: ColorRect
+var aura: ColorRect
+var amber: ColorRect
+
+
+func _put_wards() -> void:
+	if s == null:
+		return
+	var fx := Tactile.fx()
+	shield = Wards.put(self, shield, fx and s.has("DIVINE_SHIELD"), Wards.SHIELD, OVAL, false, GEMS, not s.has("DIVINE_SHIELD") and not s.silenced)
+	immune = Wards.put(self, immune, fx and s.has("IMMUNE") and not s.has("UNTOUCHABLE"), Wards.IMMUNE, OVAL, false, GEMS)
+	enrage = Wards.put(self, enrage, fx and enraged(), Wards.ENRAGE, OVAL, false, GEMS)
+	aura = Wards.put(self, aura, fx and has_aura(), Wards.AURA, OVAL, false, [], false, aura_color())
+	amber = Wards.put(self, amber, fx and s.has("UNTOUCHABLE"), Wards.AMBER, OVAL, false, GEMS, not s.has("UNTOUCHABLE") and not s.silenced)
+
+
+## Enrage is on: its card's Enrage (an effect while damaged) and it is damaged, not silenced.
+func enraged() -> bool:
+	return not s.silenced and s.damage > 0 and KeywordTips.keywords_of(s.card_id).has("ENRAGED")
+
+
+## It gives others an ongoing effect (the engine's aura hooks, or a cost aura of an AURA card), not silenced; Enrage's
+## own aura (on itself while damaged) is not one.
+func has_aura() -> bool:
+	if s.silenced:
+		return false
+	var h := Rules.hooks(s.art())
+	return (h.has("aura") or (h.has("cost_mod") and s.card().get("mechanics", []).has("AURA"))) \
+		and not KeywordTips.keywords_of(s.card_id).has("ENRAGED")  # (asked every frame: the cheap checks first)
+
+
+## An aura's ripples: its class's colour, a warm gold for a neutral minion.
+func aura_color() -> Color:
+	var cls: String = s.card().get("cardClass", "NEUTRAL")
+	return Color(1.0, 0.8, 0.5) if cls == "NEUTRAL" else Palette.of_class(cls).lightened(0.35)
 
 
 func _draw() -> void:
@@ -179,28 +223,14 @@ func _draw() -> void:
 		_silence_ribbons()
 	if c.get("rarity", "") == "LEGENDARY":
 		Frames.crest_around(self, OVAL.grow(2), 15, PI + PI / 6.0, TAU - PI / 6.0)  # around the top quarter of the oval
-	if s.has("UNTOUCHABLE"):  # Dormant: it only holds its place; no numbers, a sleeping veil
-		_dormant(oval, center)
+	var still := not Tactile.fx()  # Reduced effects: the looks drawn still (else Wards' shaders)
+	if s.has("UNTOUCHABLE"):  # Dormant: sealed in dark amber, its numbers dimmed
+		_dormant(oval, center, still)
 		return
-	if s.has("IMMUNE"):  # a white light around it with sparks turning (not the golden bubble)
-		var halo := Art.outline("oval", OVAL.grow(9))
-		draw_colored_polygon(halo, Color(1, 1, 1, 0.16 + 0.08 * sin(_t * 5)))
-		Frames.ring(self, halo, Color(1, 1, 1, 0.85), 2.5)
-		for i in 4:
-			var a := -_t * 2.0 + i * TAU / 4.0
-			var p := center + Vector2(cos(a) * 44, sin(a) * 54)
-			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -6), p + Vector2(1.5, -1.5), p + Vector2(6, 0), p + Vector2(1.5, 1.5), p + Vector2(0, 6), p + Vector2(-1.5, 1.5), p + Vector2(-6, 0), p + Vector2(-1.5, -1.5)]), Color(1, 1, 0.92))
-	if s.has("DIVINE_SHIELD"):  # a shimmering golden bubble
-		draw_colored_polygon(Art.outline("oval", OVAL.grow(5)), Color(1, 0.86, 0.3, 0.18))
-		Frames.ring(self, Art.outline("oval", OVAL.grow(5)), Color(1, 0.9, 0.4, 0.75 + 0.25 * sin(_t * 4)), 3)
-		var a := _t * 1.5
-		draw_circle(center + Vector2(cos(a) * 34, sin(a) * 44), 4, Color(1, 1, 0.8, 0.9))
+	if still:
+		_still_wards()
 	if s.has("WINDFURY"):
 		_wind(true)  # the half of the swirl in front of the card
-	if not s.silenced and h.has("aura"):
-		Frames.ring(self, Art.outline("oval", OVAL.grow(8 + 2 * sin(_t * 2))), Color(0.5, 0.9, 1.0, 0.45), 2)
-	if not s.silenced and KeywordTips.keywords_of(s.card_id).has("ENRAGED") and s.damage > 0:
-		Frames.ring(self, Art.outline("oval", OVAL.grow(4)), Color("ff4d4d"), 3)
 	var marks := marks()
 	for i in marks.size():
 		_draw_icon(marks[i], Vector2(48 + (i - (marks.size() - 1) / 2.0) * 18, 98))
@@ -225,9 +255,9 @@ func _draw() -> void:
 
 ## The small status marks under the portrait, left to right.
 func marks() -> Array:
-	var h := Rules.hooks(s.art())
+	var h := {} if s.silenced else Rules.hooks(s.art())
 	var out := []
-	if not s.silenced and h.has("deathrattle"):
+	if h.has("deathrattle") or given_hooks(s).any(func(x): return x.has("deathrattle")):  # its card's, or given to it
 		out.append("deathrattle")
 	if s.has("LIFESTEAL"):  # (Knights of the Frozen Throne; Frost Lich Jaina's aura too)
 		out.append("lifesteal")
@@ -235,10 +265,13 @@ func marks() -> Array:
 	var text = c.get("text", {})
 	var poisonous: bool = s.has("POISONOUS") or c.get("mechanics", []).has("POISONOUS") \
 		or (text is Dictionary and str(text.get("enUS", "")).contains("Destroy any minion damaged by this minion"))  # (Classic's words)
+	var on: Array = h.get("on", [])
 	if not s.silenced and poisonous:
 		out.append("poison")
-	elif not s.silenced and h.has("on"):
+	elif on.any(func(ev): return ev != "hero_power"):
 		out.append("trigger")
+	if on.has("hero_power"):  # Inspire: it acts after its hero's Hero Power
+		out.append("inspire")
 	if s.silenced:
 		out.append("silenced")
 	if hidden_effects(s):
@@ -246,21 +279,39 @@ func marks() -> Array:
 	return out
 
 
-## A Dormant minion (Sherazin's seed, Nether Portal): dim, behind a slowly breathing green rim, its word under it.
-func _dormant(oval: PackedVector2Array, center: Vector2) -> void:
-	draw_colored_polygon(oval, Color(0.04, 0.07, 0.05, 0.55))
-	var pulse := 0.5 + 0.5 * sin(_t * 1.6)
-	Frames.ring(self, Art.outline("oval", OVAL.grow(2 + 2 * pulse)), Color(0.5, 1.0, 0.6, 0.35 + 0.35 * pulse), 2.5)
+## The looks drawn still (Reduced effects): Enrage's red rim, an aura's faint ring, Immune's silver-blue ward, Divine
+## Shield's golden bubble.
+func _still_wards() -> void:
+	if enraged():
+		Frames.ring(self, Art.outline("oval", OVAL.grow(-2)), Color(0.95, 0.2, 0.12, 0.7), 3)
+	if has_aura():
+		Frames.ring(self, Art.outline("oval", OVAL.grow(9)), Color(aura_color(), 0.45), 2)
+	if s.has("IMMUNE"):
+		var halo := Art.outline("oval", OVAL.grow(9))
+		draw_colored_polygon(halo, Color(0.75, 0.88, 1.0, 0.1))
+		Frames.ring(self, halo, Color(0.8, 0.9, 1.0, 0.85), 2.5)
+	if s.has("DIVINE_SHIELD"):
+		draw_colored_polygon(Art.outline("oval", OVAL.grow(4)), Color(1, 0.86, 0.3, 0.2))
+		Frames.ring(self, Art.outline("oval", OVAL.grow(4)), Color(1, 0.88, 0.4, 0.9), 3)
+
+
+## A Dormant minion (Sherazin's seed, Nether Portal, Prince Taldaram…): sealed in dark amber (Wards; still: a dark amber
+## tint), its numbers dimmed, its word under it.
+func _dormant(oval: PackedVector2Array, center: Vector2, still: bool) -> void:
+	if still:
+		draw_colored_polygon(oval, Color(0.3, 0.13, 0.02, 0.5))
+		Frames.ring(self, Art.outline("oval", OVAL.grow(-1)), Color(0.95, 0.6, 0.2, 0.6), 2)
+	for g in [[Vector2(16, 98), s.atk(), true], [Vector2(80, 98), s.health(), false]]:
+		if g[2]:
+			Frames.attack(self, g[0], g[1], 15, Color(0.8, 0.76, 0.7))
+		else:
+			Frames.health(self, g[0], g[1], 15, Color(0.8, 0.76, 0.7))
 	var font := ThemeDB.fallback_font
 	var word := KeywordTips.name_of("UNTOUCHABLE")
 	var w := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-	var at := Vector2(center.x - w / 2.0, OVAL.end.y + 4)
+	var at := Vector2(center.x - w / 2.0, OVAL.end.y + 24)  # (under its gems)
 	draw_string_outline(font, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, Color.BLACK)
-	draw_string(font, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.75, 1.0, 0.8))
-	for i in 3:  # z's drifting up, as a sleeping minion's
-		var ph := fmod(_t * 0.4 + i / 3.0, 1.0)
-		var p := Vector2(center.x + 6 + ph * 14, center.y - 6 - ph * 34)
-		draw_string(font, p, "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 11 + i * 3, Color(SLEEP_Z, 1.0 - ph))
+	draw_string(font, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.8, 0.5))
 
 
 ## Where the Taunt shield picture goes (behind the oval, a little wider and longer).
@@ -292,8 +343,8 @@ static func _scaled(pts: PackedVector2Array, c: Vector2, k: float) -> PackedVect
 ## How far out of the oval the effects on it reach (the glow starts there).
 func _reach() -> float:
 	if s.has("IMMUNE"):
-		return 9.0
-	if Rules.hooks(s.art()).has("aura") and not s.silenced:
+		return 12.0
+	if has_aura():
 		return 9.0
 	if s.has("DIVINE_SHIELD"):
 		return 6.0
@@ -373,12 +424,11 @@ static func _smoke() -> Texture2D:
 
 ## Small status marks under the portrait (vector: the font has no symbol glyphs).
 func _draw_icon(kind: String, at: Vector2) -> void:
-	var w: float = {"trigger": 9.0, "poison": 12.0}.get(kind, 16.0)
-	var bob := bump("mark") if kind in ["trigger", "poison"] else 1.0 + 0.08 * sin(_t * 4.0)  # still; they pop when they go off
-	var tint := Color(0.5, 1.0, 0.35) if kind == "poison" else Color.WHITE  # (green can't survive the green-screen cut)
-	if Sprites.draw(self, kind, at + Vector2(0, -1), w * bob, 0.0, tint):
+	var w: float = {"trigger": 9.0, "poison": 14.0}.get(kind, 16.0)
+	var bob := bump("mark") if kind in ["trigger", "poison", "inspire"] else 1.0 + 0.08 * sin(_t * 4.0)  # still; they pop when they go off
+	if Sprites.draw(self, kind, at + Vector2(0, -1), w * bob):
 		return
-	var pulse := bump("mark") if kind in ["trigger", "poison"] else 1.0 + 0.12 * sin(_t * 4.0)
+	var pulse := bump("mark") if kind in ["trigger", "poison", "inspire"] else 1.0 + 0.12 * sin(_t * 4.0)
 	draw_set_transform(at, 0.0, Vector2(1.4, 1.4) * pulse)
 	var c := Vector2.ZERO
 	match kind:
@@ -402,6 +452,15 @@ func _draw_icon(kind: String, at: Vector2) -> void:
 		"silenced":
 			draw_arc(c, 5, 0, TAU, 16, Color("ff6b6b"), 2.0)
 			draw_line(c + Vector2(-4, 4), c + Vector2(4, -4), Color("ff6b6b"), 2.0)
+		"inspire":  # a Hero Power's round gold-rimmed emblem with a spark in it, lit from the upper left
+			draw_circle(c, 6, Color.BLACK)
+			draw_circle(c, 5.2, Color("e0b040"))
+			draw_circle(c, 4.0, Color("1d3f8a"))
+			draw_circle(c + Vector2(-1.2, -1.4), 2.2, Color(0.45, 0.65, 1.0, 0.45))
+			var r := 3.4
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(0.8, -0.8), c + Vector2(r, 0), c + Vector2(0.8, 0.8),
+				c + Vector2(0, r), c + Vector2(-0.8, 0.8), c + Vector2(-r, 0), c + Vector2(-0.8, -0.8)]), Color("fff3bf"))
+			draw_arc(c, 5.2, PI * 1.05, PI * 1.6, 8, Color(1, 0.97, 0.85, 0.8), 1.0, true)
 		"enchant":  # a violet rune: something cast on it acts later (Corruption…)
 			draw_circle(c, 6, Color.BLACK)
 			draw_circle(c, 5, Color("7048e8"))
@@ -413,5 +472,18 @@ func _draw_icon(kind: String, at: Vector2) -> void:
 
 ## Something cast on the minion acts later and shows nowhere else (Corruption, Shadow Madness…):
 ## an enchantment with hooks. (Buffs show in its numbers, keywords in their looks.)
+## (A given Deathrattle alone shows as the skull.)
 static func hidden_effects(m: GameView.Ent) -> bool:
-	return not m.silenced and m.enchantments.any(func(x): return x is Dictionary and x.has("hooks"))
+	return not m.silenced and m.enchantments.any(func(x): return x is Dictionary and x.has("hooks") and Rules.hooks(str(x.hooks)).keys() != ["deathrattle"])
+
+
+## The hook sets its enchantments gave it (a Deathrattle: Soul of the Forest, Ancestral Spirit; a copy of a minion's own
+## Deathrattle: `{deathrattle: card}`; a fused Magnetic minion's), as the engine's summaries. (Silence takes them away.)
+static func given_hooks(m: GameView.Ent) -> Array:
+	var out := []
+	for x in m.enchantments:
+		if x is Dictionary and x.has("hooks"):
+			out.append(Rules.hooks(str(x.hooks)))
+		elif x is Dictionary and x.has("deathrattle"):
+			out.append({"deathrattle": true})
+	return out

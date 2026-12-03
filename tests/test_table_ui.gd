@@ -77,7 +77,7 @@ func test_a_finger_on_a_deck_shows_its_count() -> void:
 	eq(pile.thickness(), 0.0, "an empty slot")
 	var clock := v.find_child("Clock", true, false) as Label
 	var own := v.find_child("Deck0", true, false) as DeckPile
-	var tip := own.position.y + DeckPile.FRONT.y - DeckPile.CARD.y + DeckPile.DEPTH.y * DeckPile.CARD.x
+	var tip := own.position.y + own.back_quad()[0].y
 	check(tip >= clock.position.y + clock.size.y, "the deck stays below the clock (its turn line too): %s" % tip)
 	check(own.mouth().y - own.position.y < DeckPile.FRONT.y - 40.0, "sunk to half its height: the slot is half way up")
 	v.free()
@@ -608,4 +608,45 @@ func test_concede_asks_in_a_popup_window() -> void:
 	var over := v.find_child("ConcedeConfirm", true, false) as Control
 	check(over != null and over.find_children("*", "PanelContainer", true, false).size() == 1, "a framed window")
 	check(over.find_child("ConfirmConcede", true, false) != null and over.find_child("KeepPlaying", true, false) != null, "both answers in it")
+	v.free()
+
+
+## The deck stands straight up, seen a little turned: its back a quad with vertical left and right edges, the right
+## one shorter (farther), the cards' thickness a strip on its right.
+func test_the_deck_stands_straight_in_perspective() -> void:
+	var pile := DeckPile.new()
+	pile.count = 30
+	var q := pile.back_quad()  # top left, top right, bottom right, bottom left
+	eq([q[0].x, q[1].x], [q[3].x, q[2].x], "its left and right edges are vertical")
+	check(q[2].y - q[1].y < q[3].y - q[0].y, "the right edge shorter: %s" % [q])
+	check(q[1].y > q[0].y and q[2].y < q[3].y, "both its ends lean in on the right")
+	var side := pile.side_quad()
+	check(side[0].x == q[1].x and side[1].x > side[0].x, "the thickness on its right")
+	var full := side[1].x - side[0].x
+	pile.count = 3
+	check(pile.side_quad()[1].x - pile.side_quad()[0].x < full, "thinner with fewer cards")
+	pile.free()
+
+
+## Cards drawn in one batch leave the deck one by one: the deck's count (and thickness) follows each step.
+func test_the_deck_shrinks_with_each_card_drawn() -> void:
+	var deck := []
+	for i in 10:
+		deck.append(H.WISP)
+	var v := _view({"hero": "HERO_03", "hand": ["VAN_CS2_077"], "deck": deck}, [false, false])
+	var pile := v.find_child("Deck0", true, false) as DeckPile
+	eq(pile.count, 10, "ten")
+	var m := v.controller
+	var r := m._apply({"type": "play", "player": 0, "entity": m.game.players[0].hand[0].id, "target": -1, "pos": -1, "choice": -1})
+	var item := {"events": r.events, "snap": m.game.snapshot, "hist": m.game.history.size()}
+	var counts := []
+	v._begin_batch(item)
+	for st in MatchView.steps(item.events):
+		v._step_apply(st)
+		if st.k == "card":
+			counts.append(pile.count)
+	v.refresh()
+	eq(pile.count, 6, "still the batch's count while it plays")
+	v._end_batch()
+	eq(counts, [9, 8, 7, 6], "one less with each card (Sprint: four)")
 	v.free()

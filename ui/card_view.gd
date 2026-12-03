@@ -32,8 +32,12 @@ static var _ghost_mat: ShaderMaterial
 var ghost: ColorRect
 ## The pack (a version of the active game) whose card it draws; null: the active pack's.
 var pack: Pack
-## In a hand, it becomes another card each turn (shifts()): it shimmers and trembles a little.
+## In a hand, it becomes another card each turn (shifts()): it sways gently under a faint oil-slick sheen (iris).
 var shifting := false
+const IRIS_SHADER := preload("res://ui/iris.gdshader")
+static var _iris_mats := {}  # size -> the sheen's material (one for the cards of a size)
+## The sheen over a shifting card (iris.gdshader), null when it has none or with Reduced effects (a still tint then).
+var iris: ColorRect
 ## A Spellstone in a hand: (progress, goal) to its upgrade, gems over its name; (0, 0) none.
 var upgrade := Vector2i.ZERO
 var _t := 0.0
@@ -69,7 +73,7 @@ func show_entity(e: GameView.Ent, g: GameView) -> void:
 	var was := cost if entity_id == e.id else -1
 	entity_id = e.id
 	card_id = e.card_id
-	text_args = e.text_args
+	text_args = e.text_args + ([{"nums": e.text_nums}] if not e.text_nums.is_empty() else [])  # (CardText.raw)
 	art_id = e.art_id
 	if e.choice >= 0 and str(e.card().get("text", {}).get("enUS", "")).contains("@"):  # (raw() gives one variant)
 		text_args = ["@%d" % (e.choice + 1)]  # the text variant of its option (Fatespinner: only its player knows it)
@@ -91,6 +95,7 @@ func show_entity(e: GameView.Ent, g: GameView) -> void:
 	if was_hp >= 0 and was_hp != health:
 		pop("hp")
 	shifting = e.zone == "HAND" and shifts(e)
+	_set_iris()
 	var up := upgrade_of(e) if e.zone == "HAND" else Vector2i.ZERO
 	if was >= 0 and up.x > upgrade.x:
 		pop("card")
@@ -121,9 +126,42 @@ static func upgrade_of(e: GameView.Ent) -> Vector2i:
 	return Vector2i(int(e.tags.get("SPELLSTONE", 0)), goal) if goal > 1 else Vector2i.ZERO
 
 
+func _set_iris() -> void:
+	var on := shifting and face_up and Tactile.fx()
+	if on == (iris != null):
+		return
+	if not on:
+		iris.queue_free()
+		iris = null
+		return
+	if not _iris_mats.has(size):
+		var m := ShaderMaterial.new()
+		m.shader = IRIS_SHADER
+		m.set_shader_parameter("size", size - Vector2(8, 8) * size.x / SIZE.x)
+		_iris_mats[size] = m
+	iris = ColorRect.new()
+	iris.name = "Iris"
+	iris.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	iris.position = Vector2(4, 4) * size.x / SIZE.x
+	iris.size = size - Vector2(8, 8) * size.x / SIZE.x
+	iris.material = _iris_mats[size]
+	add_child(iris)
+
+
+## How far a shifting card leans now (radians): a slow, gentle sway, about 0.4 times a second; none with Reduced effects.
+func sway() -> float:
+	return 0.012 * sin(_t * TAU * 0.4) if shifting and face_up and Tactile.fx() else 0.0
+
+
+## A copy that goes away (an Echo copy, a Twinspell copy to come): pale and see-through, as the original's ghosts.
+const GHOST_TINT := Color(0.8, 0.88, 1.0, 0.72)
+
+
 func _set_ghost(on: bool) -> void:
 	if on == (ghost != null):
 		return
+	self_modulate = GHOST_TINT if on else Color.WHITE
+	_halo.self_modulate = self_modulate  # (its shadow and glow as see-through as the card)
 	if not on:
 		ghost.queue_free()
 		ghost = null
@@ -197,15 +235,10 @@ func _draw() -> void:
 	var other := pack != null and pack != Packs.active()
 	if other:
 		CardDb.begin(pack)
-	var k := 1.0 + (bump("card") - 1.0) * 0.18  # changed in a hand (pop("card")): it grows a little and back, from its bottom
-	var shake := Vector2(sin(_t * 37.0), cos(_t * 29.0)) * 0.7 if shifting and face_up else Vector2.ZERO
-	var moved := k != 1.0 or shake != Vector2.ZERO
-	if moved:
-		var foot := Vector2(size.x / 2.0, size.y)
-		draw_set_transform(foot * (1.0 - k) + shake, 0.0, Vector2(k, k))
+	var moved := _move(self)
 	_halo.queue_redraw()
 	_draw_card()
-	if shifting and face_up:
+	if shifting and face_up and not Tactile.fx():
 		_draw_shimmer()
 	if upgrade.y > 1 and face_up:
 		_draw_upgrade()
@@ -215,9 +248,23 @@ func _draw() -> void:
 		CardDb.end()
 
 
+## Grows it a little and back when it changed in a hand (pop("card")), a shifting card sways and bobs: the transform
+## on ci (the card or its glow's layer), about its bottom's middle. Whether it moved.
+func _move(ci: CanvasItem) -> bool:
+	var k := 1.0 + (bump("card") - 1.0) * 0.18
+	var lean := sway()
+	var bob := Vector2(0, 0.8 * sin(_t * TAU * 0.4 + 1.2)) if shifting and face_up and Tactile.fx() else Vector2.ZERO
+	if k == 1.0 and lean == 0.0 and bob == Vector2.ZERO:
+		return false
+	var foot := Vector2(size.x / 2.0, size.y)
+	ci.draw_set_transform(foot - (foot * k).rotated(lean) + bob, lean, Vector2(k, k))
+	return true
+
+
 func _process(delta: float) -> void:
 	super(delta)
-	if shifting and face_up:
+	_set_iris()  # (face_up and the setting change by themselves)
+	if shifting and face_up and Tactile.fx():
 		_t += delta
 		queue_redraw()
 	var up := clampf((scale.x - 1.0) * 2.5, 0.0, 1.0)  # (a hand's card raised under the mouse is 1.45 times as big)
@@ -252,15 +299,12 @@ func _lean(delta: float) -> void:
 	material = _own
 
 
-## A card that changes each turn: a band of pale, many-coloured light passes over it, again and again.
+## A card that changes each turn, with Reduced effects: a faint still oil-slick tint (else iris.gdshader's sheen).
 func _draw_shimmer() -> void:
-	var w := size.x
-	var k := w / SIZE.x
-	var x := fmod(_t * 0.7, 1.3) * (w + 50.0 * k) - 40.0 * k
-	for i in 3:
-		var band := Rect2(Vector2(x + i * 10.0 * k, 4.0 * k), Vector2(10.0 * k, size.y - 8.0 * k)).intersection(Rect2(Vector2(4, 4) * k, size - Vector2(8, 8) * k))
-		if band.size.x > 0.0:
-			draw_rect(band, Color.from_hsv(fmod(_t * 0.25 + i * 0.15, 1.0), 0.45, 1.0, 0.3 - 0.1 * absf(i - 1)))
+	var k := size.x / SIZE.x
+	var r := Rect2(Vector2(4, 4) * k, size - Vector2(8, 8) * k)
+	draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]),
+		PackedColorArray([Color(1.0, 0.55, 0.85, 0.1), Color(0.5, 0.9, 1.0, 0.1), Color(1.0, 0.95, 0.5, 0.1), Color(0.6, 0.6, 1.0, 0.1)]))
 
 
 ## A Spellstone's way to its upgrade: a gem per step over the name, the ones done lit.
@@ -282,14 +326,11 @@ func _pulse() -> void:
 
 
 ## On the layer behind the card (ci): its soft shadow on the table, a little farther when it is lifted, and its glow;
-## grown and shaken with the card.
+## moved with the card.
 func _draw_under(ci: CanvasItem) -> void:
 	var k := size.x / SIZE.x
 	var r := Rect2(Vector2.ZERO, size)
-	var b := 1.0 + (bump("card") - 1.0) * 0.18
-	var shake := Vector2(sin(_t * 37.0), cos(_t * 29.0)) * 0.7 if shifting and face_up else Vector2.ZERO
-	if b != 1.0 or shake != Vector2.ZERO:
-		ci.draw_set_transform(Vector2(size.x / 2.0, size.y) * (1.0 - b) + shake, 0.0, Vector2(b, b))
+	_move(ci)
 	var sh := Tactile.card_shadow(_lift, k)
 	_shade.bg_color = Color(0, 0, 0, 0)
 	_shade.shadow_color = Color(0, 0, 0, sh.alpha)

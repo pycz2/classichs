@@ -268,6 +268,8 @@ async fn single_elimination_bo3_conquest_with_bans() {
         for (_, last) in &seen.last {
             assert_eq!(last["phase"], "done");
             let mine = last["mine"].as_array().unwrap();
+            assert!(mine.iter().all(|d| d["format"] == "standard"), "the own decks' format (Classic: Standard): {last}");
+            assert!(last["theirs"].as_array().unwrap().iter().all(|d| d.get("format").is_none()), "not the opponent's (decks hidden): {last}");
             let count = |s: &str| mine.iter().filter(|d| d["state"] == s).count();
             assert_eq!(count("banned"), 1, "{}: {last}", c.name);
             if last["winner"] == c.name.as_str() {
@@ -290,8 +292,13 @@ async fn single_elimination_bo3_conquest_with_bans() {
 #[tokio::test]
 async fn round_robin_three_bo1() {
     let (addr, app) = server().await;
-    let (cs, id, _) = field(addr, "rr", 3, json!({"format": "round_robin", "options": {"rounds": 1}})).await;
+    let (cs, id, _) = field(addr, "rr", 3, json!({"format": "round_robin", "options": {"rounds": 1}, "deck_reveal": true})).await;
     let out = play(&app, cs, id, by_name).await;
+    for (_, _, seen) in &out {
+        for last in seen.last.values() {
+            assert_eq!(last["theirs"][0]["format"], "standard", "open decks: the opponent's format too: {last}");
+        }
+    }
     let fin = &out[0].1;
     let pl = places(fin);
     assert_eq!((pl["rr0"], pl["rr1"], pl["rr2"]), (1, 2, 3));
@@ -776,6 +783,33 @@ async fn eight_bots_play_it_all() {
     p.sort();
     assert_eq!(p, [1, 2, 3, 3, 5, 5, 5, 5]);
     assert_eq!(free(&app, "easy").await, 8, "free after the end");
+}
+
+/// 0.78.1: two bans. Four bots, Bo5 Conquest: each brings 3 + 2 = 5 decks, bans two of the opponent's before the
+/// games and plays the series out with the three left; three bans are refused.
+#[tokio::test]
+async fn bo5_conquest_with_two_bans() {
+    let (addr, app) = server().await;
+    let mut c = C::register(addr, "tb0").await;
+    assert!(c.refused(json!({"t": "t_create", "pack": classic(), "name": "Three bans", "format": "elimination", "options": {}, "series": "conquest",
+        "best_of": 5, "bans": 3, "start_at": now_ms() + 12 * MIN, "max_players": 4})).await.contains("Bans: 0, 1 or 2"));
+    let t = create(&mut c, json!({"best_of": 5, "bans": 2, "max_players": 4})).await;
+    assert_eq!(t["decks_per_entrant"], 5, "{t}");
+    let id = t["id"].as_i64().unwrap();
+    add_bots(&mut c, id, "easy", 4, 4).await;
+    start_at(&app, id, now_ms() - 1000).await;
+    let fin = ended(&app, id, 600).await;
+    assert_eq!(fin["status"], "finished", "{fin}");
+    let ms = tmatch::Entity::find().filter(tmatch::Column::Tournament.eq(id)).all(&app.db).await.unwrap();
+    assert_eq!(ms.len(), 3);
+    for m in &ms {
+        assert_eq!((m.status.as_str(), m.score_a.max(m.score_b)), ("done", 3), "{m:?}");
+        let s: Value = serde_json::from_str(&m.state).unwrap();
+        for side in 0..2 {
+            let banned = s["decks"][side].as_array().unwrap().iter().filter(|d| *d == "banned").count();
+            assert_eq!(banned, 2, "two of each side's decks banned: {s}");
+        }
+    }
 }
 
 /// The load of the real pool: its 8 bots (2 a level) in one tournament (single elimination;

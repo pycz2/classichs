@@ -40,7 +40,9 @@ func _ready() -> void:
 
 ## A `t_match` from l.
 func show_match(msg: Dictionary, l: ServerLink) -> void:
-	var same := str(msg.get("match")) == str(cur.get("match")) and str(msg.get("phase")) == str(cur.get("phase"))
+	# (a second ban is a new step: the decks changed)
+	var same := str(msg.get("match")) == str(cur.get("match")) and str(msg.get("phase")) == str(cur.get("phase")) \
+		and str(msg.get("theirs")) == str(cur.get("theirs"))
 	cur = msg
 	link = l
 	if not same:
@@ -122,7 +124,7 @@ func _step_title() -> String:
 		"accept":
 			return tr("Your match is ready")
 		"ban":
-			return tr("Ban a deck")
+			return tr("Ban a deck") if bans_left() <= 1 else tr("Ban %d decks") % bans_left()
 		"pick":
 			return tr("Choose your deck")
 		"wait":
@@ -206,7 +208,11 @@ func _build() -> void:
 			_small(body, tr("Your decks"), cur.get("mine", []))
 			_small(body, tr("%s's decks") % str(cur.get("opponent", "")), cur.get("theirs", []))
 		"ban":
-			_note(body, tr("Ban one of %s's decks: it won't play in this match.") % str(cur.get("opponent", "")))
+			var opp := str(cur.get("opponent", ""))
+			var left := bans_left()
+			_note(body, tr("Ban %d of %s's decks: they won't play in this match.") % [left, opp] if left > 1
+				else (tr("Ban one more of %s's decks: it won't play in this match.") % opp if int(cur.get("bans", 1)) > 1
+				else tr("Ban one of %s's decks: it won't play in this match.") % opp)).name = "BanNote"
 			_tiles(body, cur.get("theirs", []), "Theirs", true, ban)
 			_small(body, tr("Your decks"), cur.get("mine", []))
 		"pick":
@@ -316,11 +322,19 @@ func _magic(from: Rect2, to: Rect2, closing: bool) -> void:
 		st.chain().tween_callback(s.queue_free)
 
 
-func _note(parent: Control, text: String) -> void:
+func _note(parent: Control, text: String) -> Label:
 	var l := Palette.label(text, 19, Palette.TEXT)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = 900
 	parent.add_child(l)
+	return l
+
+
+## The bans still to make in the ban step (the tournament's `bans`, less the opponent's decks banned already).
+func bans_left() -> int:
+	var theirs = cur.get("theirs", [])
+	var done := (theirs as Array).filter(func(d): return d is Dictionary and d.get("state") == "banned").size() if theirs is Array else 0
+	return maxi(1, int(cur.get("bans", 1)) - done)
 
 
 ## Big tiles to tap: a deck each (its class; the own ones with their names); only usable ones.
@@ -340,6 +354,7 @@ func _tiles(parent: Control, list: Variant, id: String, own_names: bool, fn: Cal
 		tile.hero = str(d.get("hero", ""))
 		tile.title = str(d.get("name", "")) if own_names and d.get("name") is String else CardText.name(tile.hero)
 		tile.state = str(d.get("state", "ok"))
+		tile.format = _format(d)
 		tile.custom_minimum_size = Vector2(278, 118)
 		tile.disabled = answered or tile.state != "ok"
 		tile.pressed.connect(fn.bind(i))
@@ -359,9 +374,17 @@ func _small(parent: Control, title: String, list: Variant) -> void:
 			tile.hero = str(d.get("hero", ""))
 			tile.title = str(d.get("name", "")) if d.get("name") is String else CardText.name(tile.hero)
 			tile.state = str(d.get("state", "ok"))
+			tile.format = _format(d)
 			tile.custom_minimum_size = Vector2(172, 60)
 			tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			row.add_child(tile)
+
+
+## A deck's format to mark it by (the server's: the own decks, the opponent's once the decks are open), "" in a game
+## with one format or when not sent.
+static func _format(d: Dictionary) -> String:
+	var f = d.get("format")
+	return f if f is String and f in ["standard", "wild"] and CardDb.formats().size() > 1 else ""
 
 
 func accept() -> void:

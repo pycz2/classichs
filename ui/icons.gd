@@ -78,18 +78,28 @@ static func texture(kind: String, size: int) -> Texture2D:
 			img.resize(maxi(1, roundi(img.get_width() * k)), maxi(1, roundi(img.get_height() * k)), Image.INTERPOLATE_LANCZOS)
 			var sq := Image.create(size, size, false, Image.FORMAT_RGBA8)
 			sq.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), (Vector2i(size, size) - img.get_size()) / 2)
-			img = sq
+			img = relief(sq) if kind in CLASSES else sq  # (a class crest raised too; a set's mark as it is)
 		else:
 			img = _raster(kind, size)
 		_textures[key] = ImageTexture.create_from_image(img)
 	return _textures[key]
 
 
-## Fills the shapes on a 4x bigger image and shrinks it: smooth edges without a viewport (works headless too).
+## An icon raised under the lamp (relief), a little smaller than its square to leave room for its shadow; the rank
+## stars are drawn in relief already.
 static func _raster(kind: String, size: int) -> Image:
 	var n := size * 4
+	if kind.begins_with("star_"):
+		return fill(shapes(kind, Rect2(0, 0, n, n)), size)
+	return relief(fill(shapes(kind, Rect2(n * 0.03, n * 0.02, n * 0.92, n * 0.92)), size))
+
+
+## Fills shapes (of a square size * 4 wide) on that bigger image and shrinks it: smooth edges without a viewport
+## (works headless too).
+static func fill(list: Array, size: int) -> Image:
+	var n := size * 4
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for s in shapes(kind, Rect2(0, 0, n, n)):
+	for s in list:
 		match s[0]:
 			"circle":
 				var pts := PackedVector2Array()
@@ -105,6 +115,67 @@ static func _raster(kind: String, size: int) -> Image:
 	img.shrink_x2()
 	img.shrink_x2()
 	return img
+
+
+## The tactile look of an icon (0.78.1): its silhouette raised under the lamp (Tactile.LIGHT, up and a little left).
+## Near its edges each part slopes: lit where it faces the lamp, shaded where it faces away; a gentle sheen from the
+## lamp's side over the whole; a soft shadow down and to the right under it. The shapes and colours stay.
+static func relief(img: Image) -> Image:
+	var s := img.get_width()
+	var src := img.get_data()
+	var a := PackedFloat32Array()
+	a.resize(s * s)
+	for i in s * s:
+		a[i] = src[i * 4 + 3] / 255.0
+	var r := maxi(1, roundi(s * 0.045))
+	var h := _blur(a, s, r)  # the height: highest inside, sloping down at the edges
+	var sh := _blur(a, s, maxi(1, roundi(s * 0.04)))
+	var off := Vector2i(maxi(1, roundi(s * 0.025)), maxi(1, roundi(s * 0.045)))
+	var light: Vector2 = Tactile.LIGHT
+	var out := PackedByteArray()
+	out.resize(s * s * 4)
+	for y in s:
+		for x in s:
+			var i := y * s + x
+			var sx := x - off.x
+			var sy := y - off.y
+			var shadow := sh[sy * s + sx] * 0.5 if sx >= 0 and sy >= 0 else 0.0
+			var ca := a[i]
+			var rgb := Color(src[i * 4] / 255.0, src[i * 4 + 1] / 255.0, src[i * 4 + 2] / 255.0)
+			if ca > 0.0:
+				var gx := (h[i + 1 if x < s - 1 else i] - h[i - 1 if x > 0 else i]) * 0.5
+				var gy := (h[i + s if y < s - 1 else i] - h[i - s if y > 0 else i]) * 0.5
+				var slope := -(gx * light.x + gy * light.y) * r * 2.4  # > 0: facing the lamp
+				var sheen := ((x + 0.5) / s - 0.5) * light.x + ((y + 0.5) / s - 0.5) * light.y  # > 0: the lamp's side
+				var k := clampf(slope * 0.6 + sheen * 0.3, -0.45, 0.55)
+				rgb = rgb.lightened(k) if k > 0.0 else rgb.darkened(-k)
+			var oa := ca + shadow * (1.0 - ca)  # the icon over its (black) shadow
+			if oa > 0.0:
+				out[i * 4] = roundi(rgb.r * ca / oa * 255.0)
+				out[i * 4 + 1] = roundi(rgb.g * ca / oa * 255.0)
+				out[i * 4 + 2] = roundi(rgb.b * ca / oa * 255.0)
+				out[i * 4 + 3] = roundi(oa * 255.0)
+	return Image.create_from_data(s, s, false, Image.FORMAT_RGBA8, out)
+
+
+## A box blur of radius r over an s x s field, twice (close to a Gaussian one).
+static func _blur(a: PackedFloat32Array, s: int, r: int) -> PackedFloat32Array:
+	var cur := a
+	for _pass in 2:
+		for vertical in [false, true]:
+			var nxt := PackedFloat32Array()
+			nxt.resize(s * s)
+			var step := s if vertical else 1
+			for line in s:
+				var base := line if vertical else line * s
+				var acc := 0.0
+				for k in range(-r, r + 1):
+					acc += cur[base + clampi(k, 0, s - 1) * step]
+				for j in s:
+					nxt[base + j * step] = acc / (2 * r + 1)
+					acc += cur[base + clampi(j + r + 1, 0, s - 1) * step] - cur[base + clampi(j - r, 0, s - 1) * step]
+			cur = nxt
+	return cur
 
 
 ## A polygon (even-odd) filled row by row, over what is there.
@@ -136,28 +207,17 @@ static func _fill(img: Image, pts: PackedVector2Array, col: Color) -> void:
 				img.fill_rect(Rect2i(x0, y, x1 - x0, 1), col)
 
 
+## Paints an icon in the middle of rect: its texture (raised, smooth at every size), or a pack's own class's champion.
 static func paint(ci: CanvasItem, kind: String, rect: Rect2) -> void:
-	if kind in CLASSES and Sprites.draw(ci, "class_" + kind, rect.get_center(), minf(rect.size.x, rect.size.y)):
-		return  # the generated emblem
-	if kind.begins_with("set:") or kind.begins_with("star_"):  # a set's mark (or a placeholder); a rank star (smooth)
+	if kind in CLASSES or kind.begins_with("set:") or Decks.hero(kind) == "":
 		var side := minf(rect.size.x, rect.size.y)
-		ci.draw_texture_rect(texture(kind, maxi(8, int(side))), Rect2(rect.get_center() - Vector2(side, side) / 2.0, Vector2(side, side)), false)
+		ci.draw_texture_rect(texture(kind, maxi(8, ceili(side))), Rect2(rect.get_center() - Vector2(side, side) / 2.0, Vector2(side, side)), false)
 		return
-	if not kind in CLASSES and Decks.hero(kind) != "":  # a pack's own class: its champion in a gold ring
-		var side := minf(rect.size.x, rect.size.y)
-		var c := rect.get_center()
-		ci.draw_circle(c, side * 0.48, GOLD.darkened(0.25))
-		ci.draw_circle(c, side * 0.44, Palette.of_class(kind).darkened(0.15))
-		Art.paint_in(ci, Rect2(c - Vector2(side, side) * 0.41, Vector2(side, side) * 0.82), Decks.hero(kind), "circle")
-		return
-	for s in shapes(kind, rect):  # the gold and dark of interface icons follow the pack's theme
-		match s[0]:
-			"circle":
-				ci.draw_circle(s[1], s[2], Palette.ui(s[3]))
-			"poly":
-				ci.draw_colored_polygon(s[1], Palette.ui(s[2]))
-			"line":
-				ci.draw_line(s[1], s[2], Palette.ui(s[3]), s[4], true)
+	var side := minf(rect.size.x, rect.size.y)  # a pack's own class: its champion in a gold ring
+	var c := rect.get_center()
+	ci.draw_circle(c, side * 0.48, GOLD.darkened(0.25))
+	ci.draw_circle(c, side * 0.44, Palette.of_class(kind).darkened(0.15))
+	Art.paint_in(ci, Rect2(c - Vector2(side, side) * 0.41, Vector2(side, side) * 0.82), Decks.hero(kind), "circle")
 
 
 ## Puts an icon on a button: alone (centred) or to the left of the text.
@@ -746,6 +806,11 @@ class _Pen:
 
 	func i_rarity_legendary() -> void:
 		gem(Color("fd7e14"))
+
+	func i_dice() -> void:  # a die showing five (a random name)
+		poly([0.14, 0.2, 0.2, 0.14, 0.8, 0.14, 0.86, 0.2, 0.86, 0.8, 0.8, 0.86, 0.2, 0.86, 0.14, 0.8], Icons.GOLD)
+		for c in [[0.32, 0.32], [0.68, 0.32], [0.5, 0.5], [0.32, 0.68], [0.68, 0.68]]:
+			circle(c[0], c[1], 0.08, Icons.DARK)
 
 	func i_star_full() -> void:
 		rank_star(false)

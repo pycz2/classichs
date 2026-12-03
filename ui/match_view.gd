@@ -102,6 +102,8 @@ var _gap := -1
 ## A press on a view that may become a drag: {id, at}.
 var _press := {}
 var _dragging := false
+## A Twinspell card held: {spell: its id, view: a ghost of its copy to come, where it stood in the hand} (_twin_ghost).
+var _twin := {}
 var _arrow := TargetArrow.new()
 var _strip := HistoryStrip.new()
 ## Online: what the opponent points at.
@@ -715,11 +717,52 @@ func _start_drag() -> void:
 	_sel = {"id": id, "actions": acts, "dragging": true}
 	var dv: EntityView = _views.get(id)
 	_drag_home = [id, dv.position, dv.scale.x, dv.rotation] if dv and dv.get_meta("kind") == "hand" else []
+	_twin_ghost()
 	_apply_glows()
 	if not _targets(acts).is_empty():
 		for t in _targets(acts):
 			if _views.has(t):
 				_views[t].set_glow(Palette.TARGET)
+
+
+## The held Twinspell card's copy to come (the engine adds "<card>ts" to the hand as it is cast) as a ghost in the
+## card's hand place: put back, it goes (_drop_twin); played, the copy takes its place (_step_apply). A soft pulse
+## of its light unless Reduced effects.
+func _twin_ghost() -> void:
+	_drop_twin()
+	var e := g.ent(_drag_home[0]) if not _drag_home.is_empty() else null
+	if e == null or not CardDb.has(e.card_id + "ts"):
+		return
+	var cv := CardView.make(e.card_id + "ts")
+	cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cv.face_up = true
+	cv.pivot_offset = _views[e.id].pivot_offset
+	cv.position = _drag_home[1]
+	cv.scale = Vector2(_drag_home[2], _drag_home[2])
+	cv.rotation = _drag_home[3]
+	cv.self_modulate = CardView.GHOST_TINT
+	_fx.add_child(cv)
+	if Tactile.fx() and not Anim.instant:
+		var tw := cv.create_tween().set_loops()
+		tw.tween_property(cv, "self_modulate:a", 0.45, 0.7).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(cv, "self_modulate:a", CardView.GHOST_TINT.a, 0.7).set_trans(Tween.TRANS_SINE)
+	_twin = {"spell": e.id, "view": cv}
+
+
+## The copy a played Twinspell card adds (its "<card>ts" in the batch) when its ghost waits for it, else -1.
+func _twin_copy(ev: Dictionary) -> int:
+	if ev.type != "play" or _twin.get("spell", -1) != ev.entity or not is_instance_valid(_twin.get("view")):
+		return -1
+	for e in _stage_events:
+		if e.type == "add_to_hand" and e.player == ev.player and str(e.get("card", "")) == str(ev.get("card", "")) + "ts":
+			return int(e.entity)
+	return -1
+
+
+func _drop_twin() -> void:
+	if _twin.has("view") and is_instance_valid(_twin.view):
+		_twin.view.queue_free()
+	_twin = {}
 
 
 func _actions_for(id: int) -> Array:
@@ -1199,6 +1242,7 @@ func _return_dragged() -> void:
 		if v:
 			_glide(v, _drag_home[1], _drag_home[2], _drag_home[3])
 		_drag_home = []
+		_drop_twin()
 
 
 func show_hint(text: String, seconds := 2.0) -> void:
@@ -1268,7 +1312,8 @@ func _refresh() -> void:
 		_mana[i].set_values(p.mana, p.max_mana, p.overload_locked, p.overload_owed)
 		_names[i].text = Profile.short(_side_name(p.index))
 		_show_player(i, p.index)
-		_piles[i].count = p.deck_count
+		if _stage.is_empty():  # (while a batch plays its steps count the cards leaving and coming)
+			_piles[i].count = p.deck_count
 		_piles[i].hand = p.hand.size()
 	var hovered := g.ent(_hover_hand)  # the crystals a card would spend blink, when there is mana for it
 	var price := g.cost(hovered) if hovered and hovered.zone == "HAND" else 0
@@ -1603,7 +1648,9 @@ func _own_glows() -> void:
 			"hero_power": g.players[viewer()].hero_power.id}.get(a.type, -1)
 		if _views.has(id):  # a card whose condition holds now (the engine's glow: Combo on…) yellow, else green
 			var lit: bool = a.type == "play" and plan.ent(id) != null and plan.ent(id).glow
-			_views[id].set_glow(Palette.COMBO if lit else Palette.PLAYABLE)
+			var e := g.ent(id)  # a Rush minion that came this turn may hit only minions (the engine's only_minions_now)
+			var rush: bool = a.type == "attack" and e != null and e.has("EXHAUSTED") and e.has("RUSH") and not e.has("CHARGE")
+			_views[id].set_glow(Palette.COMBO if lit else Palette.RUSH if rush else Palette.PLAYABLE)
 
 
 ## The friendly minion a Magnetic minion put at board place gap fuses into (the one there, right of it: of its race,
@@ -1639,6 +1686,7 @@ func _pos_from_x(x: float) -> int:
 func cancel() -> void:
 	_stop_aim()
 	_end_drag()
+	_drop_twin()
 	if not _sel.is_empty():
 		_sel = {}
 		refresh()
@@ -1832,7 +1880,7 @@ func _on_hover(v: EntityView, on: bool) -> void:
 		_tooltip.silenced = e.silenced
 	_tooltip.position = TOOLTIP_POS
 	add_child(_tooltip)
-	_show_tips(e.card_id, Rect2(_tooltip.position, _tooltip.size), e if e.zone == "PLAY" else null)
+	_show_tips(e.card_id, Rect2(_tooltip.position, _tooltip.size), e if e.zone == "PLAY" or quest else null)  # (a Quest: its progress)
 
 
 # --- events and effects ---------------------------------------------------------
@@ -1951,6 +1999,8 @@ func _begin_batch(item: Dictionary) -> void:
 
 ## After the steps: everything as in the game after the batch.
 func _end_batch() -> void:
+	if _twin.has("spell") and not _own_hand(_twin.spell) and not _dragging:
+		_drop_twin()  # (its spell went without a copy: countered)
 	for id in _quests:
 		var q := g.ent(id)
 		if q and q.zone == "SECRET" and int(q.tags.get("QUEST_PROGRESS", 0)) > _quests[id]:
@@ -2041,15 +2091,19 @@ static func steps(events: Array, aimed := -1) -> Array:
 					j = _freezes(events, j, [ev.attacker, ev.defender])
 			"damage", "heal", "buff", "freeze", "silence", "divine_shield_lost", "destroy", "armor":
 				k = "hit"
+				var src = ev.get("by_id", ev.get("source", -2))
 				if not (ev.type == "damage" and _one_by_one(ev)):
 					var seen := {}
-					var kinds: Array = COLD if COLD.has(ev.type) else NUMBERS if NUMBERS.has(ev.type) else [ev.type]  # (a Frostbolt's hit and its freeze land together)
+					var kinds: Array = COLD + ["heal"] if COLD.has(ev.type) else NUMBERS if NUMBERS.has(ev.type) else [ev.type]  # (a Frostbolt's hit and its freeze land together)
 					j = _run(events, i, func(e):
 						var t := "%s %s" % [e.type, e.get("target", e.get("player"))]
-						if not kinds.has(e.type) or e.get("by_id", e.get("source", -2)) != ev.get("by_id", ev.get("source", -2)) or seen.has(t):
-							return false
+						if not kinds.has(e.type) or e.get("by_id", e.get("source", -2)) != src or (seen.has(t) and e.type != "heal"):
+							return false  # (Lifesteal before patch 10.0.0.22611: a heal of the hero for each hit)
 						seen[t] = true
 						return true)
+				else:  # a random hit's Lifesteal heal lands with it
+					while j < events.size() and events[j].type == "heal" and events[j].get("by_id", events[j].get("source", -2)) == src:
+						j += 1
 			"transform", "take_control":
 				k = "hit"
 			"return_to_hand":
@@ -2152,12 +2206,12 @@ static func _freezes(events: Array, j: int, ids: Array) -> int:
 	return f if f > k else j
 
 
-## An event of an attack's blow: the two hits, a Divine Shield or armor taking one.
+## An event of an attack's blow: the two hits, a Divine Shield or armor taking one, a Lifesteal heal of a hit.
 static func _attack_hit(e: Dictionary, a: int, d: int) -> bool:
 	if e.has("by"):
 		return false
 	match e.type:
-		"damage":
+		"damage", "heal":
 			return e.get("source", -1) in [a, d]
 		"divine_shield_lost", "armor_lost":
 			return e.get("target", -1) in [a, d]
@@ -2393,12 +2447,21 @@ func _step_apply(st: Dictionary) -> Dictionary:
 	for ev in st.evs:
 		match ev.type:
 			"play", "discard", "faded":
-				_left[ev.entity] = _stage.hand[ev.player].find(ev.entity)
-				_stage.hand[ev.player].erase(ev.entity)
+				var at: int = _stage.hand[ev.player].find(ev.entity)
+				_left[ev.entity] = at
+				var copy := _twin_copy(ev) if at >= 0 else -1
+				if copy >= 0:  # the ghost of the held Twinspell card becomes its copy, right where it stands
+					_stage.hand[ev.player][at] = copy
+					_moved[copy] = _twin.view.position + _twin.view.size * _twin.view.scale / 2.0
+					_drop_twin()
+				else:
+					_stage.hand[ev.player].erase(ev.entity)
 				moved = true
 			"summon":
 				_stage_insert(ev.player, ev.entity)
 				_placed.erase(ev.entity)
+				if _from_deck.has(ev.entity):  # (recruited)
+					_deck_less(ev.player)
 				moved = true
 			"fuse":  # (one the player put down leaves its place)
 				_placed.erase(ev.entity)
@@ -2413,6 +2476,8 @@ func _step_apply(st: Dictionary) -> Dictionary:
 						_stage.weapon[p] = -1
 				moved = true
 			"draw", "add_to_hand":
+				if ev.type == "draw":
+					_deck_less(ev.player)
 				var hand: Array = _stage.hand[ev.player]
 				if not hand.has(ev.entity):  # (a Twinspell copy: where its spell was)
 					var at: int = _left.get(ev.get("by_id"), -1) if ev.get("twin", false) else -1
@@ -2594,6 +2659,8 @@ func _hit(st: Dictionary) -> void:
 					_shoot(from, _place_center(place), places[place])  # one bolt to the hand or the deck
 					shots += 1
 			continue
+		if ev.type == "heal" and st.evs[0].type == "damage":
+			continue  # Lifesteal (Holy Fire): the hero heals as the bolt hits, no bolt of its own
 		if t >= 0 and _views.has(t) and from != null and TableFx.named(ev.get("by", ""), "cast") != "none" and not shot.has([src, t]):
 			shot[[src, t]] = true  # (one bolt for a buff and armor on one hero: Claw)
 			_shoot(from, _center_of(t), _fx_color(ev))
@@ -2911,6 +2978,7 @@ func _burn(ev: Dictionary) -> void:
 	cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fx.add_child(cv)
 	var pile: DeckPile = _piles[0] if own else _piles[1]
+	_deck_less(int(ev.player))
 	cv.position = pile.position
 	cv.pivot_offset = cv.size / 2.0
 	cv.scale = Vector2(0.5, 0.5)
@@ -3171,6 +3239,12 @@ func _hand_origin(ev: Dictionary) -> Vector2:
 
 func _pile_of(p: int) -> DeckPile:
 	return _piles[0 if p == viewer() else 1]
+
+
+## A card left player p's deck in a step (drawn, burnt, recruited): the deck shows one less (thinner) at once.
+func _deck_less(p: int) -> void:
+	var pile := _pile_of(p)
+	pile.count = maxi(0, pile.count - 1)
 
 
 ## The centre of the top card of player p's deck.

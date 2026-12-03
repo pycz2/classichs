@@ -124,8 +124,10 @@ static func _gap(a: String, b: String) -> String:
 
 ## The raw text of a card in a language, its "{0}", "{1}"… filled in with args (the engine's `text_args` of a card in a
 ## game: a Jade card's next Golem, a potion's two effects; an arg that is a card id stands for that card's text, one
-## "name:<id>" for its name), or left out without them (in the collection: "Summon a Jade Golem.").
+## "name:<id>" for its name), or left out without them (in the collection: "Summon a Jade Golem."). A last arg
+## {"nums": the engine's `text_nums`} fills no "{n}": rich() and text() show its numbers (_number).
 static func raw(id: String, locale := "", args := []) -> String:
+	args = args.filter(func(a): return not a is Dictionary)
 	var t: Dictionary = CardDb.card(id).get("text", {})
 	var s: String = t.get(_loc(locale), t.get("enUS", ""))
 	if s.count("@") == 1:  # a placeholder, not a variant: a Lesser Spellstone's upgrade hint (removed in patch 17.4.1)
@@ -171,7 +173,7 @@ static func raw(id: String, locale := "", args := []) -> String:
 	return out
 
 
-## Card text as BBCode: keywords (<b>) bold, <i> italic, spaces collapsed; args: raw().
+## Card text as BBCode: keywords (<b>) bold, <i> italic, spaces collapsed; args: raw(); its damage and healing as now: _number().
 static func rich(id: String, locale := "", spellpower := 0, args := []) -> String:
 	var s := raw(id, locale, args)
 	s = s.replace("[x]", "").replace("[", "[lb]")
@@ -181,11 +183,20 @@ static func rich(id: String, locale := "", spellpower := 0, args := []) -> Strin
 	var last := 0
 	for m in _numbers.search_all(s):
 		out += s.substr(last, m.get_start() - last)
-		var n := int(m.get_string(1))
-		out += ("[b]%d[/b]" % (n + spellpower)) if s[m.get_start()] == "$" and spellpower > 0 else str(n)
+		out += _number(int(m.get_string(1)), s[m.get_start()], spellpower, args)
 		last = m.get_end()
 	out = _spaces.sub(_plurals(out + s.substr(last)), " ", true).replace(" \n", "\n").replace("\n ", "\n")
 	return out.strip_edges()
+
+
+## A "$n" (damage) or "#n" (healing) of a card's text: n, or *its value now* when that differs, as the original
+## game shows Spell Damage: spellpower added to damage, or the args' {"nums": [d, dk, h, hk]}: d + n*dk, h + n*hk.
+static func _number(n: int, mark: String, spellpower: int, args: Array) -> String:
+	var now := n + spellpower if mark == "$" else n
+	for a in args:
+		if a is Dictionary and a.get("nums") is Array and a.nums.size() == 4:
+			now = int(a.nums[0]) + n * int(a.nums[1]) if mark == "$" else int(a.nums[2]) + n * int(a.nums[3])
+	return str(n) if now == n else "*%d*" % now
 
 
 ## The visible characters of rich() (to measure them).
@@ -193,7 +204,7 @@ static func plain_rich(r: String) -> String:
 	return _bb.sub(r, "", true).replace("[lb]", "[")
 
 
-## Card text without markup. spellpower > 0 shows boosted "$n" values as *n*.
+## Card text without markup; its damage and healing as now: _number().
 static func text(id: String, locale := "", spellpower := 0, args := []) -> String:
 	var s := raw(id, locale, args)
 	s = _tags.sub(s, "", true)
@@ -201,7 +212,6 @@ static func text(id: String, locale := "", spellpower := 0, args := []) -> Strin
 	var last := 0
 	for m in _numbers.search_all(s):
 		out += s.substr(last, m.get_start() - last)
-		var n := int(m.get_string(1))
-		out += ("*%d*" % (n + spellpower)) if s[m.get_start()] == "$" and spellpower > 0 else str(n)
+		out += _number(int(m.get_string(1)), s[m.get_start()], spellpower, args)
 		last = m.get_end()
 	return _plurals(out + s.substr(last)).strip_edges()

@@ -372,7 +372,7 @@ impl Game {
         let n = self.n();
         for c in self.chars(cur) {
             let e = self.em(c);
-            if e.has(n.frozen) && !(vtruthy(e.tags.get(n.frozen_this_turn)) && e.tag(n.attacks) > 0) {
+            if e.has(n.frozen) && !vtruthy(e.tags.get(n.frozen_this_turn)) {
                 e.erase_tag(n.frozen);
             }
             e.erase_tag(n.frozen_this_turn);
@@ -554,7 +554,7 @@ impl Game {
         (0..=self.players[x.controller].board.len() as i64).collect()
     }
 
-    fn can_attack(&self, a: Id) -> bool {
+    pub(crate) fn can_attack(&self, a: Id) -> bool {
         let (x, n) = (self.e(a), self.n());
         if self.attack_value(a) <= 0 || x.has(n.frozen) || x.has(n.cant_attack) {
             return false;
