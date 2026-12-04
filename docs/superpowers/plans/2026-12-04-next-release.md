@@ -35,6 +35,31 @@ tournament beside another bot tournament is too heavy/time-bound for the CI mach
 bots for the same check (the pool grows on demand, the setting resizes slots at once), wait for states instead of
 fixed times, keep it under a few seconds.
 
+## 3. Deck export with the deck list as comments (as the original game does)
+
+Exporting a deck (copy the code) gives, like Hearthstone, a text block: the code line plus comment lines starting with
+`#`, in the **client's current language**:
+
+```
+### <deck name>
+# Class: Paladin
+# Format: Wild
+#
+# 2x (1) Abusive Sergeant
+# 1x (5) Leeroy Jenkins
+# …  (every card: count, (cost), name; sorted by cost, then name)
+#
+AAEB…
+#
+# To use this deck, copy it and import it in Classic HS (deck list → Import).
+```
+
+The version name (e.g. "Kobolds & Catacombs") may go into the header too. **Import** ignores every `#` comment line
+and empty line and reads the first line that parses as a code (also when the player pastes only the code, or the
+original game's export). Check: the current import already tolerates comments? (game/deck_code.gd `decode`) — keep
+and test it; the server's import the same. Tests: export → import round trip in ru and en; the original game's
+exported block imports.
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
