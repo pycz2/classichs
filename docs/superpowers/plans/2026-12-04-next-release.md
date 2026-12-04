@@ -60,6 +60,17 @@ original game's export). Check: the current import already tolerates comments? (
 and test it; the server's import the same. Tests: export → import round trip in ru and en; the original game's
 exported block imports.
 
+## 4. A legendary's music when it comes from the deck (Patches the Pirate)
+
+Patches the Pirate jumps out of the deck (when a Pirate is played) **without his music**; it must play, as in the
+original. Cause (checked): `Sound.music_for` (game/sound.gd) plays a card's play music (`sounds.music` / the set's
+`<card id>_music`) only on the `play` event — a card played from the hand. Patches is summoned from the deck by his
+trigger: a `summon` event, so no music. Fix: also play the music when a minion that has play music is **summoned from
+the deck or recruited** (Patches; Recruit legendaries — Kobolds & Catacombs, Witchwood…), once per such minion, not for
+copies/tokens created by other effects (Faceless Manipulator copies, Echo/Twinspell copies) unless the original does
+the same. Check which events carry the origin (`summon` with a `from: deck` / the entity's previous zone) and keep the
+ducking. Test: a Pirate played with Patches in the deck → Patches' stinger plays; a token copy of a legendary → none.
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
