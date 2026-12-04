@@ -1,0 +1,42 @@
+# Next release (0.78.2 or later) — the owner's requests (2026-12-04)
+
+(Not started: the owner says when.)
+
+## 1. Deck codes with today's card numbers
+
+Deck codes copied from today's sites (Hearthpwn, HSReplay…) name some old cards by the numbers (dbfId) Blizzard gave
+their later reprints (the 2021 Core set, Legacy…), not the numbers of the card's own era. Our import knows only the
+era's numbers and refuses the code.
+
+Found with the owner's Paladin deck for Kobolds & Catacombs (version 22611):
+`AAEBAZ8FBK8EkbwCucECnOICDUanBdQF9QWrBtmuArjHApXOAvjSAvvTAtblApGgBMmgBAAA` — 16 cards and the hero are found; two are
+not: 69649 = `CORE_CS2_188` Abusive Sergeant (our `VAN_CS2_188`: code_id 69761, legacy 242) and 69705 =
+`CORE_ICC_038` Righteous Protector (our `ICC_038`: 42467). The same deck with the era's numbers imports fine:
+`AAEBAZ8FBK8EkbwCucECnOICDUbyAacF1AX1BasG2a4CuMcC48sClc4C+NIC+9MC1uUCAA==`.
+
+To do:
+- **Aliases in the pack:** for every card, the dbfIds of its later reprints (`CORE_<id>`, Legacy/other reprint sets
+  whose id ends with the original id or whose `copyOfCardId` names it), taken from the latest HearthstoneJSON
+  (`~/ClassicHS-local/prep/patches/work/media/dl_latest/cards.json` or a fresh download) by tools/pack.py into the
+  cards' data (e.g. `code_aliases: [69649]`); `CardDb` maps them in `_by_dbf` (game/card_db.gd, next to
+  `legacy_code_id`), and the **server's** deck code import (server/src/deck_code.rs) does the same. Export keeps
+  writing the era's own number.
+- **A clear message** when a card really is not in the version: name the card when it is known by a later number
+  ("«Abusive Sergeant» is not in this game version") instead of "not in the Classic set (dbfId …)"; 8 languages.
+- Tests: the owner's code above imports in 22611 (client and server); a code with a card from a later expansion is
+  refused with the card's name.
+- Rebuild the packs (the content hash changes) and the owner's local Blizzard pack only if its base changes.
+
+## 2. The flaky server test
+
+`tournament::sixteen_superhard_bots_beside_another` (server/tests/all/tournament.rs) failed twice on GitHub's
+Linux runner (runs on f3f8f467 and 5911894c; it passes on a re-run and locally): 16 Super hard bots in one
+tournament beside another bot tournament is too heavy/time-bound for the CI machine. Make it robust: fewer or lighter
+bots for the same check (the pool grows on demand, the setting resizes slots at once), wait for states instead of
+fixed times, keep it under a few seconds.
+
+## Also noted (smaller, from 0.78.1's reports)
+
+- The Witchwood card back (`gil`) is a bit low in contrast.
+- Velen's heal doubling via HEAL_DOUBLE (Crystalsmith Kangor) is not shown in card text yet.
+- Cards drawn by "cast when drawn" / `to_hand` don't lower the deck count per step (it catches up at the batch's end).
