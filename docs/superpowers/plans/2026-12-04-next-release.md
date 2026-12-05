@@ -71,13 +71,12 @@ copies/tokens created by other effects (Faceless Manipulator copies, Echo/Twinsp
 the same. Check which events carry the origin (`summon` with a `from: deck` / the entity's previous zone) and keep the
 ducking. Test: a Pirate played with Patches in the deck → Patches' stinger plays; a token copy of a legendary → none.
 
-## 5. Missing original art: the Nerubian from Nerubian Egg, and "знак Рамоса"
+## 5. Missing original art: the Nerubian from Nerubian Egg (Naxxramas)
 
-The Nerubian (the 4/4 token that comes out of Nerubian Egg 0/2, Naxxramas: `FP1_007t`) has no proper original art in
-the owner's Blizzard media; find it (the HearthstoneJSON/art sources tools/fetch_set_assets.py uses: the token's own
-art id) and add it to the local media build. The owner also named "знак Рамоса" — to clarify with him (probably a
-Ragnaros-related token/hero/hero power without its art); check every token/hero/hero power of the eras for missing
-original art the same way (a list of what is missing) and add what exists.
+The Nerubian (the 4/4 token that comes out of Nerubian Egg 0/2, Curse of Naxxramas: `FP1_007t`) has no proper original
+art in the owner's Blizzard media; find it (the sources tools/fetch_set_assets.py uses: the token's own art id) and
+add it to the local media build. While there, check every token / hero / hero power of the eras for missing original
+art the same way (a list of what is missing) and add what exists.
 
 ## 6. Card backs per account, stored on the server, seen by the opponent
 
