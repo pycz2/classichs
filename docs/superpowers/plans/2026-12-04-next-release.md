@@ -130,6 +130,35 @@ deaths are processed and Deathrattles trigger — the Damaged Golem must survive
 spell's damage (all damage of one effect, then one death phase), the same for other multi-target effects (Consecration,
 Flamestrike, Hellfire, Explosive Trap…). TDD in rust; parity may change (re-record and report).
 
+## 12. A custom game cursor
+
+A stylised cursor for the game (in the tactile "light and depth" look: e.g. a small gauntlet/gold-rimmed pointer with
+a soft shadow), with variants for: normal, hover over something clickable, drag/hold a card, targeting (over a valid
+target / an invalid one), text fields keep the I-beam. Desktop and web (Input.set_custom_mouse_shape with
+hardware-cursor-sized images, ~32–48 px, hotspots set); touch devices unaffected. A setting to use the system cursor.
+Subtle and elegant, readable on light and dark screens.
+
+## 13. Shadows of minions, heroes, the hero power and the weapon ~30 % closer
+
+The table shadows under minions, heroes, the hero power and the weapon look like they hang too high: move them about
+30 % closer to the piece (smaller offset and spread; `Tactile.token_shadow` and the hero/power/weapon shadows), the
+lifted (attacking) piece keeps its larger shadow relative to that.
+
+## 14. Keyword tooltips: the raised edges are cut
+
+The pop-up tips that explain mechanics (Battlecry, Taunt, …, next to an enlarged card) draw their tactile relief wrong
+at the sides: small cut-off pieces of the box's picture show at the edges. Fix the box's drawing (the Tactile.Box /
+panel under the tips: its margins vs the content, a clip on the bevel/shadow, the 9-slice regions). Close-ups before
+and after, ru and en, several tip lengths.
+
+## 15. Sending a problem report fails on the web build
+
+In the browser, sending a problem report doesn't work (it doesn't freeze, but nothing is sent / an error). Reproduce in
+the web export in headless Chrome against a local server (never 127.0.0.1:7377), with and without a screenshot and a
+voice recording; find the cause (CORS on POST /reports, the multipart/body size, a file read from user:// in the
+browser, the microphone recording's format), fix it, and test the whole path (the report arrives in the admin panel
+with its picture and voice). Together with item 10 (the Windows freeze).
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
