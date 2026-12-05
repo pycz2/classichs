@@ -159,6 +159,15 @@ voice recording; find the cause (CORS on POST /reports, the multipart/body size,
 browser, the microphone recording's format), fix it, and test the whole path (the report arrives in the admin panel
 with its picture and voice). Together with item 10 (the Windows freeze).
 
+## 16. The same board for both players in a network game
+
+The board picture of a match is chosen at random from the version's era and every earlier one (0.78 §20, part K:
+`Packs.board()`), but each client picks its own, so two players see different boards. In any network game (a server
+match — casual, ranked, arena, tournament, friendly; code play; spectators; replays) both must see the **same** board:
+the server picks it (or a seed derived from the game's seed/id) and sends it with the match; code play derives it from
+the shared game seed; a replay stores it. Local games keep picking at random. Test: two clients of one server game get
+the same board; code play the same.
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
