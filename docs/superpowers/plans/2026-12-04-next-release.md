@@ -71,6 +71,66 @@ copies/tokens created by other effects (Faceless Manipulator copies, Echo/Twinsp
 the same. Check which events carry the origin (`summon` with a `from: deck` / the entity's previous zone) and keep the
 ducking. Test: a Pirate played with Patches in the deck → Patches' stinger plays; a token copy of a legendary → none.
 
+## 5. Missing original art: the Nerubian from Nerubian Egg, and "знак Рамоса"
+
+The Nerubian (the 4/4 token that comes out of Nerubian Egg 0/2, Naxxramas: `FP1_007t`) has no proper original art in
+the owner's Blizzard media; find it (the HearthstoneJSON/art sources tools/fetch_set_assets.py uses: the token's own
+art id) and add it to the local media build. The owner also named "знак Рамоса" — to clarify with him (probably a
+Ragnaros-related token/hero/hero power without its art); check every token/hero/hero power of the eras for missing
+original art the same way (a list of what is missing) and add what exists.
+
+## 6. Card backs per account, stored on the server, seen by the opponent
+
+- A player's card back is chosen per account and kept **on the server** (each server its own choice), **one for all
+  sub-games** of that server; offline/local play keeps the device's setting. The card backs ship with the game (as now).
+- In a match each side's cards show **their owner's** back: my deck and my cards' backs show my back (also on the
+  opponent's screen), the opponent's deck and hand show his back on mine. The server sends each player's chosen back
+  with the match (and to spectators, replays); code play exchanges it in the hello.
+- An expansion back is valid only in versions where it is available (format.md §13): otherwise the default common
+  back is shown for it.
+
+## 7. The deck pile turned by 90°
+
+The owner (2026-12-05): "your deck and the opponent's deck are turned horizontally now; turn them 90° so they look
+vertical, the back towards the centre, the face towards the screen's edge". Check against 0.78.1 (part Z made it
+upright with a slight perspective) — show the owner a mock-up (two or three variants) before changing it, then do it
+for both decks.
+
+## 8. Friendly games inside sub-games
+
+- Today a friendly game between friends who are **in the same sub-game** on a server fails ("this game can't be
+  played"). It must just work, with the decks each has in that sub-game.
+- If the friend is in **another sub-game** of the same game on that server, the invite asks: "<friend> is in <version>:
+  switch to it to play?" — accepting switches the invited player's sub-game, then the game starts.
+- The challenger chooses the **mode** when inviting: the modes that sub-game supports (Standard, Wild, Classic …),
+  with its cards and rules; the invited side picks a deck of that mode.
+- Tests: same sub-game invite → a game; another sub-game → the question, switch, a game; mode choice respected.
+
+## 9. Voice lines per version (Patches the Pirate and others)
+
+Patches the Pirate in the old versions (when he had Charge) must say his old line ("I'm in charge now!"), in the
+newer ones the newer line; today every version uses the newer voice. Generally: where a card's sounds/voice changed
+between patches (a rework), each version uses the voice of its time — find such cards (cards whose text/stats were
+reworked with new sounds in the HearthstoneJSON history / the patch research in ~/ClassicHS-local/prep/patches/) and
+map per-version sounds in the media packs (`looks`/per-version sound files).
+
+## 10. Problem report with a voice recording freezes on Windows
+
+On the Windows client, sending a problem report with a voice recording attached freezes the game when "Send" is
+pressed. Reproduce on the macOS desktop app first (the editor-run desktop build with its own user dir; never the
+exported .app), find the cause (e.g. a blocking HTTP upload / file read / Opus encode on the main thread, a path issue
+on Windows), fix it (in the background, with progress). Try Windows too if possible (the CI Windows runner: a headless
+test of the report upload with a voice file; the exported Windows build via the runner).
+
+## 11. Swipe and Deathrattles: damage at once, deaths after (engine)
+
+Druid's **Swipe** ("Deal 4 damage to an enemy and 1 damage to all other enemies") on a Harvest Golem (2/3, Deathrattle:
+summon a 2/1 Damaged Golem): today the Golem dies, its Damaged Golem appears, and then the 1 damage kills the new
+Golem. Wrong: Swipe deals all its damage at once (4 to the target and 1 to every other enemy character), and only then
+deaths are processed and Deathrattles trigger — the Damaged Golem must survive. Check the engine's death phase after a
+spell's damage (all damage of one effect, then one death phase), the same for other multi-target effects (Consecration,
+Flamestrike, Hellfire, Explosive Trap…). TDD in rust; parity may change (re-record and report).
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
