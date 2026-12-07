@@ -168,6 +168,46 @@ the server picks it (or a seed derived from the game's seed/id) and sends it wit
 the shared game seed; a replay stores it. Local games keep picking at random. Test: two clients of one server game get
 the same board; code play the same.
 
+## 17. Tournaments: "you have no decks" although the decks fit
+
+On the owner's server, in the sub-game "Casts when drawn, wording, bug fixes" (Boomsday Project era), the owner
+creates a tournament and can't join it: "you have no decks" — but he has fitting decks of that sub-game (made from
+templates, by hand, or imported). A tournament belongs to its sub-game (0.78 §7), so exactly that sub-game's decks of
+the tournament's mode must be offered. Find why none qualify (the deck's version/pack key vs the tournament's
+rules_hash, the format field vs the mode, decks kept on the server vs on the device, the class-count rule of Conquest),
+fix it, and test with decks from a template, hand-made and imported in a non-default sub-game.
+
+## 18. Icons look low-resolution (cause found)
+
+Since 0.78.1 the icons are raster textures (`Icons.texture` → `_raster`: drawn once with relief at the base size, e.g.
+40 px of the 1280×720 base screen), while the window stretches the 1280×720 canvas (`stretch/mode = canvas_items`) to
+the real window and Retina size: vector drawing is re-rendered sharp, but these small textures are scaled up 2–3× and
+look blurry. Fix: rasterize every icon (and the rank stars, class crests, set marks drawn as textures) at the real
+pixel size: size × the window's stretch factor × the screen scale (recompute on window resize / DPI change, keep the
+cache per scale), or with a fixed 4× headroom and mipmaps/linear filtering; check on a Retina Mac, a 1440p and a 4K
+window and the web (devicePixelRatio).
+
+## 19. An icon workshop: styles and variants to choose from (an HTML tool)
+
+The owner wants better, more proper icons, chosen by him:
+1. **Styles first:** pick 5 representative icons (e.g. play, tournament, collection, settings, arena); make a
+   **reference sheet** of our current versions of them; for each of **5 different styles** send Codex the reference
+   picture with a prompt for that style — one generation per style giving the same 5 icons in a row/grid (the sheet
+   rule). Result: 5 style sheets of the same 5 icons.
+2. **Variants per icon:** for **every** interface icon (the contract 1 kinds, class crests, tournament icons, mode
+   tabs…) about **7 different variants** of the idea — different metaphors (tournament: a cup, a medal, a podium,
+   crossed swords, a bracket…), shapes, thickness, colour (arrows of different forms and weights…). Neutral style for
+   this round (or the current one), so the choice is about the idea. Codex sheets (7 per icon in one picture, cut in
+   code) or code-drawn where simpler; check the Codex limits before each sheet.
+3. **The HTML tool** (`~/ClassicHS-local/review/icon-workshop/index.html`, local, file://): a tab "Styles" with the 5
+   style sheets (pick one, comment); a tab "Icons" with every icon's 7 variants side by side (current one shown as the
+   reference), click to pick the best (one per icon), a comment per icon and a general comment, the picks kept in the
+   browser; "Export choices" gives a JSON/prompt with the chosen style and the chosen variant per icon.
+4. Then (a later step, on the owner's word): **redraw every chosen variant in the chosen style** (Codex with the
+   chosen variant + the style reference, sheets of uniform icons, cut in code), crisp at every size (item 18), into the
+   game, replacing the current icons; the review page and the tests updated.
+The owner's rule for visuals applies: subtle, elegant, few details, readable at small sizes.
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
