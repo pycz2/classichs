@@ -350,7 +350,11 @@ Touch: long press shows the name. Esc / outside click closes. ru/en, desktop and
 - **A damage splat on every character that takes damage** (from attacks, spells, effects, fatigue): a yellow/orange
   **splat (blot)** pops up on the damaged minion or hero with the number on it ("−4"), appears suddenly and fades
   quickly (≈0.6–0.8 s) — like the original — instead of a plain floating number. Healing keeps its own green version
-  (a soft green burst with "+N"); 0 damage into Divine Shield shows no splat (the shield pops).
+  (a soft green burst with "+N").
+- **Divine Shield:** a hit into a shield shows a splat **with 0** on it, and the shield pops **at the same moment**.
+  Two shielded minions fighting: two "0" splats and both shields pop together. A shielded minion and an unshielded
+  one (either attacking): the "0" splat + pop on the shielded one and the real damage splat on the other, all at once.
+  Nothing in turn: every splat, every number change and every shield pop of one blow happen in the same instant.
 - **Simultaneous:** two minions fighting → two splats at the same moment, one on each; a hero attacking a minion →
   splats on both at once; every damage of one step (Swipe, Flamestrike…) shows its splats together.
 - **A hero with armor:** the damage shows as **one number** in one splat (the full damage dealt), and in the same
