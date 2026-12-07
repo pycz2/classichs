@@ -244,6 +244,30 @@ themselves**: every page's make.py adds/updates its entry in a small registry (`
 so a new tool appears on the hub without editing it. The hub also offers "Export all remarks as one prompt" (the remarks
 of every page together).
 
+## 21. Framing: more windows
+
+The framing page (`~/ClassicHS-local/art-framing/`) and framing.json (0.78 §16: the card's general framing plus
+`deck_row` and `hero`) get their own windows for every place a card's picture shows:
+- **history** — the history strip at the side of the match;
+- **deck_row** — exists (deck lists);
+- **list** — other list rows that show a card's picture (e.g. the Collection's list view, search results, the arena
+  pick list, the tournament deck tiles — find them; one `list` window unless they differ in shape);
+- **avatar** — the round player picture (0.78 §17, a card's art in a circle);
+- **ladder** — the small picture/emblem used in the Scoreboard rows (the player's picture at that size, if it needs
+  its own crop);
+(plus the existing card, minion oval, hero, hero power circle). Each new window: the page's tab with a preview at the
+game's size and enlarged; `Art.paint_in(…, window)` in those views; schema, format.md §7, apply_framing.py, the
+Studio's picker; a window without its own entry falls back to the general framing. Tests as in part I.
+
+## 22. The real rank emblems for ranks 50–26
+
+The new-player ranks 50–26 (added by Blizzard in a 2019 patch — find the exact version; our versions that have them)
+show placeholder emblems today. Find the original emblems (each rank's own art and name, e.g. from the Hearthstone
+wikis / the game's UI art dumps the project already uses), download them to the owner's **local** media (Blizzard art:
+never in git, never in the public builds; our own drawn fallback stays for the public packs), and use them in the
+rank badge, the Scoreboard, the ranked result screen and the match's rank plate in the versions that have these ranks.
+Also check ranks 25–1 and Legend emblems are the originals in the local media.
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
