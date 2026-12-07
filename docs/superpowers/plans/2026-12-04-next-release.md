@@ -319,6 +319,23 @@ opening the deck for editing stays one clear action (e.g. an "Edit" button in th
 name when expanded). On a large screen everything stays as it is. Check at phone width (portrait and landscape) and
 on the real phone layout, ru and en; tests for the expand/fold and each button.
 
+## 26. Two Collection bugs
+
+1. **The attack gem and its badge move apart.** When the pointer moves over a card (it tilts/moves slightly — the
+   tactile card), the minion's attack gem (the yellow circle with the number) and the sword/shield badge behind it move
+   **independently**. They must be one picture that moves as one (also the health and cost gems with their badges):
+   draw the gem, its badge and its number into one piece that the card's tilt/offset moves together (the same transform
+   and the same layer), in the Collection, the hand, previews and the deck editor. The owner reported a similar split
+   before (part S fixed the shadow circles); find what still draws the badge on another node/layer or with its own
+   offset. Close-ups of a tilting card frame by frame.
+2. **Hero pictures vanish from the deck list after much paging.** Paging forward through the Collection for a long
+   time makes the hero pictures in the deck list at the side disappear; they come back when the pointer passes over
+   them. They must never disappear. Likely cause: the picture cache (`Art._textures`, an Lru capped at TEXTURES_KEPT)
+   drops the heroes' textures while the Collection loads many cards, and the deck rows (DeckTiles.strip) don't keep
+   their own reference or don't redraw when a picture loads again. Fix: the deck list keeps its pictures (a view keeps
+   its own, as the cache's comment says) and redraws when one arrives; test: page through 300+ cards, the rows still
+   draw their heroes.
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
