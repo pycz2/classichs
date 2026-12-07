@@ -282,6 +282,33 @@ the concept page builders, tools/pack.py hints…) write to the new paths; the o
 nothing breaks; the page registry (`pages/pages.json`) lists them all. README.md in `pages/` says what each is and how
 to rebuild it.
 
+## 24. Hero skins: download them (task A), then use them in the game (task B)
+
+### 24A. Download every hero skin of the time, with its voice lines
+Find and download every alternate hero (hero skins) that existed up to our last version (Rise of Shadows / Saviors of
+Uldum era — check the exact last patch of `hs-eras`, 31761): Magni Bronzebeard, Alleria Windrunner, Medivh, Lady
+Liadrin, Khadgar, Maiev Shadowsong, Morgl the Oracle, Tyrande Whisperwind, Prince Arthas, Sir Annoy-O, Lunara, Elise,
+Nemsy Necrofizzle, Kel'Thuzad (Wild?), Mecha-Jaraxxus, Aranna Starseeker, Deathwing Mage? … (the full list from
+HearthstoneJSON: the HERO cards of set HERO_SKINS and their release dates/patches; only those released by that patch,
+and note for each the version it appeared in). For each: the portrait art, the hero power art if it has its own, and
+**all voice lines** (emotes: greetings, thanks, well played, wow, oops, threaten, sorry…; start, low time, death,
+victory, concede, the hero power line…) in every language the game had then (at least en and ru, as the other voice
+sets). Save under the owner's local media (`~/ClassicHS-local/hero-skins/` + a manifest JSON: id, name, class,
+release version, files), Blizzard media: never in git or public builds. A summary of what was found / missing.
+
+### 24B. Choose a hero skin and a card back — globally, per hero, per deck
+- **Per hero (class):** the player chooses the default hero art for each class (the base hero or any skin they have in
+  the local media / that the server's media offer), in the Collection's hero screen / Settings.
+- **Per deck:** a deck may set its own **hero art** and its own **card back**; when a deck sets none, it uses the
+  player's per-class hero default and the player's global card back (item 6: per account, per server).
+- Priority: the deck's choice → the player's per-class (hero) / global (back) choice → the base hero / default back.
+- The **opponent and spectators see it**: the server sends each player's hero art id and card back with the match
+  (replays keep them; code play exchanges them in the hello). A side without that skin's media (e.g. no local Blizzard
+  pack) falls back to the base hero art of that class; voice lines follow the skin when its voice exists.
+- Server: the per-class defaults and the per-deck choices stored with the account / the deck (migrations,
+  server/README.md); local decks keep theirs on the device.
+- Tests: priority rules; the opponent sees my skin and back; a missing skin falls back.
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
