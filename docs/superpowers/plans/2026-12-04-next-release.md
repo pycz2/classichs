@@ -268,6 +268,20 @@ never in git, never in the public builds; our own drawn fallback stays for the p
 rank badge, the Scoreboard, the ranked result screen and the match's rank plate in the versions that have these ranks.
 Also check ranks 25–1 and Legend emblems are the originals in the local media.
 
+## 23. All service pages in one folder
+
+Every service page made for this project so far lives in one place with its own folder, next to the hub (20.3):
+`~/ClassicHS-local/pages/` (local; Blizzard media inside) —
+`pages/index.html` (the hub), `pages/icons/` (today `review/icons.html` + `icons_files/`), `pages/icon-workshop/`
+(item 19), `pages/sounds/`, `pages/effects/` (item 20), `pages/art-framing/` (today `art-framing/`),
+`pages/music/` (today `music-review/`), `pages/concepts/skeuo/`, `pages/concepts/vines/` (today `concepts/…`),
+`pages/reports/` (copies/links of the repo's `docs/report/*.html` and the CI report pages), and any other HTML tool
+found on the disk for this project (search ~/ClassicHS-local, the repo, the job folders). Each page keeps its make.py
+inside its folder; the repo's generators (tools/icon_review.py, tools/apply_framing.py's page path, the music page,
+the concept page builders, tools/pack.py hints…) write to the new paths; the old paths stay as symlinks for a while so
+nothing breaks; the page registry (`pages/pages.json`) lists them all. README.md in `pages/` says what each is and how
+to rebuild it.
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
