@@ -309,6 +309,16 @@ release version, files), Blizzard media: never in git or public builds. A summar
   server/README.md); local decks keep theirs on the device.
 - Tests: priority rules; the opponent sees my skin and back; a missing skin falls back.
 
+## 25. Deck list on small (phone) screens: big actions under a tapped deck
+
+On a small screen (the game's phone layout / a narrow window; the same switch the client uses for its phone layout),
+the Collection's list of my decks drops the small per-row icons (copy, export the code, delete). Instead, **tapping a
+deck expands it**: under the deck's name three **large buttons** appear — Copy, Export code, Delete (icons + short
+labels, touch-sized ≥ 44 px, Delete still asking to confirm) — and tapping the deck again or another deck folds it;
+opening the deck for editing stays one clear action (e.g. an "Edit" button in the same row of buttons, or a tap on the
+name when expanded). On a large screen everything stays as it is. Check at phone width (portrait and landscape) and
+on the real phone layout, ru and en; tests for the expand/fold and each button.
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
