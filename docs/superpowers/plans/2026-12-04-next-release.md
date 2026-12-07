@@ -397,6 +397,16 @@ if the client has its own logic) where a "lost" evaluation makes every line equa
 enemy attackers, its own lethal chances), and never pass while a useful move exists. All bot levels. Tests (rust):
 a position where the opponent has lethal on board → the bot still plays its Taunt / heal / removal; and no concede.
 
+## 31. Training: the bot's deck — the basic one or any of the sub-game's ready decks
+
+In training (local and wherever training exists), the player chooses the bot's deck source on the training screen:
+- **"Basic deck"** — today's behaviour (the class's basic deck);
+- **"Any ready deck"** — the bot picks one of the sub-game's **ready (template) decks** available in that version and
+  mode (Standard/Wild as chosen), at random (optionally of a chosen class, or any class), so it plays real archetypes;
+- optionally a specific template from a list.
+The choice is remembered (Settings). The bot plays that deck at the chosen level; the opponent's class/hero follows
+the deck. Tests: each option gives the expected deck source; Standard training never gives a Wild template. ru/en.
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
