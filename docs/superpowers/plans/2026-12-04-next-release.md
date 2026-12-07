@@ -439,19 +439,21 @@ Check **every card of every pack, in every version (texts changed between patche
 cut, covered or overlapped, everything is readable. And each text uses the **largest size that still fits**: one step
 bigger would overflow.
 
-Today: explicit per-card layouts exist only for Classic's 534 cards (`data/card_layout/<lang>.json`: name size, text
-size, the lines), set by hand and checked by `CardLayout.problems` (the owner rejected a universal *runtime* layout
-algorithm in 0.10 — keep that rule: the sizes stay **explicit data per card**, not computed at run time). The other
-packs/versions fall back to the client's fitting.
+**The owner's decision (2026-12-07):** the client may compute the text sizes **itself at run time**, if it looks right —
+the hand-set per-card sizes (`data/card_layout/<lang>.json`, Classic's 534 cards) may be removed; what matters is that
+it looks good and is as large as possible for the card's current size. (This replaces the 0.10 rule "no universal
+layout algorithm".)
 To do:
-- A build-time tool that, for each card × version × language, finds the largest name size and text size (and the line
-  breaks) that fit the 0.78.1 card frame (ribbon, text box with its paper texture margins), using the game's own fonts
-  and measuring (the same as the client's drawing), and writes them as explicit data (per pack/version, e.g.
-  `card_layout/<lang>.json` per pack and per version where the text differs), keeping the hand-set Classic values
-  unless they no longer fit the new frame (then report them).
-- `CardLayout.problems` over all of them as a test (all cards × versions × languages: no overflow, size not below a
-  readable minimum, and not one step under the largest fitting size).
-- Review sheets per language (tools/card_sheets.gd) of the tightest cards for the owner (a service page, item 23).
+- One fitting in the client (CardView / CardLayout): for each card it finds the largest name size (on the ribbon) and
+  text size with good line breaks that fit the 0.78.1 frame at the card's **current** size (hand, collection, preview,
+  board tooltip…), using the real fonts and measuring; cached per card × language × size so it costs nothing per frame.
+  Good typography rules: balanced line breaks (no single word alone on the last line where avoidable), keywords kept
+  bold, no hyphenation in the middle of short words, minimum readable size.
+- Compare it with today's hand-set Classic layouts on review sheets (tools/card_sheets.gd, a service page, item 23):
+  if the automatic one looks as good or better, drop the hand-set data and the Card Lab's per-card size editing (or keep
+  a per-card override only where the owner marks it on the page).
+- A test over **all cards × versions × 8 languages**: nothing overflows any border, nothing is covered, sizes not
+  below a readable minimum, and each is the largest that fits (one step bigger would overflow).
 
 ## Also noted (smaller, from 0.78.1's reports)
 
