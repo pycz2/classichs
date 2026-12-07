@@ -371,7 +371,15 @@ minion today flies somewhere **below the player's board**, its Battlecry happens
 place. Wrong: the minion must go **straight to its slot on the board** and stand there; then the Battlecry happens
 **from that place** (its aim arrow, its projectile/effect start from the minion standing in its slot); then the rest
 of the batch. Same for any play-from-hand minion (Battlecry, Combo, Overload…) wherever it was dropped, locally, on a
-server and in replays/observing. Find where the play step parks the minion (part B's "play" / "summon" steps, the
+server and in replays/observing. **The owner's precise meaning (2026-12-07):** the minion appears on the board **visually** first, but for the game's
+rules it is not yet fully "on the board": its Battlecry happens (visually and in the rules) while it stands there, and
+only **after** the Battlecry does it count as having entered the board, so that the following effects can act on it
+(e.g. "after you summon a minion" triggers such as Knife Juggler, effects that act on all minions, auras' first
+application) — the original's order: play → Battlecry → after-play / after-summon. Check that the engine (rust)
+resolves in that order (and that the events it sends reflect it: the Battlecry's events before the summon triggers),
+fix the engine if not (TDD, parity), and make the client show it that way: the minion stands in its slot from the
+start, the Battlecry's effect starts from it, then the summon triggers and the rest.
+Find where the play step parks the minion (part B's "play" / "summon" steps, the
 "aims once it stands on the board" logic in `MatchView.steps()`, `_placed` slots) and make the landing precede the
 Battlecry step. Test: a targeted Battlecry minion dropped over the enemy half → its view is at its board slot before
 the aim step; a clip.
