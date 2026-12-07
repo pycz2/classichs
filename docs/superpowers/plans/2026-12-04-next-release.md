@@ -376,6 +376,19 @@ server and in replays/observing. Find where the play step parks the minion (part
 Battlecry step. Test: a targeted Battlecry minion dropped over the enemy half → its view is at its board slot before
 the aim step; a clip.
 
+## 30. The bot never gives up
+
+When the bot sees that the opponent has **lethal** next turn (it is going to lose anyway), it stops fighting: it plays
+nothing and just ends its turn. Wrong: it must **never concede and never give up** — it always plays on to the end,
+making its best move even when the game is lost: still trading, healing, playing Taunts, removing threats, going for
+its own damage / any out (a top-deck, a misplay of the opponent, a random effect). Find the place in the bot's search
+/ evaluation (rust/brain, the levels; the server's auto-bots and tournament bots use the same brain; game/bot_brain.gd
+if the client has its own logic) where a "lost" evaluation makes every line equal so the bot passes (e.g. all scores
+−∞ / clamped, an early "no move improves" exit): when every line loses, it must still pick the line that loses least
+(maximise its survival chance / the opponent's needed resources: the most health+armor, the most Taunt, the fewest
+enemy attackers, its own lethal chances), and never pass while a useful move exists. All bot levels. Tests (rust):
+a position where the opponent has lethal on board → the bot still plays its Taunt / heal / removal; and no concede.
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
