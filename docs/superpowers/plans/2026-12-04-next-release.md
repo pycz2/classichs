@@ -336,6 +336,15 @@ on the real phone layout, ru and en; tests for the expand/fold and each button.
    its own, as the cache's comment says) and redraws when one arrives; test: page through 300+ cards, the rows still
    draw their heroes.
 
+## 27. Settings: the card back as a picture and a grid to choose from
+
+In Settings the card back is no longer a dropdown: it shows **the chosen back as a picture** (the size of today's
+hover preview, ~120×170); hovering it shows its **name** (a tooltip). **Clicking the picture opens a separate window
+with all available card backs in a scrollable grid** (the 6 common + the expansion backs available in this version +
+any others), each with its name on hover; the current one marked; clicking one selects it, closes the window and
+updates the picture (and, with item 6, saves it to the server). Same grid reused for a deck's own back (item 24B).
+Touch: long press shows the name. Esc / outside click closes. ru/en, desktop and phone.
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
