@@ -345,6 +345,21 @@ any others), each with its name on hover; the current one marked; clicking one s
 updates the picture (and, with item 6, saves it to the server). Same grid reused for a deck's own back (item 24B).
 Touch: long press shows the name. Esc / outside click closes. ru/en, desktop and phone.
 
+## 28. Damage splats, and armor + health in one blow
+
+- **A damage splat on every character that takes damage** (from attacks, spells, effects, fatigue): a yellow/orange
+  **splat (blot)** pops up on the damaged minion or hero with the number on it ("−4"), appears suddenly and fades
+  quickly (≈0.6–0.8 s) — like the original — instead of a plain floating number. Healing keeps its own green version
+  (a soft green burst with "+N"); 0 damage into Divine Shield shows no splat (the shield pops).
+- **Simultaneous:** two minions fighting → two splats at the same moment, one on each; a hero attacking a minion →
+  splats on both at once; every damage of one step (Swipe, Flamestrike…) shows its splats together.
+- **A hero with armor:** the damage shows as **one number** in one splat (the full damage dealt), and in the same
+  instant the armor goes down — or the armor to 0 and the health down by the rest — as one action, not armor first
+  and health after.
+- The splat is drawn in the tactile look (gentle relief, soft shadow), subtle and readable; with Reduced effects a
+  simple static splat. Test: the splat appears per damage event at its step, both sides of a fight at once, the armor
+  hero's single number and simultaneous armor/health change.
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
