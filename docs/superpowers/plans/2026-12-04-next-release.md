@@ -407,6 +407,31 @@ In training (local and wherever training exists), the player chooses the bot's d
 The choice is remembered (Settings). The bot plays that deck at the chosen level; the opponent's class/hero follows
 the deck. Tests: each option gives the expected deck source; Standard training never gives a Wild template. ru/en.
 
+## 32. Research only: every Tavern Brawl up to our last patch (collect, don't implement)
+
+A separate research task — **collect everything, implement nothing**: every Tavern Brawl from the mode's start
+(June 2015, patch 3.0) up to our last version (`hs-eras` 31761's patch), so a later release can build them without
+going to the internet again.
+For each brawl:
+- name, dates it ran (every run: first and **repeats** — note which brawls are repeats/variants of another), the
+  patch/version it belongs to;
+- the **rules**: the full description, deck rules (premade / constructed with restrictions / random decks / a special
+  hero), starting conditions, special effects each turn, win/lose conditions, rewards (for reference);
+- the **brawl-only cards and heroes** (HearthstoneJSON: set TB / BRAWL, `TB_*` ids — card data, texts in every
+  language we use, mechanics) and the premade decks if any;
+- **art**: card art of the brawl-only cards and heroes, the brawl's banner/poster picture where available;
+  **sounds/voice** of those cards/heroes (the original files where available);
+- **how it worked** in detail and **pitfalls**: what is unclear/unknown (hidden mechanics, server-side randomness,
+  undocumented rules, cards with scripts we can't infer), what would be hard to implement in our engine, and what
+  information is missing.
+Store it under the owner's **local** folder `~/ClassicHS-local/brawls/` (Blizzard media: never in git or public
+builds): `brawls.json` (one entry per brawl with all fields + the file paths), `cards/` (the TB_* card data +
+art), `sounds/`, `posters/`, and a readable report `README.md` (+ an HTML page in the service pages folder, item 23,
+with a comment box per brawl). Sources: HearthstoneJSON (all TB cards with their dbfIds), the Hearthstone wikis
+(hearthstone.wiki.gg / fandom: "Tavern Brawl" list and each brawl's page), patch notes, the art/sound dumps the
+project already uses; record each source per fact. At the end: a summary (how many brawls, repeats, which are fully
+documented, which have gaps).
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
