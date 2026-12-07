@@ -208,6 +208,42 @@ The owner wants better, more proper icons, chosen by him:
    game, replacing the current icons; the review page and the tests updated.
 The owner's rule for visuals applies: subtle, elegant, few details, readable at small sizes.
 
+## 20. Review pages (local HTML tools, file://) — sounds, effects, and one hub
+
+Common to every review page: a comment box per item (a verdict: right / wrong / change + text) and a general
+comment, kept in the browser (localStorage, with JSON export/import as a backup), and **"Export as prompt"**: all
+remarks grouped by item as a ready Markdown prompt for the next fix round. Local only (they show Blizzard media).
+Built by a make.py next to each page (re-run when the packs change).
+
+### 20.1 Cards and their sounds
+`~/ClassicHS-local/review/sounds/index.html`: every card with its picture and **every sound tied to it** — play,
+Battlecry/attack/death/trigger/reveal/complete…, the card's own voice lines (`<id>_play`, `_attack`, `_death`, …, its
+`sounds` field), and the fallback the client would use when a slot has no own sound (the set's event sound, the
+element's `spell_<element>` / `hit_<element>`) — the same resolution as `Sound.sound_for`/`card_sound`. Also every
+**hero** (emotes, hero power, death, the start/end lines) and **actions** (draw, summon, attack, damage, heal, armor,
+freeze, shield, secret, turn start, victory, defeat…). At the top: choose the **sound set** (every set the packs and
+the owner's local media offer, at least Classic's), the **voice language** (en, ru…), the **version** (sounds/voice per
+version, item 9), and a search (name, id, tribe, set). Each sound plays in the page.
+
+### 20.2 Effects and animations
+`~/ClassicHS-local/review/effects/index.html`: every visual effect isolated and **animated** — shader and non-shader
+(Divine Shield idle/pop, Immune, Enrage, aura, Dormant amber, Shadowform, frost, the shifting cards' sway and sheen,
+Echo/Twinspell ghosts, spell projectiles and impacts by element, deaths/burns, shuffles into the deck, the deck slot,
+the hand pulse, attack lunges, the search portal, the ranked result, card backs…), each with its sound. Best: a small
+**WebAssembly demo embedded in the page** — a dedicated Godot web export (a subset scene: a showcase board that plays
+one chosen effect on a chosen card/minion/hero, loop/replay, normal and Reduced effects) — so the effects are the real
+game code, not videos; where that is not feasible, short recorded clips. Plus the **links card ↔ effects**: for every
+card, which effects/shaders it uses (and for every effect, the cards that use it). A comment box per effect and per card.
+
+### 20.3 One hub for all service pages
+`~/ClassicHS-local/review/index.html`: links to every service page we have (today: the icon & card back review
+`review/icons.html`, the icon workshop (item 19), sounds (20.1), effects (20.2), the art framing page
+`art-framing/index.html`, the music page `music-review/index.html`, the concept pages `concepts/skeuo`, `concepts/vines`,
+the repo's `docs/report/*.html`…), each with a one-line description and its last build time. **New pages register
+themselves**: every page's make.py adds/updates its entry in a small registry (`review/pages.json`) that the hub reads,
+so a new tool appears on the hub without editing it. The hub also offers "Export all remarks as one prompt" (the remarks
+of every page together).
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
