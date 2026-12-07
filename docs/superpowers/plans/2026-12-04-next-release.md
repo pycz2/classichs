@@ -364,6 +364,18 @@ Touch: long press shows the name. Esc / outside click closes. ru/en, desktop and
   simple static splat. Test: the splat appears per damage event at its step, both sides of a fight at once, the armor
   hero's single number and simultaneous armor/health change.
 
+## 29. A played minion lands first, then its Battlecry
+
+When the player drops a minion high on the board (e.g. over the opponent's half), especially one with a Battlecry, the
+minion today flies somewhere **below the player's board**, its Battlecry happens there, and only then it moves to its
+place. Wrong: the minion must go **straight to its slot on the board** and stand there; then the Battlecry happens
+**from that place** (its aim arrow, its projectile/effect start from the minion standing in its slot); then the rest
+of the batch. Same for any play-from-hand minion (Battlecry, Combo, Overload…) wherever it was dropped, locally, on a
+server and in replays/observing. Find where the play step parks the minion (part B's "play" / "summon" steps, the
+"aims once it stands on the board" logic in `MatchView.steps()`, `_placed` slots) and make the landing precede the
+Battlecry step. Test: a targeted Battlecry minion dropped over the enemy half → its view is at its board slot before
+the aim step; a clip.
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
