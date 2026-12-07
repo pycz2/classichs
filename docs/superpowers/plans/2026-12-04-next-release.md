@@ -432,6 +432,27 @@ with a comment box per brawl). Sources: HearthstoneJSON (all TB cards with their
 project already uses; record each source per fact. At the end: a summary (how many brawls, repeats, which are fully
 documented, which have gaps).
 
+## 33. Every card's text fits, in every language and version, at the largest size that fits
+
+Check **every card of every pack, in every version (texts changed between patches), in all 8 languages**: the name
+(on the new ribbon of 0.78.1), the text box, the tribe/type line, the numbers — nothing crosses any border, nothing is
+cut, covered or overlapped, everything is readable. And each text uses the **largest size that still fits**: one step
+bigger would overflow.
+
+Today: explicit per-card layouts exist only for Classic's 534 cards (`data/card_layout/<lang>.json`: name size, text
+size, the lines), set by hand and checked by `CardLayout.problems` (the owner rejected a universal *runtime* layout
+algorithm in 0.10 — keep that rule: the sizes stay **explicit data per card**, not computed at run time). The other
+packs/versions fall back to the client's fitting.
+To do:
+- A build-time tool that, for each card × version × language, finds the largest name size and text size (and the line
+  breaks) that fit the 0.78.1 card frame (ribbon, text box with its paper texture margins), using the game's own fonts
+  and measuring (the same as the client's drawing), and writes them as explicit data (per pack/version, e.g.
+  `card_layout/<lang>.json` per pack and per version where the text differs), keeping the hand-set Classic values
+  unless they no longer fit the new frame (then report them).
+- `CardLayout.problems` over all of them as a test (all cards × versions × languages: no overflow, size not below a
+  readable minimum, and not one step under the largest fitting size).
+- Review sheets per language (tools/card_sheets.gd) of the tightest cards for the owner (a service page, item 23).
+
 ## Also noted (smaller, from 0.78.1's reports)
 
 - The Witchwood card back (`gil`) is a bit low in contrast.
