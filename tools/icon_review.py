@@ -3,10 +3,10 @@
 every card back as the game frames it and every interface icon (ui/icons.gd). A comment box per item and a general
 one (kept in the browser); "Export as prompt" copies the comments as Markdown for the agent that redraws them.
 
-Usage: python3 tools/icon_review.py [--out ~/ClassicHS-local/review] [--no-render]
+Usage: python3 tools/icon_review.py [--out ~/ClassicHS-local/pages/icons] [--no-render]
 Renders the pictures with tools/icon_review_shots.gd (a Godot window, Classic's newest version, the built packs in
-packs/: tools/build_packs.sh) into <out>/icons_files/, then writes <out>/icons.html. --no-render: the pictures
-already there.
+packs/: tools/build_packs.sh) into <out>/icons_files/, then writes <out>/index.html (registered on the hub:
+tools/pages.py). --no-render: the pictures already there.
 """
 import argparse
 import html
@@ -109,7 +109,7 @@ def box(section, key, label):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", default=str(Path.home() / "ClassicHS-local" / "review"))
+    ap.add_argument("--out", default=str(Path.home() / "ClassicHS-local" / "pages" / "icons"))
     ap.add_argument("--no-render", action="store_true")
     a = ap.parse_args()
     out = Path(a.out).expanduser()
@@ -137,8 +137,11 @@ def main():
         f'<img class="icon-small" src="icons_files/icons/{k}.png" alt="">'
         f'<img class="icon-tiny" src="icons_files/icons/{k}.png" alt=""></div>'
         + box("icon", k, k) + "</div>" for k in lst["icons"])
-    page = out / "icons.html"
+    page = out / "index.html"
     page.write_text(PAGE.replace("__SETS__", sets).replace("__BACKS__", backs).replace("__ICONS__", icons), encoding="utf-8")
+    if out == Path.home() / "ClassicHS-local" / "pages" / "icons":
+        import pages
+        pages.register("icons", path="icons/index.html")
     print(page)
 
 

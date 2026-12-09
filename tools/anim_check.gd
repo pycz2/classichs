@@ -1,5 +1,5 @@
 extends SceneTree
-## Frames of the table's animations for a look by eye (the check page ~/ClassicHS-local/anim-check): one item of
+## Frames of the table's animations for a look by eye (the check page ~/ClassicHS-local/pages/anim-check): one item of
 ## "the table shows what happens" at one size, played on a real table in a window with the animations on.
 ## Usage: godot --path . --script res://tools/anim_check.gd -- <out dir> <item> <desktop|phone>
 ## Items: 1 (an effect on a hand, a deck, a Hero Power), 2 (green and red numbers), 3 (cards shuffled into decks and
