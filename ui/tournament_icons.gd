@@ -48,19 +48,15 @@ static func paint(ci: CanvasItem, kind: String, rect: Rect2, col := GOLD) -> voi
 	ci.draw_texture_rect(texture(kind, maxi(8, ceili(side)), Color(col, 1.0)), sq, false, Color(1, 1, 1, col.a))
 
 
-static var _textures := {}  # "<kind>|<size>|<colour>" -> Texture2D
-
-
 ## A tournament icon as a size x size texture: drawn 4x bigger (_Shapes records the drawing as Icons' shapes), shrunk,
-## raised.
+## raised; at the screen's real pixel size (Icons.sharp).
 static func texture(kind: String, size: int, col := GOLD) -> Texture2D:
-	var key := "%s|%d|%s|%s" % [kind, size, col.to_html(), Palette.ui(Icons.GOLD).to_html()]
-	if not _textures.has(key):
-		var n := size * 4
+	var key := "tournament:%s|%d|%s|%s" % [kind, size, col.to_html(), Palette.ui(Icons.GOLD).to_html()]
+	return Icons.sharp(key, size, func(px: int) -> Image:
+		var n := px * 4
 		var rec := _Shapes.new()
 		_draw_kind(rec, kind, Rect2(n * 0.03, n * 0.02, n * 0.92, n * 0.92), col)
-		_textures[key] = ImageTexture.create_from_image(Icons.relief(Icons.fill(rec.out, size)))
-	return _textures[key]
+		return Icons.relief(Icons.fill(rec.out, px)))
 
 
 ## Draws the icon in rect on ci (a CanvasItem, or a _Shapes that records it).
