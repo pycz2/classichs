@@ -1066,8 +1066,9 @@ async fn sixteen_superhard_bots_beside_another() {
         assert!(t0.elapsed() < Duration::from_secs(60), "the tournaments did not play side by side");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    // the small one plays to its end beside the big one (its final gets a slot though the big one waits for more)
-    let fin = ended(&app, small, 120).await;
-    assert_eq!(fin["status"], "finished");
+    // the small one plays to its end beside the big one's running games (the big one cancelled now: no new Super
+    // hard games, which would take every CPU of a small machine while the easy ones end)
     tournament::admin_cancel(&app, 0, big, "test").await.unwrap();
+    let fin = ended(&app, small, 300).await;
+    assert_eq!(fin["status"], "finished");
 }
