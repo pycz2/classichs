@@ -316,13 +316,27 @@ class Box:
 
 	## A shadow inside its upper edge, `deep` px down (a cut into the surface, the tray under a rim).
 	func _tray(ci: RID, r: Rect2, deep: float) -> void:
-		var x0 := r.position.x + radius * 0.6
-		var x1 := r.end.x - radius * 0.6
-		var y := r.position.y
-		var dark := Color(0, 0, 0, 0.3)
-		var clear := Color(0, 0, 0, 0)
-		RenderingServer.canvas_item_add_polygon(ci, PackedVector2Array([Vector2(x0, y), Vector2(x1, y), Vector2(x1, y + deep),
-			Vector2(x0, y + deep)]), PackedColorArray([dark, dark, clear, clear]))
+		var band := Tactile.tray_band(r, deep, radius)
+		RenderingServer.canvas_item_add_triangle_array(ci, PackedInt32Array([0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6]),
+			band[0], band[1])
+
+
+## The tray's shadow band along r's upper edge, `deep` px down: dark at the top, clear below, and fading out over
+## the rounded corners towards both ends (a square end would show as a piece cut off at the side). [points, colours]:
+## the top row left to right, then the bottom row.
+static func tray_band(r: Rect2, deep: float, radius: float) -> Array:
+	var y := r.position.y
+	var fade := maxf(radius, 6.0)
+	var xs := [r.position.x, r.position.x + fade, r.end.x - fade, r.end.x]
+	var dark := Color(0, 0, 0, 0.3)
+	var clear := Color(0, 0, 0, 0)
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	for row in 2:
+		for i in 4:
+			pts.append(Vector2(xs[i], y + deep * row))
+			cols.append(dark if row == 0 and i in [1, 2] else clear)
+	return [pts, cols]
 
 
 const _CORNER := 6  # segments per rounded corner

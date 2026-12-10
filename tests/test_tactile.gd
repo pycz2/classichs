@@ -54,6 +54,21 @@ func test_token_shadows_hang_closer() -> void:
 	check(lifted.offset.length() > rest.offset.length() * 1.5 and lifted.blur > rest.blur, "lifted: still larger")
 
 
+## The shadow under a panel's rim (its tray) fades out at both ends: no square pieces cut off at the sides (keyword
+## tips, item 14).
+func test_a_panels_tray_shadow_fades_at_its_ends() -> void:
+	var r := Rect2(10, 20, 200, 60)
+	var band := Tactile.tray_band(r, 12.0, 8.0)
+	var pts: PackedVector2Array = band[0]
+	var cols: PackedColorArray = band[1]
+	var xs := Array(pts).map(func(p: Vector2): return p.x)
+	eq([xs.min(), xs.max()], [r.position.x, r.end.x], "as wide as the tray")
+	for i in pts.size():
+		if is_equal_approx(pts[i].x, r.position.x) or is_equal_approx(pts[i].x, r.end.x):
+			eq(cols[i].a, 0.0, "clear at its ends: %s" % pts[i])
+	check(Array(cols).any(func(c: Color): return c.a > 0.2), "dark in the middle")
+
+
 func test_a_card_turns_towards_the_cursor_and_back() -> void:
 	var a := CardView.make("VAN_CS2_029")
 	var b := CardView.make("VAN_CS2_024")

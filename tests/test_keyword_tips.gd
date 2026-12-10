@@ -81,7 +81,10 @@ func test_many_boxes_go_round_in_a_wheel() -> void:
 	for i in KeywordTips.WHEEL_AFTER:
 		six += (w.reel.get_child(i) as Control).get_combined_minimum_size().y + KeywordTips._Wheel.SEP
 	eq(w.custom_minimum_size.y, six - KeywordTips._Wheel.SEP, "the window shows six")
-	check(w.clip_contents, "the rest is cut off")
+	check(w.window.clip_contents, "the rest is cut off")
+	var mask := Rect2(w.window.position, w.window.size)
+	eq([mask.position.y, mask.size.y], [0.0, w.custom_minimum_size.y], "cut off above and below the window")
+	check(mask.position.x <= -14.0 and mask.end.x >= w.custom_minimum_size.x + 14.0, "the boxes' shadows at the sides stay whole: %s" % mask)
 	var instant := Anim.instant
 	Anim.instant = false
 	w._process(1.0)

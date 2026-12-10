@@ -230,20 +230,28 @@ class _Wheel:
 	extends Control
 	const SPEED := 28.0  # px a second
 	const SEP := 6
+	const SHADOW := 24.0  # a box's shadow reaches this far out (Tactile.Box's panel: 14 px blur, 7 down)
 	var reel := VBoxContainer.new()
+	## Cuts the reel off above and below the window; wider than it by the boxes' shadows on both sides (a clip at
+	## the window's own sides would cut them: pieces of the relief cut off).
+	var window := Control.new()
 	var _loop := 0.0  # one round: the boxes' height with their gaps
 
 	func _init(boxes: Array) -> void:
 		name = "Wheel"
-		clip_contents = true
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		window.clip_contents = true
+		window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		window.position.x = -SHADOW
+		reel.position.x = SHADOW
 		reel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		reel.add_theme_constant_override("separation", SEP)
 		for b: Control in boxes:
 			reel.add_child(b)
 		for b: Control in boxes:  # the second round follows the first
 			reel.add_child(b.duplicate())
-		add_child(reel)
+		window.add_child(reel)
+		add_child(window)
 
 	func _ready() -> void:  # (in the tree: the wrapped texts have their heights)
 		var h := 0.0
@@ -254,6 +262,7 @@ class _Wheel:
 			if i < reel.get_child_count() / 2:
 				_loop += bh
 		custom_minimum_size = Vector2(WIDTH, h - SEP)
+		window.size = Vector2(WIDTH + 2 * SHADOW, h - SEP)
 
 	func _process(delta: float) -> void:
 		if _loop > 0.0 and not Anim.instant:
