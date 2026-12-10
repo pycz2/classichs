@@ -54,5 +54,14 @@ class RussianIndex(unittest.TestCase):
         self.assertEqual(ru["vo_trl_010_play_01.wav"], "trl-id")  # (the set's own index wins)
 
 
+class HeroSkins(unittest.TestCase):
+    def test_a_skins_lines_get_our_kinds(self):
+        row = {"VO": ", ".join(["VO_HERO_02b_Male_Troll_ERROR_NEED_MANA_01.wav", "VO_HERO_03a_THINK1_12.wav",
+                                "VO_Liadrin_Female_BloodElf_Intro_01.wav", "VO_HERO_08_Greetings_56.wav",
+                                "VO_HERO_04a_MIRROR_START_02.wav", "VO_HERO_04a_Mirror_Greetings_03.wav"])}
+        got = {name: f for _, name, f in snd.plan_card("S", row, "HERO")}
+        self.assertEqual(sorted(got), ["S_error_need_mana", "S_greetings", "S_mirror_start", "S_start", "S_thinking1"])
+
+
 if __name__ == "__main__":
     unittest.main()

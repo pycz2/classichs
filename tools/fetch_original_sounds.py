@@ -132,6 +132,25 @@ HERO_KINDS = {"greetings": "greetings", "wellplayed": "well_played", "well playe
 # ERROR01..12 of a hero, in the client's order of emote types (checked against the wiki's transcripts).
 ERRORS = ["need_weapon", "need_mana", "minion_attacked", "i_attacked", "summon_sickness", "hand_full",
           "full_minions", "stealth", "play", "target", "taunt", "generic"]
+# The hero skins' other names, by the words before the number run together (VO_HERO_02b_Male_Troll_ERROR_NEED_MANA_01,
+# VO_HERO_03a_THINK1_12, VO_Liadrin_Female_BloodElf_Intro_01): the longest tail of words that is here; None: no line of
+# ours (Mirror Greetings is no Greetings). "ERROR" alone: the skin's numbered errors, in ERRORS order.
+HERO_WORDS = {k.replace(" ", "").upper(): v for k, v in HERO_KINDS.items()} | {
+    "WELLPLAYED": "well_played", "TIMER": "time", "THINK1": "thinking1", "THINK2": "thinking2", "THINK3": "thinking3",
+    "LOWCARDS": "low_cards", "NOCARDS": "no_cards", "INTRO": "start", "MIRRORSTART": "mirror_start",
+    "MIRRORGREETINGS": None, "ERRORJUSTPLAYED": "error_summon_sickness", "THINKING": "thinking", "ERROR": "error",
+    **{"ERROR" + e.replace("_", "").upper(): "error_" + e for e in ERRORS}}
+
+
+def hero_word(f):
+    """A hero skin's line (a wiki file name) -> HERO_WORDS' kind, else None."""
+    words = re.sub(r"_\d+\.wav$", "", f).upper().split("_") if f.startswith("VO_") else []
+    for n in range(min(4, len(words)), 0, -1):
+        if "".join(words[-n:]) in HERO_WORDS:
+            return HERO_WORDS["".join(words[-n:])]
+    return None
+
+
 # The Russian collection: the root folder and the folders of it searched (by name).
 RU_DRIVE = "1jwjkNVFcfyBiWZ8Yx_Bp5FuNWqlUz1W3"
 RU_FOLDERS = ("Классика", "Зал Славы", "Герои", "Обучение", "Core Set", "[2014.07.22] Проклятие Наксрамаса")
@@ -203,19 +222,24 @@ def plan_card(cid, row, card_type):
     for f in files_of(row.get("BASIC play stinger"))[:1]:  # a legendary's play music (Pegasus_Stinger_…)
         out.append(("set", f"{cid}_music", f))
     if card_type == "HERO":
-        thinking = 0
+        thinking = errors = 0
         for f in files_of(row.get("VO")):
             m = re.match(r"VO_[A-Za-z0-9]+_[A-Za-z0-9]+_(.+?)_\d+\.wav$", f)
-            if not m:
-                continue
-            key = m.group(1).lower()
+            key = m.group(1).lower() if m else ""
             if key not in HERO_KINDS and not re.fullmatch(r"error\d\d", key):
                 # a hero card's lines (VO_JainaDeathknight_Female_Human_Greetings_01.wav): the last word; the
-                # Thinking lines in order
+                # Thinking lines in order; else a hero skin's name for it (hero_word)
                 m = re.search(r"_([A-Za-z]+(?: [A-Za-z]+)?)_\d+\.wav$", f)
-                if not m:  # (a file the wiki named some other way)
-                    continue
-                key = m.group(1).lower()
+                key = m.group(1).lower() if m else ""
+                kind = hero_word(f)
+                if kind == "mirror_start" or key not in HERO_KINDS and key != "thinking":
+                    if kind == "error":
+                        errors += 1
+                        kind = "error_" + ERRORS[errors - 1] if errors <= len(ERRORS) else None
+                    if kind and kind != "thinking":
+                        out.append(("voice", f"{cid}_{kind}", f))
+                        continue
+                    key = kind or ""
                 if key == "thinking":
                     thinking += 1
                     key = f"thinking{thinking}"

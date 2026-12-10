@@ -92,6 +92,46 @@ def art(name, out, custom):
     print(f"{name}: {sum(got)} of {len(ids)} pictures in {dest}" + (f", none for {missing}" if missing else ""))
 
 
+def missing_art(versions, have):
+    """{card id: the era of the first version that has it} of the cards (not enchantments) of versions ([(version id,
+    era, cards)], oldest first) whose id is not in have (the ids with a picture)."""
+    out = {}
+    for _, era, cards in versions:
+        for c in cards:
+            if c.get("type") != "ENCHANTMENT" and c["id"] not in have:
+                out.setdefault(c["id"], era)
+    return out
+
+
+def fetch_missing_art(out):
+    """--set eras --missing-art: every card of the built packs/eras.cardpack's versions (tokens, heroes, hero powers…)
+    that no level's art/ folder has a picture of: from HearthstoneJSON (its id, else without VAN_) into the art/ of the
+    era it first comes in. Prints what is still missing."""
+    files = pack.read_pack(ROOT / "packs/eras.cardpack")
+    man = json.loads(files["manifest.json"])
+    versions = [(v["id"], v["era"], json.loads(pack.version_view(files, v["id"])["cards.json"])) for v in man["versions"]]
+    have = {f.stem for level in chain("eras") if (out / level / "art").is_dir() for f in (out / level / "art").iterdir()}
+    want = missing_art(versions, have)
+    cache = out / "sounds/cache/art"
+    cache.mkdir(parents=True, exist_ok=True)
+
+    def one(cid):
+        raw = cache / f"{cid}.jpg"
+        for src in dict.fromkeys([cid, cid.removeprefix("VAN_")]):
+            if not raw.exists():
+                try:
+                    raw.write_bytes(snd.get(HSJSON_ART % src))
+                except Exception:
+                    continue
+            return webp(raw, out / want[cid] / "art" / f"{cid}.webp", trim=True)
+        return False
+    with cf.ThreadPoolExecutor(4) as pool:
+        got = dict(zip(want, pool.map(one, want)))
+    print(f"{len(want)} cards had no picture: {sum(got.values())} fetched into <era>/art/")
+    for cid, ok in got.items():
+        print(f"  {cid:<14} {want[cid]:<7} {'fetched' if ok else 'none on HearthstoneJSON'}")
+
+
 def sounds(name, out, ru):
     ru = snd.ru_for(name, out / "sounds/cache") if ru else {}
     snd.run(name, out, ru, cache=out / "sounds/cache", dest=out / name)
@@ -131,6 +171,9 @@ def build(name, out):
         for m in music[1:]:
             local += ["--era-music", f"{m.parent.name}={m}"]
         local += ["--era-battles", str(ERA_BATTLES), "--music-kbps", str(MUSIC_KBPS)]
+    if name in MEDIA:  # every version's extra files (the rank emblems), and the media of some versions' time
+        local += ["--media", str(out / "eras-extra")] if (out / "eras-extra").is_dir() else []
+        local += [x for f in sorted((out / "version-media").glob("*..*")) if f.is_dir() for x in ("--media", f"{f.name}={f}")]
     elif music:  # the nearest level's: each folder is a set's whole playlist
         local += ["--music-set", f"original={music[-1]}"]
     before = dst.stat().st_size if dst.exists() else 0
@@ -162,6 +205,8 @@ def main():
     ap.add_argument("--no-ru", action="store_true", help="English voice only")
     ap.add_argument("--ffmpeg", default="/opt/homebrew/bin/ffmpeg" if Path("/opt/homebrew/bin/ffmpeg").exists() else "ffmpeg")
     ap.add_argument("--build", action="store_true", help="build the local pack from what is there (no downloads)")
+    ap.add_argument("--missing-art", action="store_true", help="--set eras: fetch the pictures of the cards no level "
+                    "has one of (tokens, heroes, hero powers; needs packs/eras.cardpack)")
     ap.add_argument("--custom", default=str(ROOT / "art/custom"), help="Classic's custom pictures (untracked, in the "
                     "owner's checkout)")
     a = ap.parse_args()
@@ -170,6 +215,8 @@ def main():
         raise SystemExit("--out must be outside the repository (these files never go into git)")
     if a.build:
         return build(a.set, out)
+    if a.missing_art:
+        return fetch_missing_art(out)
     if a.set == "eras":
         raise SystemExit("eras has no files of its own to fetch: fetch its levels' (classic, naxx, …), then --build")
     snd.pick_encoder(a.ffmpeg)

@@ -1619,7 +1619,7 @@ def check_media(files, base=None):
     every = linked(files)
     for era, look in man.get("looks", {}).items():
         for p, src in look.items():
-            if src not in every:
+            if src != "" and src not in every:
                 r.error(f"manifest.json: looks.{era}: {src} (its {p}) is not in the pack")
     for p in sorted(x for x in every if x.split("/")[-1] == "theme.json"):
         theme = _json(every, p, r, "theme.schema.json")
@@ -1650,7 +1650,7 @@ def check_media_base(files, man, base, r):
         if vid not in vids:
             r.error(f"manifest.json: versions.{k} {vid} is not a version of {bm.get('id')}")
     eras = {v.get("era") for v in bm.get("versions") or [] if isinstance(v, dict)}
-    for era in sorted(set(man.get("looks", {})) - eras):
+    for era in sorted(set(man.get("looks", {})) - eras - set(vids)):  # (an era's look or a version's)
         r.warn(f"manifest.json: looks.{era}: no version of {bm.get('id')} is of that era")
     have = {hashlib.sha256(d).digest(): p for p, d in base.items() if p.lower().endswith(MEDIA)}
     for p, d in sorted(files.items()):
@@ -1662,7 +1662,7 @@ def check_media_base(files, man, base, r):
         if p.split("/")[-1] == "cards.json":
             cards |= {c.get("id") for c in load_json(d, p) if isinstance(c, dict)}
     for s in man.get("art_sets", []):
-        stems = {p.split("/")[2].rsplit(".", 1)[0] for p in files if p.startswith(f"art/{s['id']}/") and p.lower().endswith(IMAGES)}
+        stems = {p.split("/")[2].split(".")[0] for p in files if p.startswith(f"art/{s['id']}/") and p.lower().endswith(IMAGES)}
         unknown = sorted(stems - cards)
         if unknown:
             r.warn(f"art/{s['id']}/: {len(unknown)} pictures of no card of {bm.get('id')} ({', '.join(unknown[:5])})")
@@ -1696,9 +1696,12 @@ def with_media(files, extensions=(), version_id=None):
             if p != "manifest.json":
                 out.setdefault(p, d)
     for e, m in reversed(exts):
-        for p, src in (m.get("looks", {}).get(era) or {}).items():
-            if src in e:
-                out[p] = e[src]
+        for key in (era, version_id):  # the era's look, the version's own over it ("": the version has none)
+            for p, src in (m.get("looks", {}).get(key) or {}).items():
+                if src in e:
+                    out[p] = e[src]
+                elif src == "":
+                    out.pop(p, None)
     return out
 
 
@@ -1743,7 +1746,7 @@ def split_media(files, manifest, src, spec):
 
 
 def build_media(base, ext_id, name, art_sets=(), sound_sets=(), voice=None, music_sets=(), era_music=(), era_battles=None,
-                music_kbps=None):
+                music_kbps=None, media=()):
     """A local media extension of a built pack (base: its files) made of the builder's own sets and recordings
     (tools/pack.py media: the owner's own pictures, sounds, voice and music, never distributed): each piece of music
     once (music_once; era_battles: each era's own battle tracks), music_kbps: its music encoded again at that bit rate
@@ -1755,6 +1758,7 @@ def build_media(base, ext_id, name, art_sets=(), sound_sets=(), voice=None, musi
     files = {}
     add_local_sets(files, man, art_sets, sound_sets, voice, music_sets)
     add_era_music(files, man, era_music)
+    add_media(files, man, bm, media)
     notes = []
     groups = music_once(files, man, era_battles)
     if groups:
@@ -1772,6 +1776,39 @@ def build_media(base, ext_id, name, art_sets=(), sound_sets=(), voice=None, musi
     r = check_files(files, base)
     r.notes = notes
     return files, r
+
+
+def add_media(files, manifest, base_manifest, media=()):
+    """--media [FROM..TO=]FOLDER: the files of a folder laid out as the pack's media paths (voice/en/…, sounds/<set>/…,
+    art/<set>/…, ui/…). Without a range they are the extension's own files; with one (the base's version ids, an end
+    left out: open) each is stored as <name>.v<FROM>-<TO>.<ext> next to its path and the looks of those versions name it
+    for its path (format.md §14: a version's look, over its era's); an empty file: those versions have none."""
+    ids = [str(v.get("id")) for v in base_manifest.get("versions") or [] if isinstance(v, dict)]
+    for spec in media:
+        rng, _, folder = spec.rpartition("=")
+        folder = Path(folder).expanduser().resolve()
+        lo, dots, hi = rng.partition("..")
+        if not folder.is_dir() or (rng and (not dots or ".." in hi or any(x and x not in ids for x in (lo, hi)))):
+            raise PackError(f"--media {spec}: want [FROM..TO=]FOLDER, FROM and TO versions of the base")
+        span = ids[ids.index(lo) if lo else 0:ids.index(hi) + 1 if hi else len(ids)] if rng else []
+        if rng and not span:
+            raise PackError(f"--media {spec}: no version from {lo} to {hi}")
+        n = 0
+        for f in sorted(folder.rglob("*")):
+            p = f.relative_to(folder).as_posix()
+            if not f.is_file() or p.split("/")[0] not in MEDIA_DIRS or not all(PATH_RE.match(x) for x in p.split("/")):
+                continue
+            n += 1
+            if not rng:
+                files[p] = f.read_bytes()
+                continue
+            stored = f"{p[:-len(f.suffix)]}.v{lo}-{hi}{f.suffix}" if f.stat().st_size else ""
+            if stored:
+                files[stored] = f.read_bytes()
+            for vid in span:
+                manifest.setdefault("looks", {}).setdefault(vid, {})[p] = stored
+        if not n:
+            raise PackError(f"--media {spec}: no files")
 
 
 def add_era_music(files, manifest, era_music=()):
@@ -2016,6 +2053,10 @@ def main(argv=None):
     pm.add_argument("--era-battles", type=int, metavar="N", help="each era keeps N battle tracks of its own (none "
                     "that the --music-set's or another era's battle tracks have)")
     pm.add_argument("--music-kbps", type=int, metavar="KBPS", help="encode the music again at this bit rate (Opus)")
+    pm.add_argument("--media", action="append", default=[], metavar="[FROM..TO=]FOLDER",
+                    help="a folder laid out as the pack's media paths; with a range of the base's version ids (an end "
+                         "may be left out) its files stand in for the same paths in those versions only (an empty "
+                         "file: those versions have none)")
     sub.add_parser("bundled", help="yes/no: the game's builds carry this pack source (recipe bundle_in_client)").add_argument("src")
     a = ap.parse_args(argv)
     if a.cmd == "bundled":
@@ -2036,7 +2077,7 @@ def main(argv=None):
             return 0
         if a.cmd == "media":
             files, r = build_media(read_pack(a.base), a.id, a.name, a.art_set, a.sound_set, a.voice, a.music_set, a.era_music,
-                                   a.era_battles, a.music_kbps)
+                                   a.era_battles, a.music_kbps, a.media)
             for line in r.notes:
                 print(line)
             _print_report(r, "media")

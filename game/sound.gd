@@ -367,9 +367,10 @@ static func _first(names: Array) -> String:
 
 
 ## A card's play music (a legendary's stinger: its `sounds.music`, else the set's `<card id>_music`) when
-## it is played from the hand ("play" event), over the music, which ducks meanwhile. True when it plays.
+## it is played from the hand ("play" event) or summoned from the deck (a "summon" with `from` DECK: Patches,
+## Recruit), over the music, which ducks meanwhile; not for a copy or a token summoned. True when it plays.
 static func music_for(ev: Dictionary, g: GameView) -> bool:
-	if ev.get("type") != "play":
+	if ev.get("type") != "play" and not (ev.get("type") == "summon" and ev.get("from") == "DECK"):
 		return false
 	var e := g.ent(int(ev.get("entity", -1)))
 	return card_music(e.card_id if e else str(ev.get("card", "")))

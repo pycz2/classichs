@@ -1291,12 +1291,25 @@ class RankEmblem:
 			_tex = Packs.active().texture(file)
 		return _tex
 
+	## The active pack's own picture of a rank (ui/rank_<n>.webp, 0 = Legend: the real medals of the owner's local
+	## media), "" when it has none.
+	static func picture(n: int) -> String:
+		var f := "ui/rank_%d.webp" % n
+		return f if Packs.active() and Packs.active().has(f) else ""
+
 	func _draw() -> void:
 		var c := size / 2.0
 		var r := minf(size.x, size.y) / 2.0 - 6
+		var n := int(rank.get("rank", 25))
+		if picture(n) != "" and _image(picture(n)):  # (the medal whole; 26–50 carry their number on a banner)
+			var s := _tex.get_size()
+			var k := minf(size.x / s.x, size.y / s.y)
+			draw_texture_rect(_tex, Rect2(c - s * k / 2.0, s * k), false)
+			if number and n >= 1 and n <= 25:
+				_number(n)
+			return
 		draw_circle(c, r + 6, Color("c9a74a"))
 		draw_circle(c, r + 2, Color("2a1d10"))
-		var n := int(rank.get("rank", 25))
 		if n == 0:
 			draw_circle(c, r, Color("ff9f1a"))
 			Sprites.draw(self, "class_NEUTRAL", c, r * 1.4)
@@ -1314,8 +1327,10 @@ class RankEmblem:
 		else:  # no emblem: the crest
 			draw_circle(c, r, Color("7a4a1c"))
 			Sprites.draw(self, "class_NEUTRAL", c, r * 1.4)
-		if not number:
-			return
+		if number:
+			_number(n)
+
+	func _number(n: int) -> void:
 		var f := get_theme_default_font()
 		var fs := int(size.y * 0.34)
 		draw_string_outline(f, Vector2(0, size.y - 4), str(n), HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, 6, Color.BLACK)
