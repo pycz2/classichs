@@ -32,5 +32,12 @@ func test_settings_screen_has_speed_slider() -> void:
 	var s := SettingsView.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(s)
 	var sl := s.find_child("AnimSpeed", true, false) as HSlider
-	check(sl != null and sl.min_value == 1 and sl.max_value == 4, "slider 1x..4x")
+	check(sl != null and sl.min_value == 0 and sl.max_value == 6, "slider: 0.25x, 0.5x, 0.75x, 1x..4x")
+	sl.value = 1
+	eq(Settings.data.anim_speed, 0.5, "0.5x chosen")
+	check(is_equal_approx(Engine.time_scale, 0.5), "slow motion: the engine's time at half speed")
+	eq(Anim.speed(), 1.0, "and durations not divided twice")
+	sl.value = 4
+	eq(Settings.data.anim_speed, 2, "2x chosen")
+	check(is_equal_approx(Engine.time_scale, 1.0) and Anim.speed() == 2.0, "faster: the durations, not the engine's time")
 	s.free()
