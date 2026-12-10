@@ -46,6 +46,7 @@ const DEFAULTS := {
 	"bottom_shade": 0.08,  # the back a little darker towards its bottom
 	"opening": [4, 4, 86, 116],  # the niche's opening in the frame, in the box
 	"opening_radius": 7,
+	"pop_out": false,  # a part nearer than the frame's face drawn over the frame (else all of the deck only in the opening)
 	"niche_depth": 40,  # how deep the recess goes behind the frame's face
 	"niche_fill": "#0805039e",  # its back wall
 	"niche_wall": "#1c140cc0",  # its walls (lit by the lamp)...
@@ -352,7 +353,7 @@ func _build() -> void:
 	var n_back := _rot * Vector3.FORWARD
 	shade_back = lit(n_back)
 	if facing(n_back, c[0]):
-		var parts := cut(c)
+		var parts := _cut(c)
 		face.out = PackedVector2Array(parts[0].map(project))
 		face["in"] = PackedVector2Array(parts[1].map(project))
 	if facing(-n_back, f[0]):  # (the last card's face, turned to the wall: seen only from behind)
@@ -375,8 +376,13 @@ func _build() -> void:
 			_line(a0.lerp(a1, at_j), b0.lerp(b1, at_j), (col("edge_light") if j % 2 == 0 else col("edge_dark")) * k, w)
 
 
+## cut(), or all of it behind the frame's face when no part may stand out (`pop_out` off).
+func _cut(pts: Array) -> Array:
+	return cut(pts) if v.pop_out else [[], pts]
+
+
 func _poly(pts: Array, colour: Color) -> void:
-	var parts := cut(pts)
+	var parts := _cut(pts)
 	for i in 2:
 		if parts[i].size() >= 3:
 			var p := PackedVector2Array(parts[i].map(project))
@@ -385,6 +391,9 @@ func _poly(pts: Array, colour: Color) -> void:
 
 
 func _line(a: Vector3, b: Vector3, colour: Color, w: float) -> void:
+	if not v.pop_out:
+		ops["in"].append(["line", project(a), project(b), colour, w])
+		return
 	if a.z * b.z < 0.0:
 		var x := a.lerp(b, a.z / (a.z - b.z))
 		x.z = 0.0

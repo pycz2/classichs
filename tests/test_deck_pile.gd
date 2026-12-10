@@ -125,7 +125,11 @@ func test_the_back_covers_the_whole_face() -> void:
 ## What is behind the frame's face is drawn in the layer clipped to the opening; what stands out before it is drawn
 ## over the frame; a deck turned half out of its niche has both.
 func test_the_frame_hides_what_is_outside_the_opening() -> void:
-	var p := _pile({"yaw": 50, "depth": 0, "at": [10, 62], "opening": [20, 4, 70, 116]})
+	var inside := _pile({"yaw": 50, "depth": 0, "at": [10, 62], "opening": [20, 4, 70, 116]})
+	eq(inside.ops.out.size() + inside.face.out.size(), 0, "by default all of the deck is in its niche: only the opening shows it (never a part through the frame)")
+	check(inside.face["in"].size() >= 3, "its back, clipped to the opening: %s" % [inside.face["in"]])
+	inside.free()
+	var p := _pile({"yaw": 50, "depth": 0, "at": [10, 62], "opening": [20, 4, 70, 116], "pop_out": true})
 	check(p._hole.clip_children == CanvasItem.CLIP_CHILDREN_ONLY, "the opening clips")
 	for c in [p._niche, p._inner, p._face_in]:
 		check(c.get_parent() == p._hole, "%s in the opening's clip" % c.name)
