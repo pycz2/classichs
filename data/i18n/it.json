@@ -1523,5 +1523,8 @@
 "%d d ago": "%d g fa",
 "Offline: they will read it when they log in": "Offline: lo leggerà quando accede",
 "Change picture": "Cambia immagine",
-"Your picture": "La tua immagine"
+"Your picture": "La tua immagine",
+"%s is in %s: switch to it to play?": "%s è in «%s». Passare a quella versione per giocare?",
+"Mode: %s": "Modalità: %s",
+"A friendly game with %s: the mode": "Partita amichevole con %s: la modalità"
 }

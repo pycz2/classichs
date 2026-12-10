@@ -1523,5 +1523,8 @@
 "%d d ago": "il y a %d j",
 "Offline: they will read it when they log in": "Hors ligne : le message sera lu à la prochaine connexion",
 "Change picture": "Changer d'image",
-"Your picture": "Votre image"
+"Your picture": "Votre image",
+"%s is in %s: switch to it to play?": "%s joue dans « %s ». Y passer pour jouer ?",
+"Mode: %s": "Mode : %s",
+"A friendly game with %s: the mode": "Partie amicale avec %s : le mode"
 }

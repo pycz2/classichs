@@ -575,6 +575,41 @@ async fn a_stored_pack_is_unpacked_once_and_its_rules_read_from_the_folder() {
     let _ = std::fs::remove_dir_all(&app.store.cache);
 }
 
+/// 0.79: a friendly game in a version that is not the pack's default (a sub-game): the invite names that version's
+/// rules (`rules`) and the mode the inviter chose (`format`), the accept names the same rules, the game is played in
+/// them; a deck that doesn't fit the mode and a mode the version lacks are refused.
+#[tokio::test]
+async fn friendly_games_in_a_version_and_its_mode() {
+    let (zip, ha, hb) = versions_zip();
+    let (addr, app, _http) = server().await;
+    let f = temp_dir();
+    std::fs::write(&f, &zip).unwrap();
+    packs::add(&app, 0, &f, zip.len() as u64, None, None).await.unwrap();
+    let mut a = C::register(addr, "fva").await;
+    let mut b = C::register(addr, "fvb").await;
+    for (c, tag) in [(&mut a, "Fva"), (&mut b, "Fvb")] {
+        c.send(json!({"t": "set_tag", "tag": tag})).await;
+        c.want("me").await;
+    }
+    let (x, y) = (db::id_by_name(&app.db, "fva").await.unwrap().unwrap(), db::id_by_name(&app.db, "fvb").await.unwrap().unwrap());
+    friend::Entity::insert_many([friend::ActiveModel { a: Set(x), b: Set(y) }, friend::ActiveModel { a: Set(y), b: Set(x) }]).exec(&app.db).await.unwrap();
+    let deck = |class: &str| json!({"name": "T", "hero": classichs_engine::deck::hero(class).unwrap(), "cards": classichs_engine::deck::basic(class)});
+    a.send(json!({"t": "invite", "to": "fvb", "deck": deck("MAGE"), "pack": hb, "format": "arena"})).await;
+    assert_eq!(a.want("error").await["code"], "format", "a mode the version lacks");
+    a.send(json!({"t": "invite", "to": "fvb", "deck": deck("MAGE"), "pack": hb, "format": "standard"})).await;
+    assert_eq!(a.want("error").await["code"], "deck", "Standard of version b has none of the basic cards");
+    a.send(json!({"t": "invite", "to": "fvb", "deck": deck("MAGE"), "pack": hb, "format": "wild"})).await;
+    a.want("invited").await;
+    let inv = b.want("invite").await;
+    assert_eq!((inv["rules"].as_str(), inv["format"].as_str()), (Some(hb.as_str()), Some("wild")), "{inv}");
+    assert_eq!(inv["pack"]["rules_hash"], ha.as_str(), "the pack's entry (its default version on top)");
+    b.send(json!({"t": "invite_accept", "from": "fva", "deck": deck("WARRIOR"), "pack": ha})).await;
+    assert_eq!(b.want("error").await["code"], "pack", "the default version is another sub-game");
+    b.send(json!({"t": "invite_accept", "from": "fva", "deck": deck("WARRIOR"), "pack": hb})).await;
+    let m = b.want("match").await;
+    assert_eq!((m["pack"].as_str(), m["format"].as_str(), m["mode"].as_str()), (Some(hb.as_str()), Some("wild"), Some("friendly")));
+}
+
 /// A server pack with versions: each version is registered (the `packs` message lists them), its games are played
 /// in its own rules, queues and standings are per version and format, and a Standard deck check refuses a deck
 /// of cards outside Standard. Old clients (no format) play the default.

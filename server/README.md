@@ -501,11 +501,14 @@ Full details: the design doc.
   `pack_version`) and `packs` lists them in its entries: `versions: [{id, name, date, formats,
   rules_hash}]` (none: a one-version pack; the default version's `rules_hash` is the pack's). A
   request's `pack` may be any version's rules_hash: the game is played in that version's view.
-- Friendly games: `invite {to, deck, pack?}` (friend gets `invite {from, pack}`, `pack` =
-  the game as in `packs`: `{id, name, version, rules_hash, content_hash, size, url}` — the
-  client asks the player and downloads it before accepting; `{id, name, version,
-  rules_hash}` for the built-in rules), `invite_accept {from, deck, pack?}` (`pack`, if
-  given, must be the invite's: else `error pack`), `invite_decline {from}` (inviter gets
+- Friendly games: `invite {to, deck, pack?, format?}` (friend gets `invite {from, pack, rules,
+  format}`, `pack` = the game as in `packs`: `{id, name, version, rules_hash, content_hash, size,
+  url}` — the client asks the player and downloads it before accepting; `{id, name, version,
+  rules_hash}` for the built-in rules; 0.79: `rules` = the rules_hash of the version played (the
+  entry's own is its default version's: the client switches to that version) and `format` = the
+  mode the inviter chose, as in `queue` (a format the version lacks: `error format`; a deck that
+  doesn't fit it: `error deck`)), `invite_accept {from, deck, pack?}` (`pack`, if given, must be
+  the invite's `rules`: else `error pack`), `invite_decline {from}` (inviter gets
   `invite_declined {by}`).
 - Ladder: `queue {mode: "casual"|"ranked", deck, pack?, format?}` → `queued {mode, pack, format}`, then
   `queue_status {mode, waited, window}` every second; `unqueue {}`. Queues are per (mode,

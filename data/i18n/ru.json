@@ -1523,5 +1523,8 @@
 "%d d ago": "%d дн назад",
 "Offline: they will read it when they log in": "Не в сети: прочитает, когда зайдёт",
 "Change picture": "Сменить картинку",
-"Your picture": "Ваша картинка"
+"Your picture": "Ваша картинка",
+"%s is in %s: switch to it to play?": "%s играет в версии «%s». Перейти в неё, чтобы сыграть?",
+"Mode: %s": "Режим: %s",
+"A friendly game with %s: the mode": "Дружеская игра с %s: режим"
 }
