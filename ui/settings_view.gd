@@ -16,6 +16,10 @@ signal language_changed
 ## The card back changed; the owner redraws its cards.
 signal art_changed
 
+## A server's link while its game is played: the card back and the hero portraits are the account's there (Looks),
+## else this device's.
+var link: ServerLink
+
 ## Row labels (English keys); the translation tool reads these lists.
 const SLIDERS := [["Music", "music"], ["Sounds", "sfx"]]
 const TOGGLES := [["Screen shake", "Shake", "shake"], ["Fullscreen", "Fullscreen", "fullscreen"],
@@ -52,7 +56,11 @@ func _build() -> void:
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 24)
 	grid.add_theme_constant_override("v_separation", 12)
-	box.add_child(grid)
+	var sides := HBoxContainer.new()  # the settings, and the looks at their right
+	sides.add_theme_constant_override("separation", 36)
+	sides.add_child(grid)
+	sides.add_child(_looks())
+	box.add_child(sides)
 
 	var lang := OptionButton.new()
 	lang.name = "Language"
@@ -74,46 +82,6 @@ func _build() -> void:
 		var key: String = s[1]
 		sl.value_changed.connect(func(v): _store(key, v))
 		_row(grid, tr(s[0]), sl)
-
-	var backs := HBoxContainer.new()
-	backs.add_theme_constant_override("separation", 10)
-	var back_pick := OptionButton.new()
-	back_pick.name = "CardBack"
-	back_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var preview := CardBacks.Preview.new()
-	preview.name = "CardBackSwatch"
-	var back_names: Array = CardBacks.NAMES + CardBacks.era_backs()  # (the expansions' of the version played)
-	var large := CardBacks.Preview.new()  # the hovered back, large: the swatch's (a finger held on it) or the list's
-	large.name = "CardBackLarge"
-	large.custom_minimum_size = Vector2(120, 170)
-	large.top_level = true
-	large.z_index = 10
-	large.hide()
-	add_child(large)
-	preview.mouse_filter = Control.MOUSE_FILTER_PASS
-	preview.mouse_entered.connect(func(): _show_back(large, preview.back, preview.get_global_rect()))
-	preview.mouse_exited.connect(large.hide)
-	preview.gui_input.connect(func(e):
-		if e is InputEventScreenTouch:
-			if e.pressed:
-				_show_back(large, preview.back, preview.get_global_rect())
-			else:
-				large.hide())
-	var list := back_pick.get_popup()
-	list.id_focused.connect(func(i): _show_back(large, back_names[i], Rect2(list.position, list.size)))
-	list.popup_hide.connect(large.hide)
-	for n in back_names:
-		back_pick.add_item(CardBacks.label(n))
-	back_pick.select(maxi(0, back_names.find(Settings.data.card_back)))
-	preview.back = Settings.data.card_back
-	back_pick.item_selected.connect(func(i):
-		_store("card_back", back_names[i])
-		preview.back = back_names[i]
-		preview.queue_redraw()
-		art_changed.emit())
-	backs.add_child(back_pick)
-	backs.add_child(preview)
-	_row(grid, tr("Card back"), backs)
 
 	var speed := HSlider.new()
 	speed.name = "AnimSpeed"
@@ -175,15 +143,53 @@ func _row(grid: GridContainer, text: String, control: Control) -> void:
 	grid.add_child(control)
 
 
-## Shows a back large beside the rect it was hovered in (at its right, else at its left), kept on screen.
-func _show_back(large: CardBacks.Preview, back_name: String, by: Rect2) -> void:
-	large.back = back_name
-	large.size = large.custom_minimum_size
-	var screen := get_viewport_rect().size
-	var x := by.end.x + 12 if by.end.x + 12 + large.size.x <= screen.x else by.position.x - 12 - large.size.x
-	large.position = Vector2(x, by.get_center().y - large.size.y / 2).clamp(Vector2.ZERO, screen - large.size)
-	large.show()
-	large.queue_redraw()
+## The looks (Looks): the card back as a picture (its name on hover; a click opens the grid of backs) and, when this
+## device has hero skins, each class's hero portrait (a click: the grid of that hero's).
+func _looks() -> VBoxContainer:
+	var col := VBoxContainer.new()
+	col.name = "Looks"
+	col.add_theme_constant_override("separation", 8)
+	col.add_child(Palette.label(tr("Card back"), 20))
+	var back := Looks.Swatch.new()
+	back.name = "CardBack"
+	back.custom_minimum_size = Vector2(120, 170)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	back.paint = func(ci: CanvasItem, r: Rect2, id: String): CardBacks.draw(ci, r, CardBacks.shown(id))
+	back.id = Looks.my_back(link)
+	back.tooltip_text = CardBacks.label(CardBacks.shown(back.id))
+	back.pressed.connect(func():
+		Looks.pick_back(self, CardBacks.shown(back.id)).picked.connect(func(id: String):
+			Looks.set_back(id, link)
+			back.id = id
+			back.tooltip_text = CardBacks.label(id)
+			back.queue_redraw()
+			art_changed.emit()))
+	col.add_child(back)
+	var heroes := Decks.classes().filter(func(c: String) -> bool: return not Looks.skins(Decks.hero(c)).is_empty())
+	if heroes.is_empty():
+		return col
+	col.add_child(Palette.label(tr("Hero portraits"), 20))
+	var grid := GridContainer.new()
+	grid.name = "Heroes"
+	grid.columns = 3
+	col.add_child(grid)
+	for cls: String in heroes:
+		var hero := Decks.hero(cls)
+		var h := Looks.Swatch.new()
+		h.name = "Hero" + cls
+		h.custom_minimum_size = Vector2(58, 62)
+		h.paint = func(ci: CanvasItem, r: Rect2, id: String): Art.paint_in(ci, r, Looks.skin_of(hero, id), "arch", "hero")
+		h.id = Looks.my_skin(cls, link)
+		h.tooltip_text = Looks.hero_name(Looks.skin_of(hero, h.id))
+		h.pressed.connect(func():
+			Looks.pick_hero(self, hero, Looks.skin_of(hero, h.id)).picked.connect(func(id: String):
+				var skin := "" if id == hero else id
+				Looks.set_skin(cls, skin, link)
+				h.id = skin
+				h.tooltip_text = Looks.hero_name(Looks.skin_of(hero, skin))
+				h.queue_redraw()))
+		grid.add_child(h)
+	return col
 
 
 func _store(key: String, value: Variant) -> void:

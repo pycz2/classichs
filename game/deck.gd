@@ -22,6 +22,9 @@ var _wild := false
 ## The servers it is kept on too: server url -> {id: the server's deck id, at: its time there
 ## when this copy last matched it} (DeckListView keeps them in sync).
 var servers := {}
+## The deck's own card back and hero art (Looks; "" = the player's: the account's on a server, else this device's).
+var card_back := ""
+var hero_skin := ""
 
 
 func card_class() -> String:
@@ -111,6 +114,9 @@ func to_dict() -> Dictionary:
 		d.erase("format")
 	if not servers.is_empty():
 		d["servers"] = servers.duplicate(true)
+	for k in ["card_back", "hero_skin"]:
+		if get(k) != "":
+			d[k] = get(k)
 	return d
 
 
@@ -136,6 +142,9 @@ static func from_dict(d: Variant) -> Deck:
 	deck.hero = d.hero
 	deck.arena = d.get("arena", false) == true
 	deck._wild = d.get("format") == "wild"  # (none: an old deck, its cards say which)
+	for k in ["card_back", "hero_skin"]:
+		if d.get(k) is String and d[k].length() <= 40:
+			deck.set(k, d[k])
 	var on = d.get("servers")
 	if on is Dictionary:
 		for url in on:

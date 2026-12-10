@@ -1523,5 +1523,9 @@
 "%d d ago": "vor %d T.",
 "Offline: they will read it when they log in": "Offline: liest es beim nächsten Anmelden",
 "Change picture": "Bild ändern",
-"Your picture": "Dein Bild"
+"Your picture": "Dein Bild",
+"Hero portraits": "Heldenporträts",
+"Hero portrait": "Heldenporträt",
+"Your usual one: %s": "Wie sonst: %s",
+"The deck's hero portrait and card back": "Heldenporträt und Kartenrücken des Decks"
 }

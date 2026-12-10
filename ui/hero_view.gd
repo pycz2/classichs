@@ -8,6 +8,8 @@ var e: GameView.Ent  # the live entity
 var g: GameView
 ## What the view shows: a copy taken by sync() (see MinionView.s).
 var s: GameView.Ent
+## The player's hero art (a hero skin, Looks; "" = none): shown while the hero is the one it is a skin of.
+var skin := ""
 
 
 static func make(ent: GameView.Ent, game: GameView) -> HeroView:
@@ -100,7 +102,7 @@ func _draw() -> void:
 			soft_glow(self, func(gr: float) -> PackedVector2Array: return Art.outline("arch", r.grow(1.0 + gr * 1.3)), gl)
 	draw_colored_polygon(Art.outline("arch", r.grow(5)), Frames.GOLD.darkened(0.3))
 	draw_colored_polygon(Art.outline("arch", r.grow(2)), Palette.of_class(cls).darkened(0.3))
-	Art.paint_in(self, r, s.card_id, "arch", "hero")
+	Art.paint_in(self, r, Looks.skin_of(s.card_id, skin), "arch", "hero")
 	Tactile.light(self, outline, r)
 	Frames.ring(self, outline, Frames.GOLD, 3)
 	if not Tactile.fx():  # Reduced effects: the looks drawn still (else Wards' shaders)

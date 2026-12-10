@@ -54,10 +54,15 @@ static func label(back: String) -> String:
 
 ## The back in use: the active pack's own ("pack"), else the one in the settings.
 static func current() -> String:
+	return shown(str(Settings.data.get("card_back", DEFAULT)))
+
+
+## The back shown for a player's choice: the active pack's own ("pack"), else the choice when this version offers it,
+## else the default (an expansion's out of its versions, one this client does not have, "").
+static func shown(back: String) -> String:
 	if pack_texture():
 		return "pack"
-	var back := str(Settings.data.get("card_back", DEFAULT))
-	return back if NAMES.has(back) or era_backs().has(back) else DEFAULT  # (an expansion's out of its versions: not)
+	return back if NAMES.has(back) or era_backs().has(back) else DEFAULT
 
 
 ## The active pack's own card back picture (null when it has none).

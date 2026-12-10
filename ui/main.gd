@@ -143,6 +143,7 @@ func show_menu(play := false) -> void:
 func show_settings() -> SettingsView:
 	var s := SettingsView.new()
 	var in_game := not Packs.shell
+	s.link = server_link if mode == "server" and server_link and server_link.logged_in() else null  # (the account's looks)
 	s.back.connect(show_game_menu if in_game else show_menu)
 	if in_game:
 		s.debug.connect(show_debug_table)
@@ -340,7 +341,7 @@ func show_training_setup() -> void:
 	t.back.connect(show_game_menu.bind("single"))
 	t.edit_decks.connect(show_collection.bind(show_training_setup))
 	t.start.connect(func(deck: Deck, bot: String):
-		var req := {"decks": [{"hero": deck.hero, "cards": Array(deck.cards)},
+		var req := {"decks": [{"hero": deck.hero, "cards": Array(deck.cards), "looks": Looks.of_deck(deck)},
 			{"hero": Decks.hero(bot), "cards": Decks.basic(bot, t.format)}], "seed": randi()}
 		if t.format != "":
 			req.format = t.format  # (Standard: the engine checks the decks and makes only Standard cards)

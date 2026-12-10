@@ -289,8 +289,11 @@ func watch(msg: Dictionary) -> ServerSession:
 	var name_of := func(p: int) -> String: return str(names[p]) if names is Array and names.size() == 2 else ""
 	var ranks = msg.get("ranks", [])  # (a ranked game's, by seat)
 	var rank_of := func(p: int): return ranks[p] if ranks is Array and ranks.size() == 2 else null
+	var looks = msg.get("looks", [])  # (by seat)
+	var looks_of := func(p: int): return looks[p] if looks is Array and looks.size() == 2 else null
 	s.setup(self, {"game": msg.get("game", ""), "mode": msg.get("mode", "casual"), "you": seat, "pack": msg.get("pack", ""),
-		"rank": rank_of.call(seat), "opponent": {"user": name_of.call(1 - seat), "rank": rank_of.call(1 - seat)}}, name_of.call(seat), null)
+		"rank": rank_of.call(seat), "looks": looks_of.call(seat), "board": msg.get("board"),
+		"opponent": {"user": name_of.call(1 - seat), "rank": rank_of.call(1 - seat), "looks": looks_of.call(1 - seat)}}, name_of.call(seat), null)
 	s.full = msg.get("full", false) == true
 	s.started_ms = Time.get_ticks_msec() - int(float(msg.get("elapsed", 0)) * 1000.0)
 	for x in _games.values():  # the server shows one game per spectator: an older one is over

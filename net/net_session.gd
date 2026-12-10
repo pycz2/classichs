@@ -37,6 +37,11 @@ var remote_name := ""
 ## The players' pictures (Avatar.LIST): mine from the Profile, the opponent's from his hello ("": an older game's).
 var player_avatar := ""
 var remote_avatar := ""
+## The players' looks ({back, hero}: Looks.of_deck; the opponent's from his hello, {} = an older game's) and the
+## board both tables show (the game's seed: Packs.board).
+var player_looks := {}
+var remote_looks := {}
+var board := -1
 var match_: Match
 ## The pack this side plays: the active one at setup (a guest may switch to the host's).
 var pack: Pack
@@ -71,6 +76,7 @@ func setup(t: Transport, is_host: bool, p_name: String, d: Deck) -> void:
 	player_name = Profile.clean(p_name)
 	player_avatar = Profile.load_avatar()
 	deck = d
+	player_looks = Looks.of_deck(d)
 	pack = Packs.active()
 	t.opened.connect(say_hello)
 	t.received.connect(_on_message)
@@ -83,7 +89,7 @@ func local_player() -> int:
 
 func say_hello() -> void:
 	transport.send({"t": "hello", "protocol": PROTOCOL, "version": version, "data": Rules.data_hash(pack),
-		"name": player_name, "avatar": player_avatar, "hero": deck.hero, "cards": deck.cards, "pack": pack_info(pack)})
+		"name": player_name, "avatar": player_avatar, "looks": player_looks, "hero": deck.hero, "cards": deck.cards, "pack": pack_info(pack)})
 
 
 ## What a hello says about a pack.
@@ -219,6 +225,8 @@ func _on_hello(msg: Dictionary) -> void:
 	_remote = msg
 	remote_name = Profile.clean(str(msg.get("name", "")))
 	remote_avatar = str(msg.avatar) if Avatar.valid(msg.get("avatar")) else ""
+	var lk = msg.get("looks")
+	remote_looks = {"back": str(lk.get("back", "")).left(40), "hero": str(lk.get("hero", "")).left(40)} if lk is Dictionary else {}
 	if host:
 		var seed := seed_override if seed_override >= 0 else randi()
 		transport.send({"t": "start", "seed": seed, "decks": [[deck.hero, deck.cards], [d.hero, d.cards]]})
@@ -370,6 +378,7 @@ static func _engine_deck(hero: String, cards: Array, is_arena: bool) -> Dictiona
 
 
 func _begin(decks: Array, seed: int) -> void:
+	board = seed
 	match_ = Match.new()
 	var why := match_.setup({"decks": decks, "seed": seed}, [false, false])
 	if why != "":

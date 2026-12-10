@@ -8,6 +8,8 @@ const SET_MARK := Color(0.42, 0.29, 0.12, 0.2)
 
 var card_id := ""
 var face_up := true
+## The back it shows face down (CardBacks; "" = the player's own): its owner's in a match (Looks).
+var back := ""
 var cost := -1
 var attack := -1
 var health := -1
@@ -359,7 +361,7 @@ func _draw_card() -> void:
 	var k := size.x / SIZE.x
 	var r := Rect2(Vector2.ZERO, size)
 	if not face_up or card_id == "":
-		DeckPile.draw_back(self, r)
+		DeckPile.draw_back(self, r, back)
 		return
 	var c := CardDb.card(card_id)
 	var type: String = c.get("type", "MINION")

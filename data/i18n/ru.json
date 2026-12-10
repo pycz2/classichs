@@ -1523,5 +1523,9 @@
 "%d d ago": "%d дн назад",
 "Offline: they will read it when they log in": "Не в сети: прочитает, когда зайдёт",
 "Change picture": "Сменить картинку",
-"Your picture": "Ваша картинка"
+"Your picture": "Ваша картинка",
+"Hero portraits": "Портреты героев",
+"Hero portrait": "Портрет героя",
+"Your usual one: %s": "Как обычно: %s",
+"The deck's hero portrait and card back": "Портрет героя и рубашка колоды"
 }

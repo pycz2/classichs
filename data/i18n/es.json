@@ -1523,5 +1523,9 @@
 "%d d ago": "hace %d d",
 "Offline: they will read it when they log in": "Desconectado: lo leerá al entrar",
 "Change picture": "Cambiar imagen",
-"Your picture": "Tu imagen"
+"Your picture": "Tu imagen",
+"Hero portraits": "Retratos de héroes",
+"Hero portrait": "Retrato del héroe",
+"Your usual one: %s": "El de siempre: %s",
+"The deck's hero portrait and card back": "Retrato del héroe y reverso del mazo"
 }

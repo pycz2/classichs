@@ -39,6 +39,8 @@ var _panel := Panel.new()
 ## A game with Standard and Wild: the open deck's format button, and the vines around its header (a Wild deck).
 var _format_b: Button
 var _vines: Control
+## The open deck's looks (its card back; a click chooses its hero portrait and back: Looks).
+var _looks_b := Looks.Swatch.new()
 ## A game played through a server: the decks are this connection's (DeckStore.link; null = this device's).
 var link: ServerLink = DeckStore.link
 ## Decks whose first deck_save is on the way, by the ref it carries.
@@ -124,6 +126,16 @@ func _ready() -> void:
 		_format_b.position = inner.position + Vector2(inner.size.x - 40, 0)
 		_format_b.pressed.connect(func(): _confirm_format(editing))
 		_edit_box.add_child(_format_b)
+	_name_edit.size.x -= 40
+	_looks_b.name = "DeckLooks"
+	_looks_b.position = _name_edit.position + Vector2(_name_edit.size.x + 6, 0)
+	_looks_b.size = Vector2(30, 40)
+	_looks_b.paint = func(ci: CanvasItem, r: Rect2, _id: String):
+		if editing:
+			CardBacks.draw(ci, r, CardBacks.shown(Looks.of_deck(editing, link).back))
+	_looks_b.tooltip_text = tr("The deck's hero portrait and card back")
+	_looks_b.pressed.connect(choose_looks)
+	_edit_box.add_child(_looks_b)
 	_bar.position = inner.position + Vector2(0, 48)
 	_bar.size = Vector2(inner.size.x, 26)
 	_edit_box.add_child(_bar)
@@ -287,6 +299,7 @@ func _refresh_deck() -> void:
 		var b := DeckTiles.DeckTile.new(id, pair[1])
 		b.pressed.connect(func(): remove_card(id))
 		_deck_list.add_child(b)
+	_looks_b.queue_redraw()
 	var n := editing.cards.size()
 	_count.text = "%d / %d" % [n, editing.goal()]
 	_curve.counts = ManaCurve.of(editing.cards)
@@ -384,7 +397,8 @@ func server_id(d: Deck) -> int:
 
 ## Sends the deck to the server (an update by its id, or a new one with a ref).
 func _push(d: Deck) -> void:
-	var msg := {"t": "deck_save", "deck": {"name": d.name, "hero": d.hero, "cards": Array(d.cards), "format": d.format}}
+	var msg := {"t": "deck_save", "deck": {"name": d.name, "hero": d.hero, "cards": Array(d.cards), "format": d.format,
+		"card_back": d.card_back, "hero_skin": d.hero_skin}}
 	if server_id(d) > 0:
 		msg["id"] = server_id(d)
 	elif _pending.values().has(d):
@@ -397,7 +411,8 @@ func _push(d: Deck) -> void:
 
 
 static func _same(d: Deck, sd: Dictionary) -> bool:
-	return JSON.stringify([d.name, d.hero, d.cards, d.format]) == JSON.stringify([sd.get("name"), sd.get("hero"), sd.get("cards"), sd.get("format", d.format)])
+	return JSON.stringify([d.name, d.hero, d.cards, d.format, d.card_back, d.hero_skin]) == JSON.stringify([sd.get("name"), sd.get("hero"),
+		sd.get("cards"), sd.get("format", d.format), sd.get("card_back", d.card_back), sd.get("hero_skin", d.hero_skin)])
 
 
 func _on_server(msg: Dictionary) -> void:
@@ -535,6 +550,50 @@ func _popup(title: String) -> VBoxContainer:
 	box.add_child(head)
 	add_child(_overlay)
 	return box
+
+
+## The open deck's own hero portrait and card back (Looks): each a picture, a click opens its grid; the first choice
+## of a grid is the player's usual one (the deck has none of its own).
+func choose_looks() -> void:
+	var d := editing
+	if d == null:
+		return
+	var box := _popup(tr("The deck's hero portrait and card back"))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 24)
+	box.add_child(row)
+	var hero := Looks.Swatch.new()
+	hero.name = "DeckHero"
+	hero.custom_minimum_size = Vector2(120, 130)
+	hero.paint = func(ci: CanvasItem, r: Rect2, _id: String): Art.paint_in(ci, r, Looks.skin_of(d.hero, Looks.of_deck(d, link).hero), "arch", "hero")
+	var back := Looks.Swatch.new()
+	back.name = "DeckBack"
+	back.custom_minimum_size = Vector2(92, 130)
+	back.paint = func(ci: CanvasItem, r: Rect2, _id: String): CardBacks.draw(ci, r, CardBacks.shown(Looks.of_deck(d, link).back))
+	var names := func():
+		hero.tooltip_text = Looks.hero_name(Looks.skin_of(d.hero, Looks.of_deck(d, link).hero))
+		back.tooltip_text = CardBacks.label(CardBacks.shown(Looks.of_deck(d, link).back))
+		for x in [hero, back, _looks_b]:
+			x.queue_redraw()
+	names.call()
+	hero.pressed.connect(func():
+		var usual := Looks.skin_of(d.hero, Looks.my_skin(d.card_class(), link))
+		Looks.pick_hero(self, d.hero, d.hero_skin, usual).picked.connect(func(id: String):
+			d.hero_skin = id
+			_save(d)
+			names.call()))
+	back.pressed.connect(func():
+		Looks.pick_back(self, d.card_back, CardBacks.shown(Looks.my_back(link))).picked.connect(func(id: String):
+			d.card_back = id
+			_save(d)
+			names.call()))
+	row.add_child(hero)
+	row.add_child(back)
+	var ok := Palette.button(tr("Done"), "LooksDone")
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_END
+	ok.pressed.connect(_close)
+	box.add_child(ok)
 
 
 func _choose_hero() -> void:
