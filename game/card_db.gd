@@ -58,7 +58,7 @@ static func begin(p: Pack) -> void:
 	assert(_other == null, "CardDb.begin twice")
 	_was = _state()
 	_other = p
-	_set_state(_others.get(p, [{}, {}, null, {}, {}, {}, {}, {}, []]))
+	_set_state(_others.get(p, [{}, {}, null, {}, {}, {}, {}, []]))
 
 
 static func end() -> void:
@@ -73,19 +73,18 @@ static func forget(p: Pack) -> void:
 
 
 static func _state() -> Array:
-	return [_cards, _by_dbf, _related, CardLayout._data, CardLayout._fitted, Art._textures, Art._framing, Art._designs, Art._sets]
+	return [_cards, _by_dbf, _related, CardLayout._fitted, Art._textures, Art._framing, Art._designs, Art._sets]
 
 
 static func _set_state(s: Array) -> void:
 	_cards = s[0]
 	_by_dbf = s[1]
 	_related = s[2]
-	CardLayout._data = s[3]
-	CardLayout._fitted = s[4]
-	Art._textures = s[5]
-	Art._framing = s[6]
-	Art._designs = s[7]
-	Art._sets = s[8]
+	CardLayout._fitted = s[3]
+	Art._textures = s[4]
+	Art._framing = s[5]
+	Art._designs = s[6]
+	Art._sets = s[7]
 
 
 static func _ensure_loaded() -> void:

@@ -25,7 +25,7 @@ pack `packs/<s>/`, built on the previous one. Do the items in order; the next se
 - [ ] The built pack shows those texts: a base pack's own `locales/<lang>.json` `cards` (Classic's hand-set 2014 texts)
       win over `cards.texts.json`, so restate the ones that differ in `packs/<s>/locales/<lang>.json` `cards`
       (`tools/test_pack.py` lists them: `release_text_gaps("<s>")`, checked for every set in `RELEASE_BUILDS`).
-- [ ] `packs/<s>/recipe.json`: `"base": "../<previous>"`, `"root": "../.."`, `"skip": ["layout"]` (as Naxxramas; the
+- [ ] `packs/<s>/recipe.json`: `"base": "../<previous>"`, `"root": "../.."` (as Naxxramas; the
       base's pictures stay: a pack stands alone),
       `"bundle_in_client": false`, one step `{"do": "hsjson", "from": ["data/<s>_cards.json"], "patch": ["cards.patch.json"], "texts": ["packs/<s>/cards.texts.json"]}`.
 - [ ] `manifest.json` (id `<s>-<year>`, names and description in 8 languages, the base's `art_sets`, `set_marks` for every set

@@ -992,7 +992,6 @@
 "hint %s has no rule in tutorial.json hints": "у подсказки %s нет правила в hints файла tutorial.json",
 "hints.%s: keyword %s is not in rules.json mechanics": "hints.%s: ключевого слова %s нет в mechanics файла rules.json",
 "illegal deck: %s": "колода не по правилам: %s",
-"layout of %d unknown cards": "раскладка неизвестных карт: %d",
 "mechanic %s has no name or tip": "у механики %s нет названия или подсказки",
 "mechanic %s maps to %s, not an engine keyword (docs/packs/schema/keywords.json)": "механика %s указывает на %s, а это не ключевое слово движка (docs/packs/schema/keywords.json)",
 "missions/ without tutorial.json: the game shows no tutorial": "missions/ без tutorial.json: обучения в игре не будет",

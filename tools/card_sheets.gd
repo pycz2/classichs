@@ -3,28 +3,20 @@ extends SceneTree
 ## part of each card (name, text, gems) with the boxes outlined, 24 to a sheet.
 ## Needs a window (no --headless).
 ## Usage: godot --path . --script res://tools/card_sheets.gd -- <lang> <out dir> [--pack <file>] [--longest N]
-##   [--compare N] [--hand] [card ids...]
+##   [card ids...]
 ## --pack: that .cardpack's cards; --longest: its N longest texts, each listed with the layout it gets and its
-## problems at the hand's and the big view's scale (CardLayout.problems); --hand: the pack's hand-set layouts
-## (CardLayout.auto off). --compare: the N tightest cards (the smallest fitted text, then name, at the big card's
-## scale) each as its own picture <lang>_<id>.png: its hand-set layout on the left, the fitted one on the right, at the
-## big card's scale above and the hand's below; and <lang>.json: [{id, name, hand, auto: {text, name} at both scales}].
+## problems at the hand's and the big view's scale (CardLayout.problems).
 ## Its own user dir (classichs-tools/card_sheets) keeps the player's files untouched.
 
 const K := 1.6
 const COLS := 6
 const ROWS := 4
 const CELL := Vector2(208, 172)
-## --compare: the big card's scale and the hand's; each card's picture.
-const BIG := 1.9
-const SMALL := 1.0
-const PAIR := Vector2(2 * 120 * BIG + 30, 90 * BIG + 90 * SMALL + 30)
 
 var lang := "en"
 var out := ""
 var ids: Array = []
 var sheet := 0
-var compare := false
 var _wait := 0
 
 
@@ -39,7 +31,6 @@ func _initialize() -> void:
 	lang = args[0]
 	out = args[1]
 	var longest := 0
-	var tightest := 0
 	var i := 2
 	while i < args.size():
 		match args[i]:
@@ -49,12 +40,6 @@ func _initialize() -> void:
 			"--longest":
 				longest = int(args[i + 1])
 				i += 1
-			"--compare":
-				tightest = int(args[i + 1])
-				compare = true
-				i += 1
-			"--hand":
-				CardLayout.auto = false
 			_:
 				ids.append(args[i])
 		i += 1
@@ -69,36 +54,9 @@ func _initialize() -> void:
 			print("%s %d %s %s %s" % [id, CardText.text(id, loc).length(), CardLayout.at(id, lang),
 				CardLayout.problems(id, lang, 1.0), CardLayout.problems(id, lang, 1.9)])
 	DirAccess.make_dir_recursive_absolute(out)
-	if compare:
-		_pick(tightest)
-		root.size = Vector2i(PAIR)
-	else:
-		root.size = Vector2i(int(CELL.x * COLS), int(CELL.y * ROWS))
+	root.size = Vector2i(int(CELL.x * COLS), int(CELL.y * ROWS))
 	root.content_scale_factor = 1.0
 	_fill()
-
-
-## The n cards whose fitted text (then name) comes out smallest, and what each gets both ways (<lang>.json).
-func _pick(n: int) -> void:
-	var size := func(id: String) -> Array:
-		var e := CardLayout.at(id, lang, BIG)
-		return [int(e.text), int(e.name), -CardText.text(id, CardText.hs_locale(lang)).length()]
-	ids = ids.filter(func(id): return CardText.text(id, CardText.hs_locale(lang)) != "" or CardText.name(id, CardText.hs_locale(lang)).length() > 16)
-	ids.sort_custom(func(a, b): return size.call(a) < size.call(b))
-	ids = ids.slice(0, n)
-	var info := []
-	for id in ids:
-		var row := {"id": id, "name": CardText.name(id, CardText.hs_locale(lang)), "text": CardText.text(id, CardText.hs_locale(lang))}
-		for way in [["hand", false], ["auto", true]]:
-			CardLayout.auto = way[1]
-			row[way[0]] = {}
-			for k in [BIG, SMALL]:
-				var e := CardLayout.at(id, lang, k)
-				row[way[0]][str(k)] = {"text": int(e.text), "name": int(e.name), "problems": CardLayout.problems(id, lang, k)}
-		info.append(row)
-	CardLayout.auto = true
-	var f := FileAccess.open("%s/%s.json" % [out, lang], FileAccess.WRITE)
-	f.store_string(JSON.stringify(info, "\t"))
 
 
 func _fill() -> void:
@@ -108,13 +66,6 @@ func _fill() -> void:
 	bg.color = Color("2b2118")
 	bg.size = Vector2(root.size)
 	root.add_child(bg)
-	if compare:
-		for side in 2:  # the hand-set layout, the fitted one
-			for row in 2:  # the big card, the hand's
-				var k := BIG if row == 0 else SMALL
-				var x := 10 + side * (120 * BIG + 10) + (0.0 if row == 0 else (120 * BIG - 120 * SMALL) / 2.0)
-				_card(ids[sheet], Vector2(x, 10 + row * (90 * BIG + 10)), k, side == 1)
-		return
 	for i in COLS * ROWS:
 		var n := sheet * COLS * ROWS + i
 		if n >= ids.size():
@@ -125,22 +76,21 @@ func _fill() -> void:
 		label.position = at + Vector2(6, 0)
 		label.add_theme_font_size_override("font_size", 13)
 		root.add_child(label)
-		_card(ids[n], at + Vector2(8, 20), K, CardLayout.auto)
+		_card(ids[n], at + Vector2(8, 20))
 
 
-## The card from its name banner down, at scale k, its hand-set layout or the fitted one (auto).
-func _card(id: String, at: Vector2, k: float, auto: bool) -> void:
+## The card from its name banner down.
+func _card(id: String, at: Vector2) -> void:
 	var clip := Control.new()
 	clip.clip_contents = true
 	clip.position = at
-	clip.size = Vector2(CardView.SIZE.x * k, 90 * k)
+	clip.size = Vector2(CardView.SIZE.x * K, 90 * K)
 	root.add_child(clip)
-	var cv := CardView.make(id, k)
+	var cv := CardView.make(id, K)
 	cv.locale = lang
-	cv.show_boxes = not compare
-	cv.position = Vector2(0, -80 * k)
+	cv.show_boxes = true
+	cv.position = Vector2(0, -80 * K)
 	clip.add_child(cv)
-	cv.draw.connect(func(): CardLayout.auto = auto)  # (each draws its own way)
 
 
 func _process(_d: float) -> bool:
@@ -148,18 +98,10 @@ func _process(_d: float) -> bool:
 	if _wait < 4:
 		return false
 	_wait = 0
-	var shot := root.get_texture().get_image()
-	if compare:
-		shot.get_region(Rect2i(Vector2i.ZERO, Vector2i(PAIR))).save_png("%s/%s_%s.png" % [out, lang, ids[sheet]])
-		sheet += 1
-		if sheet >= ids.size():
-			quit()
-			return true
-	else:
-		shot.save_png("%s/%s_%02d.png" % [out, lang, sheet])
-		sheet += 1
-		if sheet * COLS * ROWS >= ids.size():
-			quit()
-			return true
+	root.get_texture().get_image().save_png("%s/%s_%02d.png" % [out, lang, sheet])
+	sheet += 1
+	if sheet * COLS * ROWS >= ids.size():
+		quit()
+		return true
 	_fill()
 	return false

@@ -8,7 +8,7 @@ them and fills them with content. Decisions: `docs/superpowers/plans/2026-10-16-
 (D6–D9, D16–D19).
 
 Related pages: [rules.md](rules.md) (`rules.json`), [cards.md](cards.md)
-(`cards.json`, locales, layout), [fx.md](fx.md) (visual effects), [lua.md](lua.md)
+(`cards.json`, locales), [fx.md](fx.md) (visual effects), [lua.md](lua.md)
 (the Lua subset of card scripts), [api.md](api.md) (the engine API and hooks of card scripts);
 §11 below: the interface theme (`ui/theme.json`); §12: the tutorial (`tutorial.json`) and scene effects; §13: a pack
 with versions; §14: media extension packs (a game's pictures, sounds and music in packs of their own). Machine-readable: [schema/](schema/) (JSON Schemas,
@@ -25,7 +25,7 @@ rules.json               limits, start, bot, fatigue, timers, classes, races, ra
 cards.json               every card: stats, keywords, champion powers, script references, fx
 scripts/*.lua            card logic (api.md); any depth below scripts/; scripts/README.md allowed
 locales/<lang>.json      every player-facing text in one language (cards, mechanics, classes, ranks, missions, voice…)
-layout/<lang>.json       optional: hand-tuned card text layout
+layout/<lang>.json       ignored: an older pack's hand-tuned card text layout (§6)
 art/<set>/<card id>.jpg|png|webp     one folder per art set
 art/<set>/framing.json               optional: where each picture sits in its card's window (§7)
 sounds/<set>/<name>.opus|ogg|wav|mp3 one folder per sound set (+ .md credits)
@@ -255,7 +255,7 @@ All in `rules.json` ([rules.md](rules.md)); their player names in
   `no_rarity_tier`.
 - `sets`: every `set` a card may name. Which sets are playable is per mode.
 
-## 6. Locales and layout
+## 6. Locales
 
 `locales/<lang>.json` holds every text a player sees ([cards.md](cards.md) §2):
 `cards` (`name`, `text`), `mechanics` (`name`, `tip`), `classes`, `races`,
@@ -266,9 +266,8 @@ All in `rules.json` ([rules.md](rules.md)); their player names in
 strings). Lookup: the player's language → `default_locale` → the id.
 Every card must have a name in the default locale.
 
-`layout/<lang>.json` (optional) is the hand-tuned text layout the Classic client
-already has: card id → `{name: font size, text: font size, lines: [rich lines],
-valign: "top", dy}`. Without it the client lays text out itself.
+The client lays every card's text out itself. `layout/<lang>.json`, the
+hand-tuned text layout of packs up to 0.79, is allowed and ignored.
 
 ## 7. Art, sounds, music, voice
 
@@ -420,13 +419,13 @@ A pack source is a folder with the pack's own files (`manifest.json`,
 **A pack built on another** (Naxxramas on Classic, GvG on Naxxramas, … to any depth): `recipe.json` names its
 `base`, the base pack's source folder relative to this one. The build then runs every step of the base's recipe
 (and of its base, recursively), except the base's `copy` steps whose `to` matches a glob of `skip`
-(Naxxramas skips Classic's `layout`; the pictures stay: a pack stands alone). The pack's own `hsjson` step adds to the
+(the pictures stay unless skipped: a pack stands alone). The pack's own `hsjson` step adds to the
 base's one: its `from` data, its `patch` and its `texts` come after the base's, in order (a later patch wins for a
 field it names); its other steps follow the base's. The base's own files `scripts/**/*.lua`, `ui/fonts/*`, the
 pictures of its own cards (`art/<set>/*`: Naxxramas's) and its set marks (`ui/set_*.png`) and
 its own texts (the sections `classes`, `races`, `rarities`, `mechanics`, `ranks`, `cards`, `sets` of its
 `locales/<lang>.json`) come along under the pack's own (the pack's file or text wins, then the nearer base's). So a
-new set needs only its folder: `recipe.json` (`base`, `skip`, one `hsjson` step with its data from
+new set needs only its folder: `recipe.json` (`base`, one `hsjson` step with its data from
 `tools/extract_cards.py --set <name>` and its `*.texts.json` of the release day), `cards.patch.json`, `scripts/`,
 `decks/`, `locales/` (its sets' names, its texts), `manifest.json`, `rules.json`, `ui/` (its backgrounds:
 `tools/pack_backgrounds.py`). Example: packs/naxx/recipe.json.

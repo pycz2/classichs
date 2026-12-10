@@ -73,7 +73,7 @@ class CanonicalJson(unittest.TestCase):
 
 
 class Hashes(unittest.TestCase):
-    def test_rules_hash_ignores_layout_and_looks(self):
+    def test_rules_hash_ignores_texts_and_looks(self):
         a = as_files(tiny())
         b = dict(a)
         b["rules.json"] = json.dumps(tiny()["rules.json"], indent=4, sort_keys=True).encode()  # same rules, other spacing
@@ -106,6 +106,10 @@ class Check(unittest.TestCase):
     def test_tiny_is_fine(self):
         r = pack.check_files(as_files(tiny()))
         self.assertEqual(r.errors, [])
+
+    def test_an_old_packs_layout_is_still_allowed(self):
+        files = {**as_files(tiny()), "layout/en.json": b'{"X": {"text": 9, "name": 10, "lines": ["x"]}}'}  # (read by nothing)
+        self.assertEqual(pack.check_files(files).errors, [])
 
     def test_bad_paths(self):
         for p in ["../evil.json", "/abs.json", "art/x/.hidden.png", "art/a.png", "foo/bar.json", "scripts/x.exe", "a\\b.json"]:
@@ -591,7 +595,6 @@ class Chain(unittest.TestCase):
         self.assertEqual(len(hs), 1)
         self.assertEqual([Path(f).name for f in hs[0]["patch"]], ["cards.patch.json", "cards.patch.json"])
         self.assertEqual([Path(f).parent.name for f in hs[0]["patch"]], ["classic", "naxx"])
-        self.assertFalse([s for _, s in steps if s.get("to") == "layout"])
         files, r = pack.build(pack.REPO / "packs/naxx")
         self.assertEqual(r.errors, [])
         self.assertIn("scripts/naxx.lua", files)
@@ -1135,8 +1138,7 @@ class Versions(unittest.TestCase):
                                          {"id": "B", "type": "MINION", "class": "GREY", "cost": 1}]),
               "rules.json": pack.pretty({"limits": {}}),
               "locales/en.json": pack.pretty({"cards": {"A": {"name": "A", "text": "old"}, "B": {"name": "B"}}}),
-              "locales/ru.json": pack.pretty({"cards": {"A": {"name": "А"}}}),
-              "layout/en.json": pack.pretty({"A": {"lines": ["old"]}, "B": {"lines": ["b"]}})}
+              "locales/ru.json": pack.pretty({"cards": {"A": {"name": "А"}}})}
         patch = {"cards": {"A": {"cost": 5, "mechanics": [], "spellDamage": 1, "text": {"enUS": "new", "ruRU": "новый"}}},
                  "remove": ["B"], "add": [{"id": "N", "type": "HERO_POWER", "cardClass": "RED", "cost": 2,
                                           "name": {"enUS": "New", "ruRU": "Новая"}, "flavor": "x"}],
@@ -1149,7 +1151,6 @@ class Versions(unittest.TestCase):
         en, ru = json.loads(out["locales/en.json"]), json.loads(out["locales/ru.json"])
         self.assertEqual((en["cards"]["A"]["text"], ru["cards"]["A"]["text"], ru["cards"]["N"]["name"]), ("new", "новый", "Новая"))
         self.assertNotIn("B", en["cards"])
-        self.assertEqual(json.loads(out["layout/en.json"]), {})  # A's text changed, B is gone
         self.assertEqual(json.loads(out["rules.json"])["behaviour"], {"lifesteal_one_heal": True})
         with self.assertRaisesRegex(pack.PackError, "ruRU"):  # a text in every language of the pack
             pack.apply_version_patch(dict(vf), {"cards": {"A": {"text": {"enUS": "x"}}}}, "p")
@@ -1697,10 +1698,6 @@ class Eras(unittest.TestCase):
         self.assertEqual(self.card("5314", "VAN_HERO_03bp")[1]["en"]["text"], "<b>Hero Power</b>\nEquip a 1/2 Dagger.")
         self.assertEqual(self.card("4944", "HERO_01")[1]["pl"]["name"], "Garrosz Piekłorycz")
         self.assertEqual(self.card("5314", "HERO_01")[1]["pl"]["name"], "Garosz Piekłorycz")
-        # a card whose text changed loses its hand-tuned layout; Unleash the Hounds (cost only) keeps it
-        lay = json.loads(pack.version_view(self.files, "4944")["layout/en.json"])
-        self.assertNotIn("VAN_HERO_03bp", lay)
-        self.assertIn("VAN_EX1_538", lay)
 
     def test_5314_is_the_classic_pack(self):
         # with Swipe and Explosive Shot of before 9166 (test_8311_…)

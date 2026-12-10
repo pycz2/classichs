@@ -1,5 +1,5 @@
 extends TestCase
-## The client fits every card's name, text and tribe itself (CardLayout.at, CardLayout.auto): at the card's size the
+## The client fits every card's name, text and tribe itself (CardLayout.at): at the card's size the
 ## biggest sizes that fit the frame's boxes, the lines evened out, cached. Every card of every pack and every version,
 ## in each of the 8 languages, at the hand's scale and the big card's: nothing sticks out or runs into a gem, no text
 ## below the readable minimum, and each size the biggest that fits (one step bigger would not).
@@ -12,14 +12,7 @@ const ICE_BLOCK := "VAN_EX1_295"
 static var _views: Array = []  # every pack, a pack with versions as each of its versions
 
 
-func _auto(on: bool) -> bool:
-	var was := CardLayout.auto
-	CardLayout.auto = on
-	return was
-
-
 func test_a_short_text_gets_the_biggest_size_and_a_long_one_the_biggest_that_fits() -> void:
-	var was := _auto(true)
 	for k: float in SCALES:
 		var short := CardLayout.at(FIREBALL, "en", k)
 		eq(int(short.text), roundi(CardLayout.TEXT_MAX * k), "Fireball x%s: the biggest text size" % k)
@@ -29,16 +22,13 @@ func test_a_short_text_gets_the_biggest_size_and_a_long_one_the_biggest_that_fit
 		check(CardLayout.fits(ICE_BLOCK, "en", k, int(long.text)), "it fits at its size")
 		check(not CardLayout.fits(ICE_BLOCK, "en", k, int(long.text) + 1), "one step bigger does not")
 	check(int(CardLayout.at(ICE_BLOCK, "en", 1.9).text) > int(CardLayout.at(ICE_BLOCK, "en", 1.0).text), "a bigger card, bigger text")
-	_auto(was)
 
 
 func test_the_fitting_is_kept_per_card_language_and_size() -> void:
-	var was := _auto(true)
 	var a := CardLayout.at(ICE_BLOCK, "ru", 1.5)
 	check(is_same(a, CardLayout.at(ICE_BLOCK, "ru", 1.5)), "the same entry the second time")
 	check(not is_same(a, CardLayout.at(ICE_BLOCK, "ru", 1.9)), "another size, another entry")
 	check(is_same(CardLayout.paragraph(ICE_BLOCK, "ru", 1.5), CardLayout.paragraph(ICE_BLOCK, "ru", 1.5)), "its paragraph is kept too")
-	_auto(was)
 
 
 ## Its lines are evened out: no word alone on the last line when the same number of lines can share it.
@@ -69,17 +59,6 @@ func test_the_text_keeps_clear_of_the_rarity_gem() -> void:
 	eq(obs.size(), 1, "one gem: %s" % [obs])
 	check(obs[0][0].y > CardLayout.TEXT_BOX.position.y - obs[0][1], "it reaches into the text box")
 	eq(CardLayout.obstacles("VAN_CS2_182").size(), 3, "a minion: its stat gems and its rarity gem")
-
-
-func test_hand_set_layouts_are_used_when_auto_is_off() -> void:
-	var was := _auto(false)
-	var hand := CardLayout.of(ICE_BLOCK, "en")
-	var e := CardLayout.at(ICE_BLOCK, "en", 1.9)
-	eq(int(e.text), int(int(hand.text) * 1.9), "the hand-set size, scaled")
-	eq(e.lines, hand.lines, "its own lines")
-	_auto(true)
-	check(not is_same(e, CardLayout.at(ICE_BLOCK, "en", 1.9)), "the fitted one apart")
-	_auto(was)
 
 
 func test_every_face_fits_en() -> void:
@@ -128,7 +107,6 @@ func _every_view() -> Array:
 
 
 func _sweep(lang: String) -> void:
-	var was := _auto(true)
 	var views := _every_view()
 	check(views.size() >= 70, "every pack and version: %d" % views.size())
 	var loc := CardText.hs_locale(lang)
@@ -156,6 +134,5 @@ func _sweep(lang: String) -> void:
 				if not why.is_empty():
 					bad.append("%s %s %s x%s %s" % [v.id(), v.version_id, id, k, why])
 		CardDb.end()
-	_auto(was)
 	check(n > 1000, "%s: %d faces" % [lang, n])
 	eq(bad.slice(0, 10), [], "%s: %d of %d faces with problems" % [lang, bad.size(), n])
