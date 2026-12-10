@@ -14,9 +14,10 @@ const BUS := "Record"  # the microphone's bus: recorded, not heard
 var screen := PackedByteArray()  # the screenshot (PNG); empty: removed
 var game := ""  # the match it is sent from
 var link: ServerLink  # the connection it goes through (null or logged out: it waits)
-var voice: AudioStreamWAV  # the recording as recorded (any rate, mono or stereo)
+var voice: AudioStreamWAV  # the recording as recorded (16-bit, any rate, mono or stereo)
 var _recording := -1.0  # seconds recorded so far; -1: not recording
 var _mic: AudioStreamPlayer
+var _pcm := PackedByteArray()  # the recording so far: 16-bit mono at the mix rate
 var _player: AudioStreamPlayer
 var _text: TextEdit
 var _pic: TextureRect
@@ -73,7 +74,7 @@ static func context(game_id := "") -> Dictionary:
 
 
 ## A recording as the server takes it: a WAV, 16-bit PCM, mono, 16 kHz, at most 60 s (the channels
-## mixed, the rate changed by linear interpolation). The recording is 16-bit (AudioEffectRecord's).
+## mixed, the rate changed by linear interpolation). The recording is 16-bit (_take's).
 static func wav16k(s: AudioStreamWAV) -> PackedByteArray:
 	var w := Wav16k.new(s)
 	w.run(INF)
@@ -347,24 +348,32 @@ func _on_record() -> void:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(bus, BUS)
 		AudioServer.set_bus_mute(bus, true)  # (the player does not hear himself)
-		AudioServer.add_bus_effect(bus, AudioEffectRecord.new())
+		var cap := AudioEffectCapture.new()  # (read every frame: AudioEffectRecord needs threads, the browser's build has none)
+		cap.buffer_length = 2.0
+		AudioServer.add_bus_effect(bus, cap)
 	if _mic == null:
 		_mic = AudioStreamPlayer.new()
 		_mic.stream = AudioStreamMicrophone.new()  # (the browser asks for the microphone here)
+		_mic.playback_type = AudioServer.PLAYBACK_TYPE_STREAM  # (the browser's default, a Web Audio sample, plays no microphone)
 		_mic.bus = BUS
 		add_child(_mic)
+	(AudioServer.get_bus_effect(bus, 0) as AudioEffectCapture).clear_buffer()
+	_pcm = PackedByteArray()
 	_mic.play()
-	(AudioServer.get_bus_effect(bus, 0) as AudioEffectRecord).set_recording_active(true)
 	voice = null
 	_recording = 0.0
 	_refresh_voice()
 
 
 func _stop_recording() -> void:
-	var rec := AudioServer.get_bus_effect(AudioServer.get_bus_index(BUS), 0) as AudioEffectRecord
-	rec.set_recording_active(false)
-	voice = rec.get_recording()
+	_take()
 	_mic.stop()
+	voice = null
+	if not _pcm.is_empty():
+		voice = AudioStreamWAV.new()
+		voice.format = AudioStreamWAV.FORMAT_16_BITS
+		voice.mix_rate = int(AudioServer.get_mix_rate())
+		voice.data = _pcm
 	_recording = -1.0
 	_refresh_voice()
 
@@ -373,10 +382,22 @@ func _process(delta: float) -> void:
 	if _recording < 0.0:
 		return
 	_recording += delta
+	_take()
 	if _recording >= MAX_VOICE:
 		_stop_recording()
 	else:
 		_refresh_voice()
+
+
+## The microphone's frames captured since the last call (or the ones given) join the recording, mixed to mono.
+func _take(frames := PackedVector2Array()) -> void:
+	if frames.is_empty():
+		var cap := AudioServer.get_bus_effect(AudioServer.get_bus_index(BUS), 0) as AudioEffectCapture
+		frames = cap.get_buffer(cap.get_frames_available())
+	var at := _pcm.size()
+	_pcm.resize(at + frames.size() * 2)
+	for i in frames.size():
+		_pcm.encode_s16(at + i * 2, clampi(roundi((frames[i].x + frames[i].y) * 0.5 * 32767.0), -32768, 32767))
 
 
 func _exit_tree() -> void:

@@ -203,6 +203,39 @@ func test_a_long_recording_converts_fast() -> void:
 	check(Time.get_ticks_msec() - t < 2000, "converted in %d ms" % (Time.get_ticks_msec() - t))
 
 
+## (0.79 item 15: the browser plays a player's stream as a Web Audio sample by default, and a microphone cannot be
+## one: it never played, nothing was recorded.)
+func test_the_microphone_plays_as_a_stream_in_the_browser_too() -> void:
+	var v := ReportView.new()
+	root().add_child(v)
+	(v.find_child("Record", true, false) as Button).pressed.emit()
+	var mic: AudioStreamPlayer
+	for c in v.get_children():
+		if c is AudioStreamPlayer and c.stream is AudioStreamMicrophone:
+			mic = c
+	check(mic != null, "the microphone's player")
+	eq(mic.playback_type, AudioServer.PLAYBACK_TYPE_STREAM, "a stream, never a sample")
+	(v.find_child("Record", true, false) as Button).pressed.emit()
+	v.free()
+
+
+## (0.79 item 15: AudioEffectRecord moves its data on a worker thread, and the browser's build has none: it never
+## recorded. The microphone's bus has a capture now, read every frame.)
+func test_the_recording_is_read_from_the_microphones_bus_every_frame() -> void:
+	var v := ReportView.new()
+	root().add_child(v)
+	(v.find_child("Record", true, false) as Button).pressed.emit()
+	check(AudioServer.get_bus_effect(AudioServer.get_bus_index(ReportView.BUS), 0) is AudioEffectCapture, "a capture on the bus")
+	v._take(PackedVector2Array([Vector2(0.5, 0.5), Vector2(-1, -1), Vector2(1, 0), Vector2(2, 2)]))
+	(v.find_child("Record", true, false) as Button).pressed.emit()
+	check(v.voice != null, "a voice message")
+	eq([v.voice.format, v.voice.stereo, v.voice.mix_rate], [AudioStreamWAV.FORMAT_16_BITS, false, int(AudioServer.get_mix_rate())], "16-bit mono at the mix rate")
+	var d: PackedByteArray = v.voice.data
+	check(d.size() >= 8, "the frames taken")
+	eq([d.decode_s16(0), d.decode_s16(2), d.decode_s16(4), d.decode_s16(6)], [16384, -32767, 16384, 32767], "mixed to mono, clipped")
+	v.free()
+
+
 func test_a_voice_message_converts_over_frames_with_its_progress_then_goes() -> void:
 	_clear_queue()
 	var l := _link(true)
