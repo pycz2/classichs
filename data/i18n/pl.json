@@ -1526,5 +1526,6 @@
 "Your picture": "Twój obrazek",
 "%s is in %s: switch to it to play?": "%s gra w „%s”. Przełączyć się, aby zagrać?",
 "Mode: %s": "Tryb: %s",
-"A friendly game with %s: the mode": "Gra towarzyska z %s: tryb"
+"A friendly game with %s: the mode": "Gra towarzyska z %s: tryb",
+"You choose a deck of that version after the switch": "Talię tej wersji wybierzesz po przełączeniu"
 }

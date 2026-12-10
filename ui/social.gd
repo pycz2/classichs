@@ -619,31 +619,31 @@ func invite(user: String) -> void:
 	var dim := _dim("ModeDialog")
 	var p := Panel.new()
 	p.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame(Color(0.11, 0.075, 0.045, 0.96), 14, true)))
-	p.position = Vector2(440, 230)
-	p.size = Vector2(400, 230)
+	p.position = Vector2(400, 230)
+	p.size = Vector2(480, 230)
 	dim.add_child(p)
 	var q := Palette.label(tr("A friendly game with %s: the mode") % user, 22, Palette.ATTACK)
 	q.position = Vector2(20, 18)
-	q.custom_minimum_size.x = 360
+	q.custom_minimum_size.x = 440
 	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(q)
-	_fit_line(q, 360)
+	_fit_line(q, 440)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	row.position = Vector2(20, 70)
-	row.custom_minimum_size.x = 360
+	row.custom_minimum_size.x = 440
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	p.add_child(row)
 	for f in formats:
 		var b := Palette.button(tr("Standard" if f == "standard" else "Wild"), "Mode_" + f)
-		b.custom_minimum_size = Vector2(170, 56)
+		b.custom_minimum_size = Vector2(210, 56)
 		Icons.attach(b, f, 26)
 		b.pressed.connect(func():
 			dim.queue_free()
 			_send_invite(user, f))
 		row.add_child(b)
 	var cancel := Palette.button(tr("Cancel"), "ModeCancel")
-	cancel.position = Vector2(100, 150)
+	cancel.position = Vector2(140, 150)
 	cancel.custom_minimum_size = Vector2(200, 54)
 	cancel.pressed.connect(dim.queue_free)
 	p.add_child(cancel)
@@ -809,22 +809,24 @@ func _show_invite() -> void:
 	_fit_line(q, 480)  # one line: a second one would run into the lines below (wide pack fonts, long names)
 	var how := invite_game(_invite)
 	var y := 64.0
+	var there := invite_target(_invite)
+	var switch := how == "use" and there and there.version_id != "" and Packs.active() and there.whole() == Packs.active().whole()
 	if not _invite.invite_pack.is_empty():
 		var e := _invite.invite_pack
 		var game := tr("Game: %s") % ServerView.entry_title(e)
-		var there := invite_target(_invite)
-		if how == "use" and there and there.version_id != "" and Packs.active() and there.whole() == Packs.active().whole():
+		if switch:  # the friend is in another version of this game
 			game = tr("%s is in %s: switch to it to play?") % [invite_from, Versions.label(there.whole(), there.version_id)]
 		if how == "download":
 			game += "  ·  " + tr("download %s") % Packs.size_text(int(e.get("size", 0)))
 		var g := Palette.label(game, 18, Palette.TEXT if how == "" else Palette.SELECTED)
 		g.name = "InviteGame"
 		g.position = Vector2(40, y)
-		g.size = Vector2(440, 48)
 		g.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		g.custom_minimum_size = Vector2(440, 0)
+		g.max_lines_visible = 3
 		g.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		p.add_child(g)
-		y += 50
+		y += 6 + 26 * clampi(g.get_line_count(), 1, 3)
 	if _invite.invite_format != "":
 		var mode := Palette.label(tr("Mode: %s") % tr("Standard" if _invite.invite_format == "standard" else "Wild"), 18)
 		mode.name = "InviteMode"
@@ -839,7 +841,8 @@ func _show_invite() -> void:
 	var d := ServerView.remembered_deck(_invite.link) if how == "" else null
 	if d and not fits(d, _invite.invite_format):
 		d = null  # (a Wild deck for a Standard game: another one is chosen)
-	var deck_line := Palette.label(tr("Your deck:") if how == "" else tr("You choose a deck of this game after it"), 18)
+	var later := tr("You choose a deck of that version after the switch") if switch else tr("You choose a deck of this game after it")
+	var deck_line := Palette.label(tr("Your deck:") if how == "" else later, 18)
 	deck_line.position = Vector2(40, y)
 	p.add_child(deck_line)
 	y += 28
@@ -857,7 +860,7 @@ func _show_invite() -> void:
 		pick.custom_minimum_size = Vector2(440, 56)
 		pick.pressed.connect(_choose_invite_deck)
 		p.add_child(pick)
-	y += 94
+	y += 94 if how == "" else 24
 	p.size.y = y + 78
 	p.position.y = (720 - p.size.y) / 2.0
 	for i in 2:

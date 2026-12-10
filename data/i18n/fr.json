@@ -1526,5 +1526,6 @@
 "Your picture": "Votre image",
 "%s is in %s: switch to it to play?": "%s joue dans « %s ». Y passer pour jouer ?",
 "Mode: %s": "Mode : %s",
-"A friendly game with %s: the mode": "Partie amicale avec %s : le mode"
+"A friendly game with %s: the mode": "Partie amicale avec %s : le mode",
+"You choose a deck of that version after the switch": "Vous choisirez un deck de cette version après le changement"
 }
