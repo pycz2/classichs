@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Звуки карт</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fffdf8;--ink:#2b2a27;--mute:#6f6a60;--line:#ddd6c8;--accent:#8a6a2e;--own:#2f7d4f;--miss:#a63d3d}
+@media (prefers-color-scheme: dark){:root{--bg:#1c1b19;--card:#262421;--ink:#ece7dc;--mute:#a39c8e;--line:#3d3a34;--accent:#d2ad62;--own:#6fc28f;--miss:#e08080}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+header h1{font-size:18px;margin:0 8px 0 0;font-weight:600;display:inline}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+select,input[type=search]{font:inherit;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:inherit;max-width:100%}
+input[type=search]{width:220px}
+.tabs button{font:inherit;padding:4px 12px;border-radius:14px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+.tabs button.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+main{max-width:1200px;margin:0 auto;padding:12px 16px 80px}
+.gen{margin:4px 0 14px}.gen textarea{width:100%;min-height:44px;font:inherit;border-radius:6px;border:1px solid var(--line);background:var(--card);color:inherit;padding:6px}
+.it{display:grid;grid-template-columns:84px 1fr 260px;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+.it.act{grid-template-columns:1fr 260px}
+.it img{width:84px;height:84px;object-fit:cover;border-radius:8px;background:var(--line)}
+.it .noimg{width:84px;height:84px;border-radius:8px;background:var(--line)}
+.nm{font-weight:600;font-size:15px}.id{font-size:12px;color:var(--mute);margin-left:6px}
+.meta{font-size:12px;color:var(--mute);margin:2px 0 6px}
+.sl{display:flex;flex-wrap:wrap;gap:4px 14px}
+.s{display:flex;align-items:center;gap:5px;font-size:13px;min-width:0}
+.s .k{color:var(--mute)}
+.s .f{font-size:12px;overflow-wrap:anywhere}
+.s.own .f{color:var(--own)}.s.fb .f{color:var(--mute)}.s.no .f{color:var(--miss)}
+.pl{font:inherit;font-size:11px;width:24px;height:24px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;flex:none}
+.pl.on{background:var(--accent);color:var(--bg)}
+h3{font-size:12px;color:var(--mute);margin:8px 0 3px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.ln{display:flex;gap:6px;align-items:baseline;font-size:13px;margin:2px 0}.ln .t{color:var(--mute)}
+.ln.no .t{color:var(--miss)}
+.more{text-align:center;color:var(--mute);padding:20px}
+.legend{font-size:12px;color:var(--mute)}.legend b{font-weight:500}
+@media (max-width:760px){.it{grid-template-columns:64px 1fr}.it.act{grid-template-columns:1fr}.it img,.it .noimg{width:64px;height:64px}.it .rmc{grid-column:1/-1}input[type=search]{width:100%}}
+</style>
+/*KIT*/
+</head><body>
+<header>
+ <h1>Звуки карт</h1><span class="legend"><b style="color:var(--own)">свой</b> · <b style="color:var(--mute)">запасной (так играет клиент)</b> · <b style="color:var(--miss)">нет</b></span>
+ <div class="bar">
+  <label>Набор звуков <select id="set"></select></label>
+  <label>Язык реплик <select id="lang"></select></label>
+  <label>Версия <select id="ver"></select></label>
+  <input type="search" id="q" placeholder="Имя, id, раса, дополнение">
+ </div>
+ <div class="bar">
+  <span class="tabs" id="tabs"><button data-t="cards">Карты</button> <button data-t="heroes">Герои</button> <button data-t="actions">Действия</button></span>
+  <select id="type"><option value="">все типы</option><option value="MINION">существа</option><option value="SPELL">заклинания</option><option value="WEAPON">оружие</option><option value="POWER">силы героя</option></select>
+  <select id="own"><option value="">все</option><option value="has">есть свои звуки</option><option value="none">нет своих звуков</option><option value="rm">с замечаниями</option></select>
+  <span class="note" id="count"></span>
+ </div>
+ <div class="bar" id="rmbar"></div>
+</header>
+<main>
+ <div class="gen"><textarea id="general" placeholder="Общий комментарий ко всей странице"></textarea></div>
+ <div id="list"></div><div class="more" id="more"></div>
+</main>
+<script>
+const D = /*DATA*/null;
+const HERO_LINES = ['start', 'greetings', 'well_played', 'thanks', 'wow', 'oops', 'threaten', 'sorry', 'concede', 'time',
+  'thinking1', 'thinking2', 'thinking3', 'low_cards', 'no_cards', 'attack', 'death', 'error_need_mana', 'error_play',
+  'error_minion_attacked', 'error_i_attacked', 'error_summon_sickness', 'error_need_weapon', 'error_generic',
+  'error_hand_full', 'error_full_minions', 'error_stealth', 'error_target', 'error_taunt'];
+const CARD_LINES = ['play', 'attack', 'death', 'trigger'];
+// slot, its name, the fallbacks in the client's order (Sound.sound_for): '@spell'/'@hit' the element's sound,
+// '=trigger' the card's own trigger, a plain name the set's event sound
+const SLOTS = {
+  MINION: [['play', 'выход на стол', ['summon']], ['attack', 'прыжок в атаку', []], ['death', 'смерть', ['death']],
+    ['trigger', 'срабатывание', ['trigger']], ['hit', 'удар эффекта', []], ['aim', 'прицел', []], ['missile', 'снаряд', []],
+    ['choose', 'выбор', []], ['music', 'музыка розыгрыша', []]],
+  SPELL: [['play', 'розыгрыш', ['@spell', 'spell']], ['hit', 'попадание', ['@hit']], ['missile', 'снаряд', []], ['aim', 'прицел', []],
+    ['reveal', 'секрет раскрыт', ['=trigger', 'secret'], 'SECRET'], ['complete', 'задание выполнено', [], 'QUEST'],
+    ['progress', 'задание: шаг', [], 'QUEST'],
+    ['choose', 'выбор', []], ['music', 'музыка розыгрыша', []]],
+  WEAPON: [['play', 'оружие в руке героя', ['equip']], ['attack', 'прыжок в атаку', []], ['death', 'оружие сломано', ['death']],
+    ['trigger', 'срабатывание', ['trigger']], ['hit', 'удар эффекта', []], ['music', 'музыка розыгрыша', []]],
+  POWER: [['play', 'сила героя', ['hero_power']], ['hit', 'попадание', []], ['aim', 'прицел', []], ['missile', 'снаряд', []]],
+  CHAMPION: [['play', 'карта героя сыграна', ['play_card']], ['attack', 'прыжок в атаку', []], ['death', 'смерть', ['death']],
+    ['music', 'музыка розыгрыша', []]],
+};
+const ACTIONS = [['play_card', 'карта уходит из руки'], ['summon', 'существо выходит на стол'], ['draw', 'взять карту'],
+  ['attack', 'удар атаки'], ['damage', 'урон'], ['heal', 'лечение'], ['armor', 'броня'], ['equip', 'оружие'],
+  ['hero_power', 'сила героя'], ['spell', 'заклинание'], ['trigger', 'срабатывание'], ['secret', 'секрет раскрыт'],
+  ['freeze', 'заморозка'], ['shield', 'божественный щит снят'], ['death', 'смерть'], ['hit_big', 'сильный удар'],
+  ['turn_start', 'ваш ход'], ['victory', 'победа'], ['defeat', 'поражение'], ['click', 'щелчок']]
+  .concat(D.elements.map(e => ['spell_' + e, 'заклинание: ' + e])).concat(D.elements.map(e => ['hit_' + e, 'попадание: ' + e]));
+const TYPE = {MINION: 'существо', SPELL: 'заклинание', WEAPON: 'оружие', POWER: 'сила героя', CHAMPION: 'герой'};
+const LANGS = {en: 'английский', ru: 'русский', de: 'немецкий', fr: 'французский', es: 'испанский', pt_BR: 'португальский', it: 'итальянский', pl: 'польский'};
+
+let UI = {}; try { UI = JSON.parse(localStorage.getItem('classichs-sounds-ui') || '{}'); } catch(e) {}
+const $ = id => document.getElementById(id);
+const defSet = (D.sets.find(s => s.default) || D.sets[0] || {}).id;
+const langs = [...new Set(D.vmaps.flatMap(m => Object.keys(m)))].sort();
+const S = {
+  set: D.sets.some(s => s.id === UI.set) ? UI.set : (D.sets.find(s => !s.default) || {}).id || defSet,
+  lang: langs.includes(UI.lang) ? UI.lang : langs.includes('ru') ? 'ru' : D.default_locale,
+  ver: UI.ver != null && UI.ver < D.versions.length ? UI.ver : D.default_version,
+  tab: ['cards', 'heroes', 'actions'].includes(location.hash.slice(1)) ? location.hash.slice(1) : UI.tab || 'cards', type: UI.type || '', own: UI.own || '', q: '',
+};
+function keep(){ try { localStorage.setItem('classichs-sounds-ui', JSON.stringify(S)); } catch(e) {} }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]); }
+
+// --- the client's resolution (game/sound.gd) ---
+const smap = () => D.smaps[D.vsm[S.ver]], vmap = () => D.vmaps[D.vvm[S.ver]];
+function pathFor(name){ const m = smap(); return (m[S.set] || {})[name] || (m[defSet] || {})[name] || ''; }  // Sound.path_for
+function cardSound(c, id, slot){ const n = (c.snd || {})[slot]; if (n) return n; return pathFor(id + '_' + slot) ? id + '_' + slot : ''; }
+function elementSound(c, kind){ return c.el && pathFor(kind + '_' + c.el) ? kind + '_' + c.el : ''; }
+function variant(card){ return card.v.find(x => !x.vs || x.vs.includes(S.ver)); }
+function voice(c, kind){  // Sound.voice_path: the chosen language, else the pack's default
+  const m = vmap();
+  for (const l of [S.lang, D.default_locale]) { const u = (m[l] || {})[c.vo + '_' + kind]; if (u) return [u, l]; }
+  return ['', ''];
+}
+function lineText(c, kind, l){ return ((c.ln[l] || {})[kind]) || ((c.ln[S.lang] || {})[kind]) || ((c.ln.en || {})[kind]) || ''; }
+
+// one slot: [state own|fb|no, the sound's name, its url]
+function slot(c, id, s, fbs){
+  const own = cardSound(c, id, s);
+  if (own) return ['own', own, pathFor(own)];
+  for (const f of fbs) {
+    const n = f === '@spell' ? elementSound(c, 'spell') : f === '@hit' ? elementSound(c, 'hit') : f === '=trigger' ? cardSound(c, id, 'trigger') : f;
+    if (n) return [pathFor(n) ? 'fb' : 'no', n, pathFor(n)];
+  }
+  return null;
+}
+function hits(c, id){ const out = []; let n = cardSound(c, id, 'hit');
+  while (n) { out.push(n); n = cardSound(c, id, 'hit_' + (out.length + 1)); } return out; }
+
+let audio = null, playing = null;
+document.addEventListener('click', e => {
+  const b = e.target.closest('.pl'); if (!b) return;
+  if (audio) { audio.pause(); playing && playing.classList.remove('on'); }
+  if (playing === b) { playing = null; return; }
+  audio = new Audio(b.dataset.u); playing = b; b.classList.add('on');
+  audio.onended = () => { b.classList.remove('on'); playing = null; }; audio.play();
+});
+const btn = u => u ? `<button class="pl" data-u="${esc(u)}" title="${esc(u)}">▶</button>` : '';
+function slotHtml(label, r){
+  if (!r) return '';
+  const [st, name, u] = r;
+  return `<span class="s ${st}">${btn(u)}<span class="k">${esc(label)}:</span> <span class="f">${esc(name)}${st === 'fb' ? ' (запасной)' : st === 'no' ? ' (нет файла)' : ''}</span></span>`;
+}
+function soundsHtml(c, id){
+  const out = [];
+  for (const [s, label, fbs, kw] of SLOTS[c.t] || SLOTS.MINION) {
+    if (kw && !(c.kw || []).includes(kw) && !cardSound(c, id, s)) continue;
+    if (s === 'hit') { const hs = hits(c, id);
+      if (hs.length) { hs.forEach((h, i) => out.push(slotHtml(label + (hs.length > 1 ? ' ' + (i + 1) : ''), ['own', h, pathFor(h)]))); continue; } }
+    out.push(slotHtml(label, slot(c, id, s, fbs)));
+  }
+  if (c.t === 'MINION' || c.t === 'WEAPON') out.unshift(slotHtml('из руки', ['fb', 'play_card', pathFor('play_card')]));
+  return `<div class="sl">${out.join('')}</div>`;
+}
+function linesHtml(c, kinds){
+  const out = [];
+  for (const k of kinds) {
+    const [u, l] = voice(c, k), t = lineText(c, k, l || S.lang);
+    if (!u && !t) continue;
+    out.push(`<div class="ln${u ? '' : ' no'}">${u ? btn(u) : '<span class="pl" style="visibility:hidden"></span>'}<b>${esc(k)}</b>` +
+      `<span class="t">${esc(t)}${u ? (l !== S.lang ? ' (' + (LANGS[l] || l) + ', своей нет)' : '') : ' (нет записи)'}</span></div>`);
+  }
+  return out.length ? '<h3>Реплики</h3>' + out.join('') : '';
+}
+function ownCount(c, id){ let n = 0;
+  for (const [s] of SLOTS[c.t] || []) if (cardSound(c, id, s)) n++;
+  for (const k of c.t === 'CHAMPION' ? HERO_LINES : CARD_LINES) if (voice(c, k)[0]) n++;
+  return n; }
+const nm = c => c.n.ru || c.n.en || '';
+const sortName = c => nm(c).replace(/^[«"'(]+/, '');
+function meta(c){ const N = D.names;
+  return [TYPE[c.t] || c.t, (N.classes || {})[c.c] || c.c, (N.sets || {})[c.s] || c.s, c.r ? ((N.races || {})[c.r] || c.r) : '',
+    c.el ? 'стихия: ' + c.el : ''].filter(Boolean).join(' · '); }
+
+// --- the list ---
+let rows = [], shown = 0;
+const BYID = Object.fromEntries(D.cards.map(c => [c.id, c]));
+function haystack(id, c){ const N = D.names;
+  return [id, c.n.ru, c.n.en, (N.races || {})[c.r], c.r, (N.sets || {})[c.s], c.s, (N.classes || {})[c.c]].join(' ').toLowerCase(); }
+function collect(){
+  const q = S.q.trim().toLowerCase();
+  if (S.tab === 'actions') return ACTIONS.filter(([n, l]) => !q || (n + ' ' + l).toLowerCase().includes(q)).map(a => ({action: a}));
+  const out = [];
+  for (const card of D.cards) {
+    const c = variant(card); if (!c) continue;
+    if (S.tab === 'heroes' ? c.t !== 'CHAMPION' : c.t === 'CHAMPION') continue;
+    if (S.tab === 'cards' && S.type && c.t !== S.type) continue;
+    if (q && !haystack(card.id, c).includes(q)) continue;
+    const key = (S.tab === 'heroes' ? 'hero:' : 'card:') + card.id;
+    if (S.own === 'rm' && !RM.items[key]) continue;
+    if (S.own && S.own !== 'rm' && (ownCount(c, card.id) > 0) !== (S.own === 'has')) continue;
+    out.push({id: card.id, c, key});
+  }
+  return out.sort((a, b) => sortName(a.c).localeCompare(sortName(b.c), 'ru') || a.id.localeCompare(b.id));
+}
+function itemHtml(r){
+  if (r.action) { const [n, l] = r.action, u = pathFor(n), mine = (smap()[S.set] || {})[n];
+    return `<div class="it act"><div><div class="nm">${esc(l)}<span class="id">${esc(n)}</span></div>` +
+      `<div class="sl">${slotHtml('звук', [u ? (mine ? 'own' : 'fb') : 'no', u ? (mine ? n : n + ' из набора по умолчанию') : n, u])}</div></div><div class="rmc" data-k="action:${esc(n)}" data-l="${esc(l)} (${esc(n)})"></div></div>`; }
+  const c = r.c, id = r.id;
+  let extra = '';
+  if (c.t === 'CHAMPION' && c.pw && BYID[c.pw]) { const p = variant(BYID[c.pw]);
+    if (p) extra = `<h3>Сила героя: ${esc(nm(p))} <span class="id">${esc(c.pw)}</span></h3>` + soundsHtml(p, c.pw); }
+  return `<div class="it">${c.art ? `<img loading="lazy" src="${esc(c.art)}" alt="">` : '<div class="noimg"></div>'}<div>` +
+    `<div class="nm">${esc(nm(c))}<span class="id">${esc(id)}${c.vo !== id ? ' · говорит как ' + esc(c.vo) : ''}</span></div>` +
+    `<div class="meta">${esc(meta(c))}</div><h3>Звуки</h3>${soundsHtml(c, id)}${extra}` +
+    linesHtml(c, c.t === 'CHAMPION' ? HERO_LINES : CARD_LINES) + `</div><div class="rmc" data-k="${esc(r.key)}" data-l="${esc(nm(c))} (${esc(id)})"></div></div>`;
+}
+function more(){
+  const list = $('list'), part = rows.slice(shown, shown + 40);
+  list.insertAdjacentHTML('beforeend', part.map(itemHtml).join(''));
+  list.querySelectorAll('.rmc:empty').forEach(e => e.append(rmBox(e.dataset.k, e.dataset.l)));
+  shown += part.length;
+  $('more').textContent = shown < rows.length ? 'ещё ' + (rows.length - shown) + '…' : '';
+}
+function render(){
+  keep();
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
+  $('type').style.display = S.tab === 'cards' ? '' : 'none';
+  $('own').style.display = S.tab === 'actions' ? 'none' : '';
+  rows = collect(); shown = 0; $('list').innerHTML = ''; more();
+  $('count').textContent = rows.length + (S.tab === 'actions' ? ' звуков' : ' карт');
+}
+new IntersectionObserver(es => { if (es[0].isIntersecting && shown < rows.length) more(); }, {rootMargin: '600px'}).observe($('more'));
+
+$('set').innerHTML = D.sets.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.default ? ' (по умолчанию)' : ''}</option>`).join('');
+$('lang').innerHTML = langs.map(l => `<option value="${l}">${LANGS[l] || l}</option>`).join('');
+$('ver').innerHTML = D.versions.map((v, i) => `<option value="${i}">${esc(v.date)} · ${esc(v.id)} · ${esc(v.name)}</option>`).reverse().join('');
+for (const k of ['set', 'lang', 'ver', 'type', 'own']) { $(k).value = S[k]; $(k).onchange = () => { S[k] = k === 'ver' ? +$(k).value : $(k).value; render(); }; }
+let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { S.q = $('q').value; render(); }, 200); };
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; render(); });
+rmBar($('rmbar'), 'звуки карт'); rmGeneral($('general'));
+render();
+</script></body></html>
