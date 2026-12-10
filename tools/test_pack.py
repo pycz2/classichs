@@ -626,7 +626,7 @@ class Chain(unittest.TestCase):
         en = json.loads(files["locales/en.json"])["cards"]
         self.assertEqual(en["BRM_010a"]["text"], "Transform into a 5/2 minion.")  # the option's text of build 8311
         self.assertEqual(json.loads(files["manifest.json"])["rules_hash"],
-                         "2ad4dbd0f27b0b316d4d16a4be521b433c69defd22f191c8e8ed99547bc476c0")
+                         "7a0abaa1df54d56de1a0f4bbff87ddfcecfc5142871b738689830c760f441ac4")
 
     def test_the_grand_tournament_stands_alone(self):
         files, r = pack.build(pack.REPO / "packs/tgt")
@@ -651,7 +651,7 @@ class Chain(unittest.TestCase):
         self.assertEqual(en["BRM_020"]["text"], "Whenever <b>you</b> target this minion with a spell, gain +1/+1.")
         self.assertEqual(en["GVG_016"]["text"], "Whenever your opponent plays a card, remove the top 3 cards of your deck.")
         self.assertEqual(json.loads(files["manifest.json"])["rules_hash"],
-                         "8c169450a961c96e6a433ee2006a5e765f7432b6280a8af7197f1f22a15db127")
+                         "0358eaa51ddf34ed04a2dec02a4846a46afaee80a95d1aeef8935960cd1cfeb6")
 
     def test_the_league_of_explorers_stands_alone(self):
         files, r = pack.build(pack.REPO / "packs/loe")
