@@ -111,6 +111,9 @@ func test_card_sounds_come_from_the_set_with_the_generated_ones_behind() -> void
 	eq(Sound.card_sound(LEEROY, "music"), LEEROY + "_music", "a legendary's play music")
 	check(not Sound.card_music(YETI) and not Sound.music_for({"type": "summon", "entity": id.call(LEEROY)}, g), "none for others, only when played")
 	check(Sound.music_for({"type": "play", "entity": id.call(LEEROY)}, g), "played: it plays")
+	# summoned from the deck (Patches, Recruit: the engine's `from`): it plays too; a copy or a token summoned: none
+	check(Sound.music_for({"type": "summon", "entity": id.call(LEEROY), "from": "DECK"}, g), "from the deck: it plays")
+	check(not Sound.music_for({"type": "summon", "card": LEEROY}, g), "a copy of it summoned: none")
 	Packs.set_choice(_pack, "sound", "generated")
 	eq(Sound.sound_for({"type": "summon", "entity": id.call(LEEROY)}, g, 0), "summon", "the generated set: no card sounds")
 	eq(Sound.path_for("summon"), "", "(and no summon sound: silent)")

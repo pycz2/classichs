@@ -870,11 +870,16 @@ impl Game {
         if self.players[c].board.len() >= self.rs.board {
             return NONE;
         }
+        let from_deck = self.e(e).zone == "DECK";
         self.place_on_board(e, pos);
         let t = self.n().exhausted;
         self.em(e).give_tag(t, false);
         let card = self.e(e).card_id;
-        self.emit(obj!{"type": "summon", "entity": e, "player": c, "card": card});
+        let mut ev = obj!{"type": "summon", "entity": e, "player": c, "card": card};
+        if from_deck {  // (Patches, Recruit, Deathlord: the client plays a legendary's music for it, Sound.music_for)
+            ev.insert("from", "DECK");
+        }
+        self.emit(ev);
         self.emit(obj!{"type": "after_summon", "entity": e, "player": c, "card": card});
         e
     }

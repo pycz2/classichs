@@ -418,6 +418,11 @@ fn patches_comes_from_the_deck_after_a_pirate_is_played() {
     assert!(!t.deck(0).contains(&"CFM_637".to_string()));
     t.play("VAN_CS2_146", NONE);
     assert_eq!(t.g.players[0].board.len(), 3, "only one Patches");
+    // the client plays a legendary's music for a minion that comes from the deck (Sound.music_for)
+    let summons: Vec<_> = t.events().into_iter().filter(|e| e["type"] == "summon").collect();
+    let from = |card: &str| summons.iter().filter(|e| e["card"] == card).map(|e| e.get("from").cloned()).collect::<Vec<_>>();
+    assert_eq!(from("CFM_637"), vec![Some(json!("DECK"))], "Patches' summon says it came from the deck");
+    assert_eq!(from("VAN_CS2_146"), vec![None, None], "a minion played from the hand: no `from`");
 }
 
 #[test]
