@@ -52,6 +52,18 @@ func test_lines_are_even() -> void:
 	check(e.lines[-1].contains(" "), "the last line has company: %s" % [e.lines])
 
 
+## Words a no-break space ties stay together, but may part when nothing else fits.
+func test_words_tied_by_a_no_break_space_may_part() -> void:
+	eq(CardLayout._ways("призывает удивительное\u00a0изобретение.", false), ["призывает удивительное\u00a0изобретение.",
+		"призывает удивительное изобретение."], "kept together first")
+
+
+## A one-letter word goes with the next one, a number with its short unit: neither is left at a line's end.
+func test_short_words_stay_with_the_next() -> void:
+	var tied: String = CardLayout._ways("оружие теряет 1 ед. прочности и в руку.", false)[0]
+	eq(tied, "оружие теряет 1 ед. прочности и в руку.", "tied")
+
+
 func test_the_text_keeps_clear_of_the_rarity_gem() -> void:
 	var obs := CardLayout.obstacles(ICE_BLOCK)  # an Epic spell: its rarity gem, no stat gems
 	eq(obs.size(), 1, "one gem: %s" % [obs])

@@ -182,12 +182,18 @@ static func _guess(rich: String, k: float) -> int:
 
 
 static func _ways(rich: String, laid_out: bool) -> Array:
-	var ways := [rich, _joined(rich)] if _joined(rich) != rich else [rich]
+	var tied := _short_tie.sub(rich, "\u00a0", true)
+	var ways := [tied, _joined(tied)] if _joined(tied) != tied else [tied]
 	if laid_out:
 		ways.reverse()
-	if rich.contains(" "):  # the words a no-break space ties ("удивительное изобретение") may part when nothing else fits
-		ways.append_array(ways.map(func(w: String): return w.replace(" ", " ")))
+	if tied.contains("\u00a0"):  # the words a no-break space ties may part when nothing else fits ("удивительное изобретение")
+		ways.append_array(ways.map(func(w: String): return w.replace("\u00a0", " ")))
 	return ways
+
+
+## The space after a one-letter word ("и в руку") or after a number before its short unit ("1 ед."): no break there
+## while the text fits without one.
+static var _short_tie := RegEx.create_from_string("(?<=^\\p{L}|[\\s(\\]]\\p{L}) |(?<=\\d) (?=\\p{L}{1,3}(?!\\p{L}))")
 
 
 ## The first way the text fits at a size, {} when none does: its lines evened out if any way of them fits, else as
