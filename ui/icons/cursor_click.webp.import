@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://tma81fxosgaq"
+path="res://.godot/imported/cursor_click.webp-e9534266fe7993150d4bccb5340a7249.image"
+
+[deps]
+
+source_file="res://ui/icons/cursor_click.webp"
+dest_files=["res://.godot/imported/cursor_click.webp-e9534266fe7993150d4bccb5340a7249.image"]
+
+[params]
+

@@ -1,5 +1,5 @@
 extends TestCase
-## The game's own cursor (0.79, ui/game_cursor.gd): a gold-rimmed pointer and its states, drawn in code; Settings'
+## The game's own cursor (0.79, ui/game_cursor.gd): a bronze-rimmed pointer and its states, painted (0.81); Settings'
 ## "System cursor" brings the system's back.
 
 

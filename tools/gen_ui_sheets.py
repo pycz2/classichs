@@ -22,6 +22,9 @@ STYLE_PIC = Path.home() / "ClassicHS-local" / "pages" / "icon-workshop" / "sheet
 
 GEM = ("a small faceted crystal gem shaped like an upright rhombus (a diamond, a little taller than wide), set in a "
        "thin bronze rim")
+ARROW = ("a classic computer mouse arrow pointer (its sharp tip at the upper left, pointing up and to the left, a straight "
+         "left edge, a short tail at the lower right), raised like a cast bronze relief, with a polished light bronze "
+         "rim around it, crisp and readable at 32 pixels")
 # sheet -> (rows, columns, [(id, what the cell shows)])
 SHEETS = {
     "mana": (2, 4, [
@@ -34,6 +37,18 @@ SHEETS = {
         ("mana_temp", "the SAME gem in the same rim, the gem a pale icy aqua blue, lighter than sapphire"),
         ("mana_owed", "a small bronze padlock alone, its body in deep amber orange enamel"),
         ("mana_full2", "the SAME as row 1, column 1 (a second try): the sapphire blue gem in its bronze rim"),
+    ]),
+    # the game's mouse cursor (ui/game_cursor.gd STATES): the pointer's tip is its hotspot, the crosshair's middle
+    "cursor": (2, 3, [
+        ("cursor_normal", f"{ARROW}; its body dark near-black enamel"),
+        ("cursor_click", "the SAME arrow pointer, its body a dark warm amber enamel instead (over something to click)"),
+        ("cursor_drag", "the SAME arrow pointer with dark body, holding a small upright playing card seen from the back "
+                        "(dark brown with a bronze edge) tucked under it at its lower right"),
+        ("cursor_target", "a round aiming crosshair: a bronze ring with a thin dark outline, four short bronze ticks "
+                          "outside it pointing to its centre, and a small round deep green enamel dot in the middle"),
+        ("cursor_no_target", "a round 'not allowed' sign of the same size: a deep red enamel ring with a thin bronze "
+                             "edge, struck through by one diagonal bar from its lower left to its upper right"),
+        ("cursor_normal2", "the SAME as row 1, column 1 (a second try): the dark arrow pointer in its bronze rim"),
     ]),
     # a bot's level (easy … super hard): as many swords and lit gems as the level, in its colour (green to red)
     "levels": (2, 2, [

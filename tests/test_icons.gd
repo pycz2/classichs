@@ -195,9 +195,10 @@ const PICTURED := ["play", "back", "close", "next", "prev", "leave", "logout", "
 	"overview", "bracket", "double_elimination", "swiss", "round_robin", "teams", "conquest", "lhs", "bo1", "bo3",
 	"bo5", "bo7", "bans", "bans2", "decks", "decklists_open", "decklists_hidden", "spectators", "no_spectators",
 	"players", "join", "remove", "add_bots", "edit", "reschedule", "draft",
-	# 0.81 (tools/gen_ui_sheets.py): the mana bar's crystals, the bot levels
+	# 0.81 (tools/gen_ui_sheets.py): the mana bar's crystals, the bot levels, the mouse cursor
 	"mana_full", "mana_spent", "mana_slot", "mana_locked", "mana_preview", "mana_temp", "mana_owed",
-	"level_easy", "level_medium", "level_hard", "level_superhard"]
+	"level_easy", "level_medium", "level_hard", "level_superhard",
+	"cursor_normal", "cursor_click", "cursor_drag", "cursor_target", "cursor_no_target"]
 
 
 func test_every_icon_has_its_picture() -> void:
