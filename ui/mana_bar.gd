@@ -1,7 +1,9 @@
 class_name ManaBar
 extends Control
-## Mana as crystals: full, spent, locked by Overload; the number beside them, all on a dark backing
-## of its own (the own one stands in front of the hand: a card fanned over it never hides the number).
+## Mana as crystals: full, spent, locked by Overload, this turn's only (the Coin's), not gained yet; the number beside
+## them, all on a dark backing of its own (the own one stands in front of the hand: a card fanned over it never hides
+## the number). The crystals are pictures (0.81: ui/icons/mana_<state>.webp, tools/gen_ui_sheets.py) drawn at the
+## screen's real pixels (Icons.texture).
 
 var mana := 0
 var max_mana := 0
@@ -13,6 +15,7 @@ var preview := 0
 var _t := 0.0
 const LEFT := 64.0  # the first crystal's middle
 const STEP := 18.0  # between the crystals
+const GEM := 20  # a crystal picture's square (the crystal in it ~18 tall)
 
 
 func _init() -> void:
@@ -48,49 +51,25 @@ func _draw() -> void:
 	var s := "%d/%d" % [mana, max_mana]
 	draw_string_outline(font, Vector2(0, 22), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 4, Color.BLACK)
 	draw_string(font, Vector2(0, 22), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("dbe4ff"))
-	var col := crystal_colors()
 	for i in 10:
 		var c := Vector2(LEFT + i * STEP, 15)
-		var pts := PackedVector2Array([c + Vector2(0, -8), c + Vector2(7, 0), c + Vector2(0, 8), c + Vector2(-7, 0)])
-		if i >= max_mana:
-			draw_polyline(pts + PackedVector2Array([pts[0]]), Color(1, 1, 1, 0.15), 1.5)
-			continue
-		var full := i < mana
-		if full and i >= mana - preview:  # would be spent: a bright crystal that pulses in size and glows
+		if i >= max_mana:  # not gained yet (a faint empty setting), or this turn's only (the Coin's)
+			_gem("mana_temp" if i < mana else "mana_slot", c, 1.0, 1.0 if i < mana else 0.3)
+		elif i >= max_mana - locked:  # locked by Overload this turn
+			_gem("mana_locked", c)
+		elif i < mana and i >= mana - preview:  # would be spent: a gold crystal that pulses in size and glows
 			var a := 0.5 + 0.5 * sin(_t * 8.0)
-			var k := 1.15 + 0.25 * a
-			var big := PackedVector2Array([c + Vector2(0, -8) * k, c + Vector2(7, 0) * k, c + Vector2(0, 8) * k, c + Vector2(-7, 0) * k])
-			for gi in range(4, 0, -1):
-				var gk := k + gi * 0.18
-				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -8) * gk, c + Vector2(7, 0) * gk, c + Vector2(0, 8) * gk, c + Vector2(-7, 0) * gk]), Color(1, 0.85, 0.3, 0.12 + 0.1 * a))
-			draw_colored_polygon(big, Color("ffd43b").lerp(Color.WHITE, 0.4 * a))
-			draw_polyline(big + PackedVector2Array([big[0]]), Color("fff3bf"), 2.0)
-			continue
-		draw_colored_polygon(pts, col[0] if full else col[2])
-		draw_polyline(pts + PackedVector2Array([pts[0]]), col[1] if full else col[3], 1.5)
-		if full:
-			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(3, -1), c + Vector2(0, 1), c + Vector2(-3, -1)]), col[4])
-		if i >= max_mana - locked:  # locked by Overload this turn: a padlock on the crystal
-			draw_colored_polygon(pts, Color(0.05, 0.05, 0.08, 0.55))
-			_lock(c + Vector2(0, 1), 1.0, Color("ced4da"))
+			draw_circle(c, 9.0 + 3.0 * a, Color(1, 0.85, 0.3, 0.12 + 0.1 * a), true, -1.0, true)
+			_gem("mana_preview", c, 1.1 + 0.2 * a)
+		else:
+			_gem("mana_full" if i < mana else "mana_spent", c)
 	var next_max := mini(10, max_mana + 1)
-	for i in range(maxi(0, next_max - owed), next_max):  # locked next turn: small orange padlocks above
-		_lock(Vector2(LEFT + i * STEP, 15) + Vector2(0, -15 + 1.5 * sin(_t * 4.0 + i)), 0.8, Color("ff922b"))
+	for i in range(maxi(0, next_max - owed), next_max):  # locked next turn: small padlocks above, bobbing
+		_gem("mana_owed", Vector2(LEFT + i * STEP, 15) + Vector2(0, -15 + 1.5 * sin(_t * 4.0 + i)), 0.6)
 
 
-## A crystal's colours: full, its edge, empty, its edge, the shine (the theme's "mana" colour, or Classic's blue).
-static func crystal_colors() -> Array:
-	var m := Palette.tc("mana")
-	if m.a == 0.0:
-		return [Color("1c7ed6"), Color("a5d8ff"), Color("1b2a44"), Color("364fc7"), Color("e7f5ff")]
-	return [m, m.lerp(Color.WHITE, 0.6), m.darkened(0.75), m.darkened(0.25), m.lerp(Color.WHITE, 0.85)]
-
-
-## A small padlock: a shackle and a body with a keyhole.
-func _lock(c: Vector2, k: float, col: Color) -> void:
-	draw_arc(c + Vector2(0, -2.5) * k, 3.2 * k, PI, TAU, 12, Color(0, 0, 0, 0.8), 3.2 * k, true)
-	draw_arc(c + Vector2(0, -2.5) * k, 3.2 * k, PI, TAU, 12, col, 1.8 * k, true)
-	var body := Rect2(c + Vector2(-5, -2.5) * k, Vector2(10, 8) * k)
-	draw_rect(body.grow(1.2 * k), Color(0, 0, 0, 0.8))
-	draw_rect(body, col)
-	draw_circle(c + Vector2(0, 1) * k, 1.3 * k, Color(0, 0, 0, 0.8))
+## A crystal's picture (ui/icons/<kind>.webp at the screen's real pixels), centred on c, k times its size.
+func _gem(kind: String, c: Vector2, k := 1.0, alpha := 1.0) -> void:
+	var side := GEM * k
+	var tex := Icons.texture(kind, ceili(side) if k <= 1.0 else ceili(GEM * 1.3))  # (the pulse: one bigger picture shrunk)
+	draw_texture_rect(tex, Rect2(c - Vector2(side, side) / 2.0, Vector2(side, side)), false, Color(1, 1, 1, alpha))

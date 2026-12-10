@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://btqwcobyoxr1e"
+path="res://.godot/imported/mana_owed.webp-eeea87f444b15175a5c02c0b6b37d9ad.image"
+
+[deps]
+
+source_file="res://ui/icons/mana_owed.webp"
+dest_files=["res://.godot/imported/mana_owed.webp-eeea87f444b15175a5c02c0b6b37d9ad.image"]
+
+[params]
+

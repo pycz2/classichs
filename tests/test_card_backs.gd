@@ -1,12 +1,12 @@
 extends TestCase
-## Card backs (ui/card_backs.gd): the painted common ones and an expansion's own, from its era's versions on.
+## Card backs (ui/card_backs.gd): the painted common ones (all nine) and an expansion's own, from its era's versions on.
 
 
 func test_painted_backs_are_offered_with_names() -> void:
 	for n in CardBacks.PICTURES:
 		check(CardBacks.NAMES.has(n), n + " offered")
 		check(CardBacks.PICTURES[n].get_width() >= 300, n + " picture")
-	eq(CardBacks.PICTURES.size(), 6, "six painted backs")
+	eq(CardBacks.PICTURES.keys(), CardBacks.NAMES, "every back painted (arcane, gold and night too since 0.81)")
 	Locale.set_language("ru")
 	eq(CardBacks.label("forge"), "Кузня", "a translated name")
 	Locale.set_language("en")

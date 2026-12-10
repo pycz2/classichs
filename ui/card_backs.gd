@@ -1,18 +1,21 @@
 class_name CardBacks
 extends RefCounted
-## Card backs: three drawn in code and six painted ones (ui/backs/, tools/gen_card_backs.py) of no game in
-## particular, and an expansion's own (ui/back_<era>.webp of a pack with versions: "era:<era>", offered in that
-## era's versions and every later one). The player picks one in the settings; a pack with its own back (manifest
-## `card_back`) shows that. Each is framed in code at any card size (deck piles, the opponent's hand, cards turning over).
+## Card backs: nine painted ones (ui/backs/, tools/gen_card_backs.py; arcane, gold and night were drawn in code before
+## 0.81) of no game in particular, and an expansion's own (ui/back_<era>.webp of a pack with versions: "era:<era>",
+## offered in that era's versions and every later one). The player picks one in the settings; a pack with its own back
+## (manifest `card_back`) shows that. Each is framed in code at any card size (deck piles, the opponent's hand, cards
+## turning over).
 
 const NAMES := ["arcane", "gold", "night", "hearth", "runes", "dragon", "grove", "forge", "tide"]
 const LABELS := {"arcane": "Arcane", "gold": "Gold", "night": "Night", "hearth": "Hearth", "runes": "Runes",
 	"dragon": "Dragon", "grove": "Grove", "forge": "Forge", "tide": "Tide"}
 const DEFAULT := "arcane"
-## The painted ones (preloaded: a texture first loaded while drawing shows white in the web build).
-const PICTURES := {"hearth": preload("res://ui/backs/hearth.webp"), "runes": preload("res://ui/backs/runes.webp"),
-	"dragon": preload("res://ui/backs/dragon.webp"), "grove": preload("res://ui/backs/grove.webp"),
-	"forge": preload("res://ui/backs/forge.webp"), "tide": preload("res://ui/backs/tide.webp")}
+## The pictures (preloaded: a texture first loaded while drawing shows white in the web build).
+const PICTURES := {"arcane": preload("res://ui/backs/arcane.webp"), "gold": preload("res://ui/backs/gold.webp"),
+	"night": preload("res://ui/backs/night.webp"), "hearth": preload("res://ui/backs/hearth.webp"),
+	"runes": preload("res://ui/backs/runes.webp"), "dragon": preload("res://ui/backs/dragon.webp"),
+	"grove": preload("res://ui/backs/grove.webp"), "forge": preload("res://ui/backs/forge.webp"),
+	"tide": preload("res://ui/backs/tide.webp")}
 
 
 ## Pictures given at run time, by name (the deck niches page's own backs: "upload:own", from a file's bytes:
@@ -107,50 +110,12 @@ static func draw(ci: CanvasItem, r: Rect2, back := "") -> void:
 	if extra.has(back):
 		ci.draw_texture_rect(extra[back], r, false)
 		return
-	var k := r.size.x / 72.0  # the designs are made for a 72 px wide card
-	var c := r.get_center()
+	var k := r.size.x / 72.0  # (the edge is made for a 72 px wide card)
 	var pic: Texture2D = pack_texture() if back == "pack" else PICTURES.get(back, _era_pictures(Packs.active()).get(back))
-	if pic:  # a picture (with its own painted rim) in a thin dark edge drawn over its corners
-		ci.draw_texture_rect(pic, r.grow(-2 * k), false)
-		ci.draw_style_box(Palette.raw_box(Color.TRANSPARENT, int(6 * k), Color("16110c"), maxi(2, int(2 * k))), r)
-		return
-	match back if LABELS.has(back) else DEFAULT:
-		"arcane":
-			_frame(ci, r, k, Color("3b2470"), Color("23154a"), Color("9b7be0"), Color("d8c8ff"))
-			var star := PackedVector2Array()
-			for i in 10:  # a star in a runed circle
-				var a := -PI / 2.0 + i * TAU / 10.0
-				star.append(c + Vector2(cos(a), sin(a)) * (16.0 if i % 2 == 0 else 7.0) * k)
-			ci.draw_arc(c, 20 * k, 0, TAU, 40, Color("9b7be0"), 1.5 * k, true)
-			ci.draw_arc(c, 23 * k, 0, TAU, 40, Color("9b7be0", 0.5), 1 * k, true)
-			for i in 12:
-				var a := i * TAU / 12.0
-				ci.draw_circle(c + Vector2(cos(a), sin(a)) * 21.5 * k, 1.2 * k, Color("e5dbff"))
-			ci.draw_colored_polygon(star, Color("d8c8ff"))
-			ci.draw_circle(c, 3 * k, Color("ffffff"))
-		"gold":
-			_frame(ci, r, k, Color("c9a74a"), Color("8a6d2a"), Color("5a4210"), Color("fff1b8"))
-			for i in 16:  # a sunburst
-				var a := i * TAU / 16.0
-				var d := Vector2(cos(a), sin(a))
-				ci.draw_line(c + d * 10 * k, c + d * (20.0 if i % 2 == 0 else 15.0) * k, Color("fff1b8"), 2 * k, true)
-			ci.draw_circle(c, 10 * k, Color("5a4210"))
-			ci.draw_circle(c, 8 * k, Color("e8b830"))
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6) * k, c + Vector2(4, 0) * k, c + Vector2(0, 6) * k, c + Vector2(-4, 0) * k]), Color("fff1b8"))
-		"night":
-			_frame(ci, r, k, Color("15192e"), Color("0b0e1c"), Color("4a5578"), Color("aab4d6"))
-			for i in range(1, 31):  # stars spread evenly (an R2 sequence), always in the same places
-				var p := Vector2(fmod(i * 0.7548777, 1.0) - 0.5, fmod(i * 0.5698403, 1.0) - 0.5) * Vector2(46, 78)
-				if p.length() > 17:  # not on the moon
-					ci.draw_circle(c + p * k, (0.8 + (i % 3) * 0.4) * k, Color("dfe6ff", 0.8))
-			ci.draw_circle(c, 13 * k, Color("f2eccf"))  # a crescent moon
-			ci.draw_circle(c + Vector2(5, -3) * k, 11 * k, Color("0b0e1c"))
-
-
-## The card's body, an inner panel and their two borders.
-static func _frame(ci: CanvasItem, r: Rect2, k: float, body: Color, inner: Color, inner_edge: Color, edge: Color) -> void:
-	ci.draw_style_box(Palette.raw_box(body, int(8 * k), edge, maxi(2, int(3 * k))), r)
-	ci.draw_style_box(Palette.raw_box(inner, int(6 * k), inner_edge, maxi(1, int(2 * k))), r.grow(-8 * k))
+	if not pic:  # (an unknown one: the default)
+		pic = PICTURES[DEFAULT]
+	ci.draw_texture_rect(pic, r.grow(-2 * k), false)  # a picture (with its own painted rim) in a thin dark edge
+	ci.draw_style_box(Palette.raw_box(Color.TRANSPARENT, int(6 * k), Color("16110c"), maxi(2, int(2 * k))), r)
 
 
 ## A small picture of a back, for the settings.

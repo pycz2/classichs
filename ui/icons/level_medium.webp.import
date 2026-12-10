@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bv12kxwgh5cvo"
+path="res://.godot/imported/level_medium.webp-4bba37c92071e81d45bd99f1aef3f751.image"
+
+[deps]
+
+source_file="res://ui/icons/level_medium.webp"
+dest_files=["res://.godot/imported/level_medium.webp-4bba37c92071e81d45bd99f1aef3f751.image"]
+
+[params]
+

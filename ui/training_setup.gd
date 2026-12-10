@@ -114,6 +114,10 @@ func _ready() -> void:
 	_fill_bot_decks()
 	# step 3: how well the bot plays (BotBrain; it sees only its own cards), from easy to hard
 	_opponent_line = _title(_step3, tr("Bot difficulty"), "")
+	for l: Label in [_step3.get_child(0), _opponent_line]:  # centred over the levels
+		l.position.x = 140
+		l.size.x = 620
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var levels := VBoxContainer.new()
 	levels.name = "Levels"
 	levels.position = Vector2(140, 130)
@@ -317,12 +321,12 @@ class HeroTile:
 		draw_style_box(Palette.box(Color(0, 0, 0, 0), 12, edge, 5 if button_pressed else 3), r)
 
 
-## A level's strength, drawn: a medallion in the level's colour (green to red) with one to four
-## swords fanned out in it, and four marks under it, as many lit as the level is strong.
+## A level's strength: a bronze medallion in the level's colour (green to red) with one to four swords on it, and
+## four gems under it, as many lit as the level is strong (0.81: a picture, ui/icons/level_<level>.webp, at the
+## screen's real pixels; the tournament's Add bots shows it too).
 class LevelPicture:
 	extends Control
 	const SIZE := Vector2i(96, 94)
-	const COLORS := [Color("4caf50"), Color("e0b020"), Color("e8701c"), Color("d22a2a")]
 	var level := 0  # 0 easy … 3 super hard
 
 	func _ready() -> void:
@@ -330,30 +334,5 @@ class LevelPicture:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		var c := Vector2(SIZE.x / 2.0, 38)
-		var col: Color = COLORS[level]
-		draw_circle(c, 38, Color(0, 0, 0, 0.55), true, -1.0, true)
-		draw_circle(c, 35, col.darkened(0.5), true, -1.0, true)
-		draw_circle(c, 29, col.darkened(0.2), false, 2.0, true)
-		draw_circle(c, 35, Color("e8cc78"), false, 3.0, true)
-		var n := level + 1
-		for k in n:
-			_sword(c + Vector2(0, 20), 0.0 if n == 1 else lerpf(-0.75, 0.75, k / float(n - 1)))
-		for k in 4:  # the strength meter
-			var r := Rect2(Vector2(SIZE.x / 2.0 - 35 + k * 18, 84), Vector2(16, 9))
-			draw_rect(r, col if k <= level else Color(0, 0, 0, 0.55))
-			draw_rect(r, Color(0, 0, 0, 0.85), false, 1.0)
-
-	## A sword standing on its grip at `at`, leaning by angle a.
-	func _sword(at: Vector2, a: float) -> void:
-		draw_set_transform(at, a)
-		var blade := PackedVector2Array([Vector2(-3.5, -7), Vector2(-3.5, -40), Vector2(0, -47), Vector2(3.5, -40), Vector2(3.5, -7)])
-		draw_colored_polygon(blade, Color("e6edf3"))
-		blade.append(blade[0])
-		draw_polyline(blade, Color(0.1, 0.1, 0.12), 1.2, true)
-		draw_line(Vector2(0, -9), Vector2(0, -38), Color("9aa6b2"), 1.0, true)
-		draw_rect(Rect2(Vector2(-10, -8), Vector2(20, 4)), Color("d9b44a"))
-		draw_rect(Rect2(Vector2(-10, -8), Vector2(20, 4)), Color(0.1, 0.06, 0.02), false, 1.0)
-		draw_rect(Rect2(Vector2(-2, -4), Vector2(4, 9)), Color("6b3f12"))
-		draw_circle(Vector2(0, 6.5), 3.0, Color("d9b44a"), true, -1.0, true)
-		draw_set_transform(Vector2.ZERO, 0.0)
+		var tex := Icons.texture("level_" + BotBrain.LEVELS[level], SIZE.y)
+		draw_texture_rect(tex, Rect2(Vector2((SIZE.x - SIZE.y) / 2.0, 0), Vector2(SIZE.y, SIZE.y)), false)
