@@ -30,9 +30,10 @@ static func card_shadow(lift: float, k := 1.0) -> Dictionary:
 	return {"offset": Vector2(2, 4) * k * (1.0 + 0.9 * lift), "blur": (6.0 + 7.0 * lift) * k, "alpha": 0.5 - 0.1 * lift}
 
 
-## A token's shadow on the board (a minion, a hero, a hero power or a weapon), lifted by `lift` (1: attacking).
+## A token's shadow on the board (a minion, a hero, a hero power or a weapon), lifted by `lift` (1: attacking). Close
+## under it (0.79: 30 % closer than before, the owner); a lifted one falls farther and softer.
 static func token_shadow(lift: float) -> Dictionary:
-	return {"offset": Vector2(5, 9) * (1.0 + 0.7 * lift), "blur": 12.0 + 6.0 * lift, "alpha": 0.5 - 0.12 * lift}
+	return {"offset": Vector2(3.5, 6.3) * (1.0 + 0.7 * lift), "blur": 8.4 + 4.2 * lift, "alpha": 0.5 - 0.12 * lift}
 
 
 ## A lifted token grows this much (1: attacking) and rises this many pixels.
