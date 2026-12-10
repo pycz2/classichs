@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versionen: [Se
 
 ## [Unreleased]
 
+## [0.80.0] - 2026-12-10
+
+### Geändert
+- Alle Symbole der Oberfläche sind neu gezeichnet, in einem Stil: graviertes altes Bronze mit Licht von links oben, viele mit einem farbigen Detail (rotes, blaues oder grünes Email, ein Edelstein oder ein Wachssiegel). Die Menüknöpfe, Modus-Reiter, Sammlungsfilter, Klassenwappen, Rangsterne, Wiederholungsknöpfe und Turniersymbole haben die neuen Bilder.
+
 ## [0.79.0] - 2026-12-10
 
 ### Hinzugefügt

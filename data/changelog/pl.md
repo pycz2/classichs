@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Wersjonowanie:
 
 ## [Unreleased]
 
+## [0.80.0] - 2026-12-10
+
+### Zmieniono
+- Wszystkie ikony interfejsu narysowano na nowo w jednym stylu: grawerowany stary brąz oświetlony z lewej u góry, wiele z jednym kolorowym detalem (czerwona, niebieska lub zielona emalia, klejnot albo lakowa pieczęć). Nowe obrazki mają przyciski menu, zakładki trybów, filtry kolekcji, herby klas, gwiazdki rang, przyciski powtórek i ikony turniejów.
+
 ## [0.79.0] - 2026-12-10
 
 ### Dodano

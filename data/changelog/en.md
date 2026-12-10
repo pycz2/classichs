@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.80.0] - 2026-12-10
+
+### Changed
+- Every interface icon is redrawn in one style: engraved antique bronze lit from the upper left, many with one coloured detail (red, blue or green enamel, a gem or a wax seal). The menu buttons, mode tabs, collection filters, class crests, rank stars, replay buttons and tournament icons all have the new pictures.
+
 ## [0.79.0] - 2026-12-10
 
 ### Added

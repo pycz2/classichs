@@ -4,6 +4,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+## [0.80.0] - 2026-12-10
+
+### Modificato
+- Tutte le icone dell'interfaccia sono ridisegnate in un unico stile: bronzo antico inciso con la luce dall'alto a sinistra, molte con un dettaglio colorato (smalto rosso, blu o verde, una gemma o un sigillo di ceralacca). I pulsanti del menu, le schede delle modalità, i filtri della collezione, gli stemmi delle classi, le stelle di grado, i pulsanti dei replay e le icone dei tornei hanno le nuove immagini.
+
 ## [0.79.0] - 2026-12-10
 
 ### Aggiunto

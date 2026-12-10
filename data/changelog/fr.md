@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+## [0.80.0] - 2026-12-10
+
+### Modifié
+- Toutes les icônes de l'interface sont redessinées dans un seul style : bronze ancien gravé, éclairé d'en haut à gauche, beaucoup avec un détail de couleur (émail rouge, bleu ou vert, une gemme ou un sceau de cire). Les boutons du menu, les onglets de mode, les filtres de la collection, les blasons des classes, les étoiles de rang, les boutons de rediffusion et les icônes de tournoi ont les nouvelles images.
+
 ## [0.79.0] - 2026-12-10
 
 ### Ajouté
