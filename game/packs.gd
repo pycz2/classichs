@@ -640,6 +640,14 @@ static var board_pick := 0
 ## picture once, in that order: the pick-th of them (counted round), or one at random (pick < 0); `none` when they
 ## have none. keep: the one given last (the same match's table built again: a replay's seek).
 static func board(none: Texture2D = null, keep := false, pick := -1) -> Texture2D:
+	var trial := OS.get_environment("CHS_BOARD")  # (a board picture to try out: a file, for every match; debug only)
+	if trial != "" and FileAccess.file_exists(trial):
+		if not _pictures.has(trial):
+			var img := Image.load_from_file(trial)
+			_pictures[trial] = ImageTexture.create_from_image(img) if img else null
+		if _pictures[trial]:
+			_board = _pictures[trial]
+			return _board
 	if keep and _board and pick < 0:
 		return _board
 	board_pick = pick if pick >= 0 else randi() % (1 << 30)

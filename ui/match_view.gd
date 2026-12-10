@@ -238,7 +238,7 @@ func _ready() -> void:
 	for i in 2:
 		var bar := ManaBar.new()
 		bar.name = "Mana%d" % i
-		bar.position = Vector2(950, 686) if i == 0 else Vector2(950, 10)  # (the two lined up)
+		bar.position = Vector2(984, 685) if i == 0 else Vector2(984, 9)  # (in the board's mana slots: x 976-1222, y 13-34 and 686-714)
 		bar.z_index = 15  # in front of the hand's cards (0..9), behind the one risen under the mouse (20)
 		_mana.append(bar)
 		add_child(bar)
