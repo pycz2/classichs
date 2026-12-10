@@ -207,6 +207,47 @@ func test_framing_windows_of_deck_rows_and_heroes() -> void:
 		DirAccess.remove_absolute(root + path)
 
 
+## 0.79's windows (item 21): `history` (the match's history), `list` (a hero's band in the rows of decks and the deck
+## tiles), `avatar` (a player's round picture), `ladder` (his picture in the Scoreboard's rows). A `list` without its
+## own takes the deck row's, a `ladder` the avatar's; then the general framing.
+func test_framing_windows_of_history_lists_avatars_and_the_ladder() -> void:
+	var root := "user://test_art_windows_079"
+	DirAccess.make_dir_recursive_absolute(root + "/my_set")
+	var jpg := FileAccess.get_file_as_bytes("res://art/cards/HERO_08.jpg")
+	for path in ["/my_set/HERO_08.jpg", "/my_set/HERO_09.jpg"]:
+		var f := FileAccess.open(root + path, FileAccess.WRITE)
+		f.store_buffer(jpg)
+		f.close()
+	var f := FileAccess.open(root + "/my_set/framing.json", FileAccess.WRITE)
+	f.store_string('{"HERO_08": {"x": 0.1, "deck_row": {"y": 0.2}, "history": {"zoom": 2}, "avatar": {"y": 0.1}},'
+		+ ' "HERO_09": {"zoom": 1.5, "list": {"y": -0.1}, "ladder": {"zoom": 2}}}')
+	f.close()
+	var was := Art.root
+	Art.root = root
+	Art.reset()
+	Packs.set_choice(Packs.active(), "art", "my_set")
+	var r := Rect2(0, 0, 100, 100)
+	Art.texture("HERO_08")
+	Art.texture("HERO_09")
+	eq(Art.square(r, "HERO_08", "history"), Rect2(-50, -50, 200, 200), "the history's own")
+	eq(Art.square(r, "HERO_08", "list"), Art.square(r, "HERO_08", "deck_row"), "a list without its own: the deck row's")
+	eq(Art.square(r, "HERO_08", "ladder"), Rect2(0, 10, 100, 100), "the ladder without its own: the avatar's")
+	eq(Art.square(r, "HERO_09", "list"), Rect2(0, -10, 100, 100), "the list's own")
+	eq(Art.square(r, "HERO_09", "ladder"), Rect2(-50, -50, 200, 200), "the ladder's own")
+	for w in ["history", "avatar"]:
+		eq(Art.square(r, "HERO_09", w), Art.square(r, "HERO_09"), w + " without its own: the general framing")
+	check(Art.framed("HERO_08", "list") and Art.framed("HERO_09", "list"), "a list framed by its own or the deck row's")
+	check(not Art.framed("HERO_09", "deck_row") and not Art.framed("HERO_09", "history"), "HERO_09's deck row, history")
+	var av := Avatar.node("x", 40, "VAN_EX1_116")
+	eq(av.window, "avatar", "a player's picture: the avatar window")
+	av.free()
+	Art.root = was
+	Art.reset()
+	Packs.set_choice(Packs.active(), "art", "generated")
+	for path in ["/my_set/HERO_08.jpg", "/my_set/HERO_09.jpg", "/my_set/framing.json", "/my_set", ""]:
+		DirAccess.remove_absolute(root + path)
+
+
 ## The framing is read from the pack the picture comes from: a media extension's framing.json frames its own
 ## pictures, never the game's own pictures of a set of the same name.
 func test_framing_comes_from_the_pack_of_the_picture() -> void:

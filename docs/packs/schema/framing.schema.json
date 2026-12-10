@@ -11,7 +11,11 @@
       "y": {"$ref": "#/$defs/shift"},
       "zoom": {"$ref": "#/$defs/zoom"},
       "deck_row": {"$ref": "#/$defs/window"},
-      "hero": {"$ref": "#/$defs/window"}
+      "hero": {"$ref": "#/$defs/window"},
+      "history": {"$ref": "#/$defs/window"},
+      "list": {"$ref": "#/$defs/window"},
+      "avatar": {"$ref": "#/$defs/window"},
+      "ladder": {"$ref": "#/$defs/window"}
     }
   },
   "$defs": {

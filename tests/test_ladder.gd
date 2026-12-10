@@ -68,6 +68,8 @@ func test_ranked_page_around_me_with_my_row_lit() -> void:
 	check(mine != null and mine.get_meta("mine", false), "the player's row is lit")
 	eq(v.find_child("Row_P56", true, false).get_meta("mine", true), false, "another's is not")
 	eq((mine.find_child("Place", true, false) as Label).text, "57")
+	var pics := mine.find_children("*", "Avatar", true, false)
+	eq(pics.map(func(a): return a.window), ["ladder"], "the player's picture framed for the Scoreboard (framing.json `ladder`)")
 	var badge := mine.find_child("Rank", true, false) as RankBadge
 	check(badge.text().contains("5") and badge.tooltip_text == ServerView.rank_text(ranked_row(57, "Moon7")), "the rank: emblem, number, stars")
 	var me_text := (v.find_child("MyPlace", true, false) as Label).text

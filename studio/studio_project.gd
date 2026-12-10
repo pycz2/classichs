@@ -620,17 +620,17 @@ func remove_art(cid: String) -> void:
 
 
 ## art/main/framing.json (docs/packs/format.md §7, classichs-art-framing/1's values): card id -> {x, y, zoom,
-## deck_row?, hero?}.
+## deck_row?, hero?, history?, list?, avatar?, ladder?} (Art.WINDOWS).
 func framing_all() -> Dictionary:
 	var j = _json("art/%s/framing.json" % ART_SET)
 	return j if j is Dictionary else {}
 
 
 ## Where a card's picture sits in a window (Art.WINDOWS; "": the general framing): (x, y, zoom); a window without
-## its own takes the general one, (0, 0, 1) by default.
+## its own takes the one it falls back to (Art.FALLBACK), then the general one, (0, 0, 1) by default.
 func framing(cid: String, window := "") -> Vector3:
 	var e: Dictionary = framing_all().get(cid, {})
-	e = e.get(window, e) if window != "" else e
+	e = e.get(window, e.get(Art.FALLBACK.get(window, ""), e)) if window != "" else e
 	return Vector3(float(e.get("x", 0)), float(e.get("y", 0)), float(e.get("zoom", 1)))
 
 

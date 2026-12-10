@@ -1123,11 +1123,11 @@ static func ctext(ci: Control, x: float, baseline: float, s: String, font_size: 
 
 
 ## A band of a card's picture filling rect (focus: where the band sits, 0 top … 1 bottom), framed as its deck rows
-## are when it has their framing (framing.json `deck_row`).
+## are when it has their framing (framing.json `list`, else `deck_row`).
 static func band(ci: CanvasItem, rect: Rect2, card_id: String, focus := 0.3) -> void:
 	var tex := Art.texture(card_id)
-	if tex == null or Art.framed(card_id, "deck_row"):
-		Art.paint_in(ci, rect, card_id, "rect", "deck_row")
+	if tex == null or Art.framed(card_id, "list"):
+		Art.paint_in(ci, rect, card_id, "rect", "list")
 		return
 	var tw := float(tex.get_width())
 	var th := float(tex.get_height())
@@ -1467,7 +1467,7 @@ class HeroStrip:
 		var r := Rect2(Vector2.ZERO, size)
 		draw_style_box(Palette.box(Color("1b140f"), 8, Color("6b5320"), 2), r)
 		if hero != "":
-			DeckTiles.strip(self, r.grow(-3), hero, 0.3)
+			DeckTiles.strip(self, r.grow(-3), hero, 0.3, "list")
 		DeckTiles.text(self, Vector2(12, size.y / 2.0 + 7), text, 19, Palette.ATTACK, size.x - 20)
 
 

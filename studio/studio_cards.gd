@@ -61,7 +61,8 @@ var _lua := CodeEdit.new()
 var _lua_box := VBoxContainer.new()
 var _framer := Framer.new()
 var _sliders := {}  # x, y, zoom -> HSlider
-## The window the picture is framed for: "" (the card and every window without its own), "deck_row", "hero".
+## The window the picture is framed for: "" (the card and every window without its own), or one of Art.WINDOWS
+## (the card's type offers some: _fill_art).
 var frame_window := ""
 var _windows := OptionButton.new()
 var _art_message := Label.new()
@@ -842,22 +843,38 @@ func _art_tab() -> Control:
 func _fill_art() -> void:
 	var type: String = project.card(cid).type
 	var hero := type == "CHAMPION"
-	if frame_window == "hero" and not hero:
+	# a hero's portrait: its band in the rows of decks (list), never a card's row; a minion may be a player's picture
+	var windows := [["", tr("Card")]] + ([] if hero else [["deck_row", tr("Deck row")]]) + [["history", tr("History")]]
+	if hero:
+		windows += [["hero", tr("Hero")], ["list", tr("List of decks")]]
+	elif type == "MINION":
+		windows += [["avatar", tr("Player's picture")], ["ladder", tr("Scoreboard")]]
+	if not windows.any(func(w): return w[0] == frame_window):
 		frame_window = ""
 	_windows.clear()
-	for w in [["", tr("Card")], ["deck_row", tr("Deck row")]] + ([["hero", tr("Hero")]] if hero else []):
+	for w in windows:
 		_windows.add_item(w[1])
 		_windows.set_item_metadata(_windows.item_count - 1, w[0])
 		if w[0] == frame_window:
 			_windows.select(_windows.item_count - 1)
 	_framer.shape = {"MINION": "oval", "WEAPON": "circle", "POWER": "circle"}.get(type, "arch")
 	_framer.window = {"oval": Vector2(76, 84), "circle": Vector2(70, 70), "arch": Vector2(92, 76)}[_framer.shape]
-	if frame_window == "deck_row":  # a card's row in a deck list (DeckTiles.DeckTile), a hero's in the list of decks
-		_framer.shape = "rect"
-		_framer.window = Vector2(290, 58) if hero else Vector2(244, 30)
-	elif frame_window == "hero":  # the portrait on the board (HeroView.PORTRAIT)
-		_framer.shape = "arch"
-		_framer.window = HeroView.PORTRAIT.size
+	match frame_window:
+		"deck_row":  # a card's row in a deck list (DeckTiles.DeckTile)
+			_framer.shape = "rect"
+			_framer.window = Vector2(244, 30)
+		"list":  # a hero's band in the list of decks (DeckTiles.DeckRow), the deck tiles, the hero choice
+			_framer.shape = "rect"
+			_framer.window = Vector2(290, 58)
+		"history":  # a tile of the match's history (HistoryStrip.TILE)
+			_framer.shape = "rect"
+			_framer.window = Vector2(HistoryStrip.TILE, HistoryStrip.TILE)
+		"avatar", "ladder":  # a player's round picture (Avatar), in the Scoreboard's rows at 40 px
+			_framer.shape = "circle"
+			_framer.window = Vector2(70, 70) if frame_window == "avatar" else Vector2(40, 40)
+		"hero":  # the portrait on the board (HeroView.PORTRAIT)
+			_framer.shape = "arch"
+			_framer.window = HeroView.PORTRAIT.size
 	var path := project.art_path(cid)
 	var img := Image.load_from_file(path) if path != "" else null
 	_framer.texture = ImageTexture.create_from_image(img) if img else null
@@ -866,14 +883,16 @@ func _fill_art() -> void:
 
 
 ## The framing the game uses in the window now: a deck row without its own shows the band at 45 % of the picture's
-## height (a hero's row at 30 %: DeckTiles.strip's focus), as a framing.
+## height (a hero's band in a list at 30 %: DeckTiles.strip's focus), as a framing; a list without its own takes
+## the deck row's (Art.FALLBACK).
 func _frame_now() -> Vector3:
-	if frame_window == "deck_row" and not project.has_framing(cid, "deck_row"):
-		return Vector3(0, 0.2 if project.card(cid).type == "CHAMPION" else 0.05, 1)
+	if frame_window in ["deck_row", "list"] and not project.has_framing(cid, frame_window) \
+			and not project.has_framing(cid, Art.FALLBACK.get(frame_window, "")):
+		return Vector3(0, 0.2 if frame_window == "list" else 0.05, 1)
 	return project.framing(cid, frame_window)
 
 
-## Frames the picture for another window ("", "deck_row", "hero").
+## Frames the picture for another window ("", Art.WINDOWS).
 func set_frame_window(w: String) -> void:
 	frame_window = w
 	_fill_art()
@@ -918,7 +937,7 @@ func set_frame(x: float, y: float, zoom: float) -> void:
 	_touch()
 
 
-## Reset: the general framing centred; a deck row or a hero portrait loses its own framing.
+## Reset: the general framing centred; another window loses its own framing.
 func reset_frame() -> void:
 	if cid == "" or frame_window == "":
 		set_frame(0, 0, 1)

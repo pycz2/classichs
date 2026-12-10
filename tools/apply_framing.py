@@ -5,7 +5,7 @@ Usage: python3 tools/apply_framing.py art-framing.json [--local ~/ClassicHS-loca
 
 art-framing.json is the export of ~/ClassicHS-local/art-framing/index.html (its make.py):
   {"format": "classichs-art-framing/1", "sets": {"<art set>": {"<card id>": {"x": …, "y": …, "zoom": …,
-   "deck_row": {"x": …, "y": …, "zoom": …}, "hero": {…}}}}}   (a deck row's and a hero portrait's own: optional)
+   "deck_row": {"x": …, "y": …, "zoom": …}, "hero": {…}, …}}}}   (a window's own, Art.WINDOWS: optional)
 Each folder of a set gets art/<set>/framing.json (docs/packs/format.md §7) with the cards it has a picture of:
   the copy steps of the packs' recipes (art/cards -> generated, art/simple -> simple, …), the packs' own folders
   (packs/<pack>/art/<set>/), the player's folders in art/ (custom, original: local, not in git) and every level's

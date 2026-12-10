@@ -1960,7 +1960,7 @@ class DeckChip:
 		var col := Palette.of_class(cls)
 		draw_style_box(Palette.raw_box(col.darkened(0.55), 12), r)
 		if hero != "":
-			DeckTiles.strip(self, r.grow(-3), hero, 0.3)
+			DeckTiles.strip(self, r.grow(-3), hero, 0.3, "list")
 		var side := minf(size.y - 24, 52.0)
 		Icons.paint(self, cls, Rect2(Vector2(10, (size.y - side) / 2.0), Vector2(side, side)))
 		var tx := 18.0 + side

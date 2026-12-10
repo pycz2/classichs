@@ -37,7 +37,7 @@ class Split(unittest.TestCase):
             export = {"format": "classichs-art-framing/1", "sets": {
                 "generated": {"A": {"x": 0.1, "y": -0.05, "zoom": 1.35}},
                 "simple": {"A": {"zoom": 2}, "N": {"y": 0.2}, "Z": {"x": 0.5}},
-                "custom": {"A": {"x": -0.2, "deck_row": {"y": 0.1}}, "N": {"x": 0, "y": 0, "zoom": 1, "hero": {"zoom": 1.5}}},
+                "custom": {"A": {"x": -0.2, "deck_row": {"y": 0.1}, "avatar": {"zoom": 1.2}}, "N": {"x": 0, "y": 0, "zoom": 1, "hero": {"zoom": 1.5}}},
                 "original": {"A": {"x": 0, "y": 0, "zoom": 1}}}}
             done, lost = apply_framing.apply(export, repo, local)
 
@@ -47,8 +47,8 @@ class Split(unittest.TestCase):
             self.assertEqual(got("repo/art/cards"), {"A": {"x": 0.1, "y": -0.05, "zoom": 1.35}})
             self.assertEqual(got("repo/art/simple"), {"A": {"zoom": 2}})
             self.assertEqual(got("repo/packs/naxx/art/simple"), {"N": {"y": 0.2}})  # replaced
-            self.assertEqual(got("repo/art/custom"), {"A": {"x": -0.2, "deck_row": {"y": 0.1}}})  # a deck row's own
-            self.assertEqual(got("local/classic/art"), {"A": {"x": -0.2, "deck_row": {"y": 0.1}}})
+            self.assertEqual(got("repo/art/custom"), {"A": {"x": -0.2, "deck_row": {"y": 0.1}, "avatar": {"zoom": 1.2}}})
+            self.assertEqual(got("local/classic/art"), {"A": {"x": -0.2, "deck_row": {"y": 0.1}, "avatar": {"zoom": 1.2}}})
             self.assertEqual(got("local/naxx/art"), {"N": {"x": 0, "y": 0, "zoom": 1, "hero": {"zoom": 1.5}}})  # its hero only
             self.assertIsNone(got("repo/art/original"))
             self.assertEqual(lost, [("simple", "Z")])
