@@ -3,7 +3,7 @@ extends RefCounted
 ## A deck's frame by its format (contract 2): a Wild deck is wrapped in painted ivy (the deck lists, the deck
 ## picker, the deck editor's header, the server's and the tournaments' deck choices); a Standard deck keeps the plain look.
 ## The ivy is our own Codex picture (0.78.1): one sheet of two corners and two repeatable edges on flat magenta, cut
-## into ui/vines/ (the prompt and the cutter: ~/ClassicHS-local/concepts/vines/painted/).
+## into ui/vines/ (the prompt and the cutter: ~/ClassicHS-local/pages/concepts/vines/painted/).
 
 ## The pieces and where the stem leaves each (px in the picture): a corner's vertical stem at x and its horizontal one
 ## at y; an edge's stem at y (the stem is 6 px thick).

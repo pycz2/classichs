@@ -301,7 +301,7 @@ Audio files are `.opus` (preferred: Ogg Opus at 48 kHz), `.ogg` (Ogg Vorbis), `.
   are in it; it is not a rules file (`rules_hash` stays). A player's own folder (`art/<folder>/`, the client's picture sets) may
   have one too. `tools/pack.py` takes a folder's `framing.json` along with its pictures (a `copy` step to `art/`,
   a base pack's own `art/<set>/`, an `--art-set`), several folders of one set add up (a later one wins for a
-  card). The owner frames the pictures in a local page (`~/ClassicHS-local/art-framing/`), and
+  card). The owner frames the pictures in a local page (`~/ClassicHS-local/pages/art-framing/`), and
   `tools/apply_framing.py art-framing.json` writes its export into each set's folders (the repo's, and the
   local `~/ClassicHS-local/<pack>/art` of the `-custom-art` packs).
 - `sounds/<set>/<name>`: event sounds by name (Classic: `play_card`, `attack`,

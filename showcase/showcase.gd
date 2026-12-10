@@ -1,0 +1,237 @@
+extends Control
+## The effects showcase (the web export "Effects showcase", feature tag "showcase"; tools/effects_page.py embeds it in
+## the owner's local page ~/ClassicHS-local/pages/effects/): one effect of showcase/effects.json at a time on a real
+## table, a local Match from the effect's scenario shown by the game's MatchView, its steps played as moves; so what
+## shows is the game's own code. The page says which through the address's hash:
+## `#effect=<id>&card=<card id>&reduced=0|1&loop=0|1&n=<a counter: a new one plays it again>` (desktop and tests: the
+## same words as command line user arguments). The effect starts again after its hold while loop is on.
+
+const CATALOG := "res://showcase/effects.json"
+const GAP := 900  # msec before a step without its own wait
+const HOLD := 2200  # msec to look after the last step
+const HEROES := ["HERO_08", "HERO_01"]
+## The order targets are tried in for "auto" (and after the one a step names).
+const TARGETS := ["enemy_minion", "enemy_hero", "own_minion", "own_hero", "none"]
+
+var effects := {}  # id -> its catalog entry
+var order: Array = []  # the ids, in the catalog's order
+var req := {}  # the request playing now: effect, card, reduced, loop, n
+var subject := ""
+var m: Match
+var view: MatchView
+var stage: Control  # a screen of its own (node effects), null at a table
+var plan: Array = []  # [msec since the start, Callable], in time order
+var t0 := 0
+var error := ""  # why the effect could not play ("" when it did)
+var _hash := "-"
+var _note := Label.new()
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for e in JSON.parse_string(FileAccess.get_file_as_string(CATALOG)).effects:
+		effects[e.id] = e
+		order.append(e.id)
+	_note.position = Vector2(12, 8)
+	_note.z_index = 200
+	_note.add_theme_font_size_override("font_size", 15)
+	_note.add_theme_color_override("font_outline_color", Color.BLACK)
+	_note.add_theme_constant_override("outline_size", 4)
+	add_child(_note)
+	if not OS.has_feature("web"):
+		start(parse("&".join(OS.get_cmdline_user_args())))
+
+
+## The request from the hash's words: {effect, card, reduced, loop, n}.
+static func parse(words: String) -> Dictionary:
+	var out := {"effect": "", "card": "", "reduced": false, "loop": true, "n": ""}
+	for w in words.trim_prefix("#").split("&", false):
+		var kv := w.split("=")
+		var v := kv[1].uri_decode() if kv.size() > 1 else ""
+		match kv[0]:
+			"effect", "card", "n":
+				out[kv[0]] = v
+			"reduced", "loop":
+				out[kv[0]] = v == "1" or v == "true"
+	return out
+
+
+func _process(_d: float) -> void:
+	if OS.has_feature("web"):
+		var h := str(JavaScriptBridge.eval("location.hash", true))
+		if h != _hash:
+			_hash = h
+			start(parse(h))
+	while not plan.is_empty() and Time.get_ticks_msec() - t0 >= plan[0][0]:  # (a restart sets t0 anew)
+		plan.pop_front()[1].call()
+
+
+## Plays an effect (the first of the catalog when the request names none it has) on the subject card the request
+## names, when that card is of a type the effect takes (else the effect's own).
+func start(r: Dictionary) -> void:
+	req = r
+	error = ""
+	Settings.data.reduced_fx = bool(r.reduced)
+	_clear()
+	var e: Dictionary = effects.get(r.effect, effects[order[0]])
+	subject = str(e.get("subject", ""))
+	var want := str(r.card)
+	if want != "" and want != subject:
+		if CardDb.has(want) and Array(e.get("accepts", [])).has(Packs.pack_name(str(CardDb.card(want).get("type", "")))):
+			subject = want
+		else:
+			error = "%s: not a card this effect takes (%s)" % [want, ", ".join(e.get("accepts", []))]
+	t0 = Time.get_ticks_msec()
+	var t := 0
+	if e.has("node"):
+		stage = _node(str(e.node))
+		add_child(stage)
+	else:
+		_table(e)
+		for st in e.get("steps", []):
+			t += int(st.get("wait", GAP))
+			plan.append([t, _step.bind(st)])
+	plan.append([t + int(e.get("hold", HOLD)), func(): if req.loop: start(req)])
+	_note.text = "%s%s" % [e.title, ("  ·  " + error) if error != "" else ""]
+	move_child(_note, -1)
+
+
+func _clear() -> void:
+	plan.clear()
+	for n in [view, stage]:
+		if n:
+			n.queue_free()
+	view = null
+	stage = null
+	m = null
+
+
+## The effect's table: its players with the subject card in place of $S, ten mana each, player 0 looking.
+func _table(e: Dictionary) -> void:
+	var players := []
+	for i in 2:
+		var p: Dictionary = _with_subject(e.get("p%d" % i, {}))
+		p.merge({"hero": HEROES[i], "mana": 10, "max_mana": 10})
+		players.append(p)
+	m = Match.new()
+	m.bot_delay = 99999.0  # the other side moves only when a step says so
+	var why := m.setup({"scenario": {"current": 0, "players": players}}, [false, true])
+	if why != "":
+		error = why
+		m = null
+		return
+	view = MatchView.new()
+	add_child(view)
+	view.bind(m)
+
+
+func _with_subject(v: Variant) -> Variant:
+	if v is String:
+		return subject if v == "$S" else v
+	if v is Array:
+		return v.map(_with_subject)
+	if v is Dictionary:
+		var out := {}
+		for k in v:
+			out[k] = _with_subject(v[k])
+		return out
+	return v
+
+
+## One step: the legal move of player 0 it names, its target the first of `at` then TARGETS the game allows.
+func _step(st: Dictionary) -> void:
+	if m == null:
+		return
+	var g := m.game
+	var what := str(st.get("do", ""))
+	if what == "end_turn":
+		m.submit({"type": "end_turn", "player": 0})
+		return
+	var acts := m.legal().filter(func(a): return int(a.get("player", -1)) == 0)
+	match what:
+		"play":
+			var card := str(_with_subject(st.get("card", "$S")))
+			acts = acts.filter(func(a): return a.type == "play" and g.ent(int(a.entity)) and g.ent(int(a.entity)).card_id == card)
+		"attack":
+			var hero := str(st.get("from", "own_minion")) == "own_hero"
+			acts = acts.filter(func(a): return a.type == "attack" and (int(a.attacker) == g.players[0].hero.id) == hero)
+		"power":
+			acts = acts.filter(func(a): return a.type == "hero_power")
+	var key := "defender" if what == "attack" else "target"
+	var tries := [str(st.get("at", "auto"))] + TARGETS
+	for want in tries:
+		for a in acts:
+			if _target_kind(g, int(a.get(key, -1))) == want:
+				var r := m.submit(a)
+				if not r.ok:
+					_fail(str(r.error))
+				return
+	_fail("no legal %s for %s" % [what, subject])
+
+
+func _target_kind(g: GameView, id: int) -> String:
+	if id < 0:
+		return "none"
+	for p in 2:
+		var side := "own_" if p == 0 else "enemy_"
+		if g.players[p].hero.id == id:
+			return side + "hero"
+		if g.players[p].board.any(func(x): return x.id == id):
+			return side + "minion"
+	return "other"
+
+
+func _fail(why: String) -> void:
+	error = why
+	_note.text += "  ·  " + why
+
+
+## A screen of its own: the search's portal and its roulette of names, the ranked result, the card backs.
+func _node(kind: String) -> Control:
+	match kind:
+		"search":
+			var c := Portrait.new()
+			c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			var fx := SearchFx.new()
+			var pr := Rect2(Vector2(535, 150), Vector2(210, 226))
+			fx.position = pr.position - Vector2(90, 90)
+			fx.size = pr.size + Vector2(180, 180)
+			fx.around(pr.get_center() - fx.position, pr.size / 2.0)
+			c.add_child(fx)
+			var reel := SearchFx.Reel.new()
+			reel.position = Vector2(490, 430)
+			reel.size = Vector2(300, 102)
+			c.add_child(reel)
+			plan.append([3200, func():
+				fx.found(reel.stop_on("CoinFlipper"))])
+			return c
+		"rank":
+			var c := Control.new()
+			c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			c.ready.connect(func(): RankResult.open(c, {"result": "win", "rank": {"rank": 14, "stars": 0}, "rank_before": {"rank": 15, "stars": 3}}))
+			return c
+	var b := Backs.new()
+	b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return b
+
+
+## The search screen's hero portrait (the portal turns round it).
+class Portrait:
+	extends Control
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("1b1510"))
+		ServerView.portrait(self, Rect2(Vector2(535, 150), Vector2(210, 226)), "HERO_08")
+
+
+## Every card back the game draws (the common ones and the active version's eras'), with its name.
+class Backs:
+	extends Control
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("1b1510"))
+		var all: Array = CardBacks.NAMES + CardBacks.era_backs()
+		for i in all.size():
+			var r := Rect2(Vector2(40 + (i % 8) * 152, 40 + (i / 8) * 230), Vector2(120, 170))
+			CardBacks.draw(self, r, all[i])
+			draw_string(ThemeDB.fallback_font, r.position + Vector2(0, 192), CardBacks.label(all[i]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 14)

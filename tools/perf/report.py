@@ -2,7 +2,7 @@
 """The performance harness's report: an HTML page of charts and tables from runs of tools/perf/web_run.mjs
 (godot.csv, chrome.csv) and desktop runs (a PerfLog CSV), plus a findings fragment (HTML) written by hand.
 
-Usage: python3 tools/perf/report.py --out ~/ClassicHS-local/perf-report/index.html \
+Usage: python3 tools/perf/report.py --out ~/ClassicHS-local/pages/reports/perf-report/index.html \
          --run "Web=/tmp/classichs-perf/web-run" --run "Desktop=/path/perf-....csv" [--findings findings.html]
 A run is a directory (godot.csv, chrome.csv inside) or a PerfLog CSV file.
 """

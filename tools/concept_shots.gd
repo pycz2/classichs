@@ -1,9 +1,9 @@
 extends SceneTree
-## The skeuomorphic concepts' shots (~/ClassicHS-local/concepts/skeuo/BRIEF.md): the same 12 screens and the same
+## The skeuomorphic concepts' shots (~/ClassicHS-local/pages/concepts/skeuo/BRIEF.md): the same 12 screens and the same
 ## board for every variant, from the real screens, in a profile of its own. Needs a window (never the owner's
 ## profile, never his mouse: the window lets the mouse through; hover and drags are pushed as events).
 ## Usage: CHS_SHOTS=<folder> godot --path . --script res://tools/concept_shots.gd -- [shot names…]
-##   (no CHS_SHOTS: "final"). Out: ~/ClassicHS-local/concepts/skeuo/<folder>/<shot>.png.
+##   (no CHS_SHOTS: "final"). Out: ~/ClassicHS-local/pages/concepts/skeuo/<folder>/<shot>.png.
 ##   `-- fps [match|collection]`: the frame rate (tools/fps_probe.gd).
 ##   `-- clip <button|card|attack>`: frames for a clip (run with --write-movie <dir>/f.png --fixed-fps 30).
 ## Hand hover needs one line in MatchView._track_hand_hover: `var m: Vector2 = get_meta("mouse", get_local_mouse_position())`.
@@ -44,7 +44,7 @@ func _initialize() -> void:
 	# the system's own mouse and keys never reach the game (a hover from the real cursor spoiled a shot): only the
 	# events this script pushes do
 	DisplayServer.window_set_input_event_callback(func(_e: InputEvent): pass)
-	out = OS.get_environment("HOME") + "/ClassicHS-local/concepts/skeuo/" + variant
+	out = OS.get_environment("HOME") + "/ClassicHS-local/pages/concepts/skeuo/" + variant
 	DirAccess.make_dir_recursive_absolute(out)
 	_run()
 

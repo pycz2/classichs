@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The UI audit's local report: ~/ClassicHS-local/ui-audit/index.html from the findings files
-~/ClassicHS-local/ui-audit/findings/*.json (each a list of findings) and the shots under shots/.
+"""The UI audit's local report: ~/ClassicHS-local/pages/ui-audit/index.html from the findings files
+~/ClassicHS-local/pages/ui-audit/findings/*.json (each a list of findings) and the shots under shots/.
 
 A finding: {screen, title, kind, severity (high|medium|low), lang (ru|en|both), size ("1280x720", "all" ...),
 shot ("shots/<group>/<file>.jpg"), box [x, y, w, h] (shot pixels; optional), what, repro, checked (true: looked
@@ -8,13 +8,13 @@ at by eye, false: the layout script only; default true), more?: [{shot, box?, ca
 out_of_box, cut, off_window, contrast, wrong_language, missing_translation, small_text, other.
 The page lets the owner mark each finding "fix" or "false" (with a note), kept in the browser (localStorage by
 the finding's stable id), exported/imported as JSON, and builds a prompt for a coding agent from the "fix" ones.
-Optional: ~/ClassicHS-local/ui-audit/notes.html (put under the title).
+Optional: ~/ClassicHS-local/pages/ui-audit/notes.html (put under the title).
 Usage: tools/ui_audit_report.py
 """
 import hashlib, html, json, struct, sys
 from pathlib import Path
 
-BASE = Path.home() / "ClassicHS-local" / "ui-audit"
+BASE = Path.home() / "ClassicHS-local" / "pages" / "ui-audit"
 KINDS = {"overlap": "наложение", "out_of_box": "текст вне рамки", "cut": "обрезанный текст",
          "off_window": "за краем окна", "contrast": "плохой контраст", "wrong_language": "не тот язык",
          "missing_translation": "нет перевода", "small_text": "мелкий текст", "other": "другое"}

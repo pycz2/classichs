@@ -14,7 +14,7 @@ Usage (from the repo root):
   python3 tools/expansions_report.py shots [set ...] [--custom|--dist] [--only=name,...] [--langs=en,ru]
   python3 tools/expansions_report.py selftest           # the commit text parser's own check
 Shots need a window and run one at a time (a lock file); each run has its own user dir. Out:
-~/ClassicHS-local/report-expansions/ (index.html, shots/<set>/<custom|dist>/<lang>_<name>.jpg, assets/).
+~/ClassicHS-local/pages/reports/report-expansions/ (index.html, shots/<set>/<custom|dist>/<lang>_<name>.jpg, assets/).
 """
 import fcntl
 import html
@@ -29,7 +29,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCAL = Path.home() / "ClassicHS-local"
-OUT = LOCAL / "report-expansions"
+OUT = LOCAL / "pages" / "reports" / "report-expansions"
 SCENES = ROOT / "tools" / "expansions_report"
 GODOT = shutil.which("godot") or "godot"
 

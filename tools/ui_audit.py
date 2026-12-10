@@ -2,7 +2,7 @@
 """Runs one group of the UI audit (tools/ui_audit.gd) in a window, with its own user dir.
 
 Usage: tools/ui_audit.py <group> [--sizes 1280x720,844x390] [--langs ru,en] [--only a,b] [--packs p1,p2] [--out dir] [--phone]
-Shots: ~/ClassicHS-local/ui-audit/shots/<group>/ or --out (its checks.jsonl there too; a run starts it anew).
+Shots: ~/ClassicHS-local/pages/ui-audit/shots/<group>/ or --out (its checks.jsonl there too; a run starts it anew).
 The main pack: ~/ClassicHS-local/loot-custom-art.cardpack (every card up to Kobolds & Catacombs, with art).
 """
 import argparse, json, os, shutil, subprocess, sys, tempfile
@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCAL = Path.home() / "ClassicHS-local"
-OUT = LOCAL / "ui-audit" / "shots"
+OUT = LOCAL / "pages" / "ui-audit" / "shots"
 SIZES = "1280x720,844x390,390x844"
 MAIN = LOCAL / "loot-custom-art.cardpack"
 
@@ -25,7 +25,7 @@ def main() -> int:
     ap.add_argument("--keep", action="store_true", help="keep the shots and checks of earlier runs")
     ap.add_argument("--phone", action="store_true", help="main's phone layout (a scroller in a wide landscape, turn the phone in portrait)")
     ap.add_argument("--timeout", type=int, default=1800)
-    ap.add_argument("--out", default="", help="the shots' folder (default: ~/ClassicHS-local/ui-audit/shots/<group>)")
+    ap.add_argument("--out", default="", help="the shots' folder (default: ~/ClassicHS-local/pages/ui-audit/shots/<group>)")
     a = ap.parse_args()
     out = Path(a.out).expanduser() if a.out else OUT / a.group
     if not a.keep and out.exists() and not a.only:
