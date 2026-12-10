@@ -415,6 +415,46 @@ func test_inline_delete_copy_export() -> void:
 	_store_restore()
 
 
+## A phone: the decks drop their small buttons; a tap opens big ones under the deck (Edit, Copy, Export Code, Delete,
+## which still asks first), a second tap or a tap on another deck folds them. A big screen keeps the small buttons.
+func test_phone_deck_list_big_buttons_under_a_tapped_deck() -> void:
+	TouchInput.phone = true
+	var v := _two_decks()
+	var row := func(i: int) -> Button: return v.find_child("Deck%d" % i, true, false)
+	check(row.call(0).find_child("Actions", true, false) == null, "no small buttons")
+	row.call(0).pressed.emit()
+	eq(v.editing, null, "a tap does not open the deck")
+	var big := v.find_child("Expanded0", true, false)
+	check(big != null, "big buttons under the deck")
+	for n in ["Edit", "Copy", "Export", "Delete"]:
+		var b := big.find_child(n, true, false) as Button if big else null
+		check(b != null and b.custom_minimum_size.y >= 44 and b.text != "", n + ": big, with a label")
+	row.call(1).pressed.emit()
+	check(v.find_child("Expanded0", true, false) == null and v.find_child("Expanded1", true, false) != null, "another deck: it moves there")
+	row.call(1).pressed.emit()
+	check(v.find_child("Expanded1", true, false) == null, "a second tap folds")
+	row.call(0).pressed.emit()
+	(v.find_child("Expanded0", true, false).find_child("Copy", true, false) as Button).pressed.emit()
+	eq(v.decks.size(), 3, "Copy")
+	(v.find_child("Expanded0", true, false).find_child("Export", true, false) as Button).pressed.emit()
+	var out := v.find_child("CodeOutput", true, false) as TextEdit
+	check(out != null and out.text == DeckCode.text(v.decks[0]), "Export Code: the code in a popup")
+	v._close()
+	(v.find_child("Expanded0", true, false).find_child("Delete", true, false) as Button).pressed.emit()
+	eq(v.decks.size(), 3, "Delete asks first")
+	(v.find_child("Cancel", true, false) as Button).pressed.emit()
+	(v.find_child("Expanded0", true, false).find_child("Edit", true, false) as Button).pressed.emit()
+	eq(v.editing, v.decks[0], "Edit opens the deck")
+	v.free()
+	TouchInput.phone = false
+	v = _two_decks()
+	check(v.find_child("Deck0", true, false).find_child("Actions", true, false) != null, "a big screen: the small buttons")
+	(v.find_child("Deck0", true, false) as Button).pressed.emit()
+	eq(v.editing, v.decks[0], "and a click opens the deck")
+	v.free()
+	_store_restore()
+
+
 func test_filters_combine() -> void:
 	var c := CollectionView.new()
 	root().add_child(c)

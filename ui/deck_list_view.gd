@@ -39,6 +39,8 @@ var _panel := Panel.new()
 ## A game with Standard and Wild: the open deck's format button, and the vines around its header (a Wild deck).
 var _format_b: Button
 var _vines: Control
+## A phone (TouchInput.phone): the deck whose big buttons show under it (-1: none).
+var opened := -1
 ## A game played through a server: the decks are this connection's (DeckStore.link; null = this device's).
 var link: ServerLink = DeckStore.link
 ## Decks whose first deck_save is on the way, by the ref it carries.
@@ -177,6 +179,14 @@ func refresh() -> void:
 		var row := DeckTiles.DeckRow.new(decks[i])
 		row.name = "Deck%d" % i
 		var idx := i
+		if TouchInput.phone:  # a tap opens (or folds) big buttons under the deck: small ones are too small for a finger
+			row.pressed.connect(func():
+				opened = -1 if opened == idx else idx
+				refresh())
+			list.add_child(row)
+			if opened == idx:
+				list.add_child(_big_actions(idx))
+			continue
 		row.pressed.connect(func(): edit_deck(idx))
 		var acts := HBoxContainer.new()  # small buttons in the lower right corner
 		acts.name = "Actions"
@@ -195,6 +205,23 @@ func refresh() -> void:
 			acts.add_child(b)
 		list.add_child(row)
 	_refresh_deck()
+
+
+## A phone: the tapped deck's actions as big buttons (a sign and a label) in two rows under it.
+func _big_actions(i: int) -> Control:
+	var grid := GridContainer.new()
+	grid.name = "Expanded%d" % i
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	for spec in [["edit", "Edit", edit_deck], ["copy", "Copy", copy_deck], ["export", "Export Code", show_export],
+			["delete", "Delete", _confirm_delete]]:
+		var b := DeckTiles.Action.new(spec[0], tr(spec[1]), tr(spec[1]))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var act: Callable = spec[2]
+		b.pressed.connect(func(): act.call(i))
+		grid.add_child(b)
+	return grid
 
 
 func _show_mode() -> void:
@@ -346,6 +373,7 @@ func copy_deck(i: int) -> void:
 
 func delete_deck(i: int) -> void:
 	if i >= 0 and i < decks.size():
+		opened = -1
 		if decks[i] == editing:
 			close_deck()
 		if link and server_id(decks[i]) > 0:

@@ -216,17 +216,22 @@ class Bar:
 			draw_style_box(Palette.box(fill, 13), Rect2(r.position + Vector2(2, 2), Vector2((r.size.x - 4) * ratio, r.size.y - 4)))
 
 
-## A small square button with a drawn sign: "copy", "export", "delete" or "server" (a tick:
-## a cloud, lit with a check mark while the deck is kept on the server).
+## A small square button with a drawn sign: "copy", "export", "delete", "edit" or "server" (a tick:
+## a cloud, lit with a check mark while the deck is kept on the server). With a label (a phone's big buttons under a
+## tapped deck): finger-sized, the sign bigger and the label under it.
 class Action:
 	extends Button
 	var kind := ""
 
-	func _init(k: String, tip: String) -> void:
+	func _init(k: String, tip: String, label := "") -> void:
 		kind = k
 		name = k.capitalize()
 		tooltip_text = tip
-		custom_minimum_size = Vector2(28, 26)
+		text = label  # (_draw draws it under the sign; the button's own text is see-through and names it)
+		clip_text = true
+		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+			add_theme_color_override(c, Color(0, 0, 0, 0))
+		custom_minimum_size = Vector2(28, 26) if label == "" else Vector2(150, 74)
 		size = custom_minimum_size
 		focus_mode = Control.FOCUS_NONE
 		flat = true
@@ -236,9 +241,13 @@ class Action:
 		var r := Rect2(Vector2.ZERO, size)
 		var red := kind == "delete"
 		var edge := (Color("ff7a5c") if red else Frames.GOLD) if is_hovered() else Color("6b5320")
-		draw_style_box(Palette.box(Color(0.08, 0.05, 0.03, 0.85), 6, edge, 1), r)
-		var c := r.get_center()
+		draw_style_box(Palette.box(Color(0.08, 0.05, 0.03, 0.85), 6 if text == "" else 10, edge, 1 if text == "" else 2), r)
 		var ink := Color("ffb4a2") if red and is_hovered() else Color("f4ead5")
+		if text != "":
+			var w := minf(get_theme_font("font", "Label").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x, size.x - 12)
+			DeckTiles.text(self, Vector2((size.x - w) / 2.0, size.y - 13), text, 17, ink, size.x - 12)
+		draw_set_transform(r.get_center() if text == "" else Vector2(size.x / 2.0, 26), 0.0, Vector2.ONE * (1.0 if text == "" else 1.6))
+		var c := Vector2.ZERO
 		match kind:
 			"server":
 				var lit := button_pressed
@@ -259,3 +268,7 @@ class Action:
 				draw_polyline(PackedVector2Array([c + Vector2(-6, 0), c + Vector2(-6, 6), c + Vector2(6, 6), c + Vector2(6, 0)]), ink, 1.5, true)
 				draw_line(c + Vector2(0, 3), c + Vector2(0, -7), ink, 1.5, true)
 				draw_polyline(PackedVector2Array([c + Vector2(-3.5, -4), c + Vector2(0, -7.5), c + Vector2(3.5, -4)]), ink, 1.5, true)
+			"edit":  # a pencil
+				draw_line(c + Vector2(-4, 4), c + Vector2(5, -5), ink, 3.0, true)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-7, 7), c + Vector2(-5.5, 2.5), c + Vector2(-2.5, 5.5)]), ink)
+		draw_set_transform(Vector2.ZERO)
