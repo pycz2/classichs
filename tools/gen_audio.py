@@ -567,6 +567,22 @@ BATTLE_3 = [  # A dorian 6/8 jig: a tavern brawl
 ]
 
 
+def fuse_boom():
+    """The turn timer's rope reaches End Turn: a soft blast (a low thump, a rumbling burst) and crackling embers.
+    Its own random numbers: the other sounds stay as they are."""
+    r = random.Random(81)
+    n = int(RATE * 1.1)
+    out, lp, lp2 = [], 0.0, 0.0
+    for k in range(n):
+        t = k / RATE
+        lp += 0.08 * (r.uniform(-1, 1) - lp)  # a dark rumble
+        lp2 += 0.5 * (r.uniform(-1, 1) - lp2)
+        burst = (lp * 2.2 * math.exp(-t / 0.28) + lp2 * 0.5 * math.exp(-t / 0.05)) * min(1.0, k / (0.004 * RATE))
+        crackle = (r.uniform(-1, 1) * 0.6 if r.random() < 0.004 * math.exp(-t / 0.4) else 0.0)
+        out.append(burst + crackle)
+    return mix(out, tone(70, 0.7, "sine", 32, attack=0.003, release=0.4, vol=0.8))
+
+
 def build():
     save("click", tone(1200, 0.05, "square", release=0.015, vol=0.25))
     save("play_card", mix(noise(0.12, 0.05, 0.3, 0.6), tone(220, 0.2, "sine", 110, release=0.08, vol=0.5)))
@@ -595,6 +611,7 @@ def build():
                           (("C5", 0.15), ("E5", 0.15), ("G5", 0.15), ("C6", 0.6))]))
     save("defeat", seq(*[tone(note(n), d, "tri", release=d * 0.8, vol=0.3) for n, d in
                          (("G4", 0.3), ("E4", 0.3), ("C4", 0.3), ("C3", 0.9))]))
+    save("fuse_boom", fuse_boom())
     # Music: 60-90 s songs (intro, A, B, bridge, A with ornaments, ending that leads back).
     save("menu", song(67, "major", 60 / 108, "waltz", MENU, 1))
     save("battle_1", song(74, "minor", 60 / 126, "four", BATTLE_1, 2))

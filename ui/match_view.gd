@@ -1109,8 +1109,12 @@ func tick(delta: float) -> void:
 	var roped := _time_left <= timer("fuse") and not mull
 	if roped and not _rope.visible and controller.game.current == viewer() and not watching:
 		Sound.say(controller.game.players[viewer()].hero.card_id, "time")  # the rope starts burning
+	var was := _rope.left if _rope.visible else 0.0
 	_rope.visible = roped  # the mulligan has its numbers instead
+	_rope.end_x = _end_turn.position.x
 	_rope.left = _time_left / timer("fuse")
+	if roped and was > 0.0 and _rope.left <= 0.0:
+		_rope_boom()
 	var count: Label = _mulligan_count if is_instance_valid(_mulligan_count) else null
 	if count:
 		count.visible = mull and _time_left <= MULLIGAN_WARN and not controller.game.players[viewer()].mulliganed
@@ -1126,6 +1130,16 @@ func tick(delta: float) -> void:
 		_end_drag()
 		_sel = {}
 		controller.timeout(me)
+
+
+## The rope's fire reached End Turn (the turn's time is out): a bang, the button spins over to the other side's
+## turn (around its upright middle line), the table shakes.
+func _rope_boom() -> void:
+	Sound.play("fuse_boom" if Sound.path_for("fuse_boom") != "" else "hit_big")
+	TableFx.spawn(_fx, "hurt", Vector2(_end_turn.position.x, Fuse.FROM.y), Color("ffb347"))
+	if Match.shake_enabled:
+		_shake(1.5)
+	_set_end_side(_end_turn.get_meta("side", "own") != "own", true)
 
 
 ## Whether turns are timed now: online games always; local ones (training, hotseat) while a
@@ -3772,7 +3786,8 @@ func _secret_card(ev: Dictionary, at: Vector2) -> CardView:
 
 ## The End Turn button turns over (as if around its middle line) when the turn changes sides: "End Turn"
 ## on the player's own turn, "Enemy Turn" on the other's.
-func _set_end_side(mine: bool) -> void:
+## spin: it turns around its upright middle line instead (the rope's bang).
+func _set_end_side(mine: bool, spin := false) -> void:
 	var text := tr("End Turn") if mine else tr("Enemy Turn")
 	var side := "own" if mine else "enemy"
 	var first := not _end_turn.has_meta("side")
@@ -3790,13 +3805,15 @@ func _set_end_side(mine: bool) -> void:
 		_end_turn.text = text
 		return
 	_end_turn.pivot_offset = _end_turn.size / 2.0
+	var flat := "scale:x" if spin else "scale:y"  # the axis that goes through 0, and the other one
+	var wide := "scale:y" if spin else "scale:x"
 	var tw := _end_turn.create_tween()
-	tw.tween_property(_end_turn, "scale:y", 0.0, Anim.d(0.14)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(_end_turn, "scale:x", 1.06, Anim.d(0.14))
+	tw.tween_property(_end_turn, flat, 0.0, Anim.d(0.14)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(_end_turn, wide, 1.06, Anim.d(0.14))
 	tw.parallel().tween_property(_end_turn, "self_modulate", Color(0.5, 0.5, 0.5), Anim.d(0.14))
 	tw.tween_callback(func(): _end_turn.text = text)
-	tw.tween_property(_end_turn, "scale:y", 1.0, Anim.d(0.22)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(_end_turn, "scale:x", 1.0, Anim.d(0.22))
+	tw.tween_property(_end_turn, flat, 1.0, Anim.d(0.22)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_end_turn, wide, 1.0, Anim.d(0.22))
 	tw.parallel().tween_property(_end_turn, "self_modulate", Color.WHITE, Anim.d(0.22))
 	tw.tween_callback(func(): _end_turn.remove_meta("flip"))
 	_end_turn.set_meta("flip", tw)
@@ -4198,12 +4215,16 @@ func _float_text(id: int, text: String, color: Color, old: Dictionary, font_size
 	tw.tween_callback(l.queue_free)
 
 
-## The table shakes; strength 2 is a heavy blow (wider and longer).
+## The table shakes; strength 2 is a heavy blow (wider and longer). The effects over it (splats, numbers, flying
+## cards: _fx) shake with it.
 func _shake(strength := 1.0) -> void:
 	var tw := create_tween()
 	for i in int(6 * strength):
-		tw.tween_property(_layer, "position", Vector2(randf_range(-8, 8), randf_range(-6, 6)) * strength, 0.04)
+		var at := Vector2(randf_range(-8, 8), randf_range(-6, 6)) * strength
+		tw.tween_property(_layer, "position", at, 0.04)
+		tw.parallel().tween_property(_fx, "position", at, 0.04)
 	tw.tween_property(_layer, "position", Vector2.ZERO, 0.05)
+	tw.parallel().tween_property(_fx, "position", Vector2.ZERO, 0.05)
 
 
 # --- overlays -------------------------------------------------------------------
