@@ -7,8 +7,11 @@ extends RefCounted
 ## Draws a horizontal strip of a card's picture across rect, darker on the left
 ## so white text there stays readable. Framed by the picture's framing for deck rows (framing.json `deck_row`,
 ## docs/packs/format.md §7); a picture without it: the band at focus (0 top … 1 bottom) across its whole width.
+## ci keeps the picture it drew: the drawing holds only its RID, and Art's cache frees the pictures it drops (paging far
+## through the Collection) — a row would show nothing until it is drawn again.
 static func strip(ci: CanvasItem, rect: Rect2, card_id: String, focus := 0.45) -> void:
 	var tex := Art.texture(card_id)
+	ci.set_meta(&"strip_" + card_id, tex)
 	if tex and Art.framed(card_id, "deck_row"):
 		Art.paint_in(ci, rect, card_id, "rect", "deck_row")
 	elif tex:
