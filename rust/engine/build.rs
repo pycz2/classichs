@@ -1,6 +1,6 @@
 //! Embeds the built-in Classic ruleset: the rules part of the pack source
 //! (packs/classic: manifest, rules, missions, scripts) and its cards.json, made
-//! here from data/cards.json + cards.patch.json as `tools/pack.py` makes it
+//! here from data/cards.json + cards.patch.json + data/code_aliases.json as `tools/pack.py` makes it
 //! (recipe step `hsjson`; names and texts are left out: the engine needs none).
 
 use serde_json::{json, Map, Value};
@@ -21,9 +21,10 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 /// tools/pack.py step_hsjson (without the texts).
-fn classic_cards(data: &[u8], patch: &[u8]) -> Vec<u8> {
+fn classic_cards(data: &[u8], patch: &[u8], aliases: &[u8]) -> Vec<u8> {
     let mut data: Vec<Map<String, Value>> = serde_json::from_slice(data).expect("data/cards.json");
     let patch: Map<String, Value> = serde_json::from_slice(patch).expect("cards.patch.json");
+    let aliases: Map<String, Value> = serde_json::from_slice(aliases).expect("data/code_aliases.json");
     let fields = [("cardClass", "class"), ("rarity", "rarity"), ("set", "set"), ("collectible", "collectible"),
         ("cost", "cost"), ("attack", "attack"), ("health", "health"), ("durability", "durability"), ("race", "race"),
         ("mechanics", "keywords"), ("referencedTags", "refs"), ("spellDamage", "spell_power"), ("overload", "mana_lock"),
@@ -52,6 +53,9 @@ fn classic_cards(data: &[u8], patch: &[u8]) -> Vec<u8> {
                     }
                 }
             }
+            if let Some(a) = aliases.get(c["id"].as_str().unwrap_or("")) {
+                card.insert("code_aliases".into(), a.clone());
+            }
             if let Some(Value::Object(p)) = patch.get(c["id"].as_str().unwrap_or("")) {
                 for (k, v) in p {
                     if v.is_null() {
@@ -78,14 +82,15 @@ fn main() {
         files.extend(v.into_iter().filter(|p| p.extension().is_some_and(|e| e == ext)));
         println!("cargo:rerun-if-changed={}", src.join(d).display());
     }
-    let (data_p, patch_p) = (root.join("data/cards.json"), src.join("cards.patch.json"));
+    let (data_p, patch_p, aliases_p) = (root.join("data/cards.json"), src.join("cards.patch.json"), root.join("data/code_aliases.json"));
     let data = std::fs::read(&data_p).expect("data/cards.json");
-    std::fs::write(out_dir.join("cards.json"), classic_cards(&data, &std::fs::read(&patch_p).expect("cards.patch.json"))).unwrap();
+    let (patch, aliases) = (std::fs::read(&patch_p).expect("cards.patch.json"), std::fs::read(&aliases_p).expect("data/code_aliases.json"));
+    std::fs::write(out_dir.join("cards.json"), classic_cards(&data, &patch, &aliases)).unwrap();
     let hash: String = Sha256::digest(&data).iter().map(|b| format!("{b:02x}")).collect();
     let mut out = format!("/// SHA-256 of data/cards.json (`ping`'s data hash).\npub const DATA_HASH: &str = {hash:?};\n");
     out += "pub const FILES: &[(&str, &[u8])] = &[\n";
     out += &format!("    (\"cards.json\", include_bytes!({:?})),\n", out_dir.join("cards.json").display().to_string());
-    for f in files.iter().chain([&data_p, &patch_p]) {
+    for f in files.iter().chain([&data_p, &patch_p, &aliases_p]) {
         println!("cargo:rerun-if-changed={}", f.display());
     }
     for f in &files {

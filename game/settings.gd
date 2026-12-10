@@ -6,10 +6,12 @@ extends RefCounted
 ## name}] (D14; the same address may be there twice with other logins: the id tells them apart,
 ## the first one's id is its address; an old single "server" becomes the list). "layout": the
 ## version of the player's files (Migration; 0 = before 0.40). "training_format": Training's last Standard or Wild.
+## "training_bot_deck": the bot's deck in Training (TrainingSetup.bot_source).
 
 const DEFAULT_PATH := "user://settings.json"
 const DEFAULTS := {"language": "", "music": 0.5, "sfx": 0.8, "shake": true, "fullscreen": false,
 	"favourite_versions": {},
+	"training_bot_deck": "basic",
 	"tracker": false, "fps": false, "reduced_fx": false, "perf": false, "anim_speed": 1, "card_back": CardBacks.DEFAULT, "tracker_deck": true, "tracker_opp": true, "tracker_opp_deck": true,
 	"servers": [], "bot_level": "medium", "training_format": "", "pack": {}, "pack_sets": {}, "pack_versions": {}, "layout": 0}
 const BUSES := ["Music", "SFX"]
@@ -69,6 +71,9 @@ static func load_settings() -> void:
 						data[k] = v
 				elif k == "training_format":
 					if v is String and v in ["", "standard", "wild"]:
+						data[k] = v
+				elif k == "training_bot_deck":
+					if v is String and (v in ["basic", "class", "any"] or (v.begins_with("t:") and v.length() <= 100)):
 						data[k] = v
 				elif v is String and (v == "" or Locale.LANGS.has(v)):
 					data[k] = v

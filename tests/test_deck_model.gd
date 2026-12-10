@@ -75,7 +75,7 @@ func test_decode_rejects_non_classic_cards() -> void:
 	var d := DeckCode.pack(2, [31], [99999], [])
 	var r := DeckCode.decode(d)
 	eq(r.deck, null, "no deck")
-	check(r.error.contains("Classic"), r.error)
+	check(r.error.contains("99999"), r.error)
 
 
 func test_decode_legacy_dbf_ids() -> void:
@@ -258,3 +258,67 @@ func test_neon_code_matches_the_server() -> void:
 	eq(r.deck.sorted_counts(), t.deck.sorted_counts(), "the same cards")
 	eq(r.deck.hero, t.deck.hero, "the same champion")
 	Packs.set_active(classic)
+
+
+## Deck sites today name some old cards by their later reprints' numbers (the 2021 Core set: code_aliases in the
+## pack): the owner's Kobolds & Catacombs Paladin deck imports in 22611; export writes the era's own numbers.
+func test_reprint_numbers_import_in_their_version() -> void:
+	var p := _eras()
+	if p == null:
+		return
+	Packs.set_active(p.version_view("22611"))
+	var r := DeckCode.decode("AAEBAZ8FBK8EkbwCucECnOICDUanBdQF9QWrBtmuArjHApXOAvjSAvvTAtblApGgBMmgBAAA")
+	eq(r.error, "", "imported")
+	if r.deck:
+		eq(r.deck.cards.size(), 30, "30 cards")
+		check(r.deck.cards.has("VAN_CS2_188") and r.deck.cards.has("ICC_038"), "Abusive Sergeant and Righteous Protector")
+		var era := DeckCode.decode("AAEBAZ8FBK8EkbwCucECnOICDUbyAacF1AX1BasG2a4CuMcC48sClc4C+NIC+9MC1uUCAA==")
+		eq(era.deck.sorted_counts(), r.deck.sorted_counts(), "the same deck as with the era's numbers")
+		check(not DeckCode.parse(DeckCode.encode(r.deck)).singles.has(69705), "export writes the era's number")
+	_leave(p)
+
+
+## A card the version has not (a later expansion's, by its own number or its reprint's) is named in the refusal.
+func test_a_later_card_is_named() -> void:
+	var p := _eras()
+	if p == null:
+		return
+	Packs.set_active(p.version_view("22611"))
+	# The Witchwood (23966): Glinda Crowskin by her number, Fiendish Circle by its Core reprint's (CORE_GIL_191)
+	for pair in [[47295, "Glinda Crowskin"], [69734, "Fiendish Circle"]]:
+		var r := DeckCode.decode(DeckCode.pack(1, [893], [pair[0]], []))
+		check(r.deck == null and r.error.contains(pair[1]), "%d: %s" % [pair[0], r.error])
+	var unknown := DeckCode.decode(DeckCode.pack(1, [893], [9999999], []))
+	check(unknown.error.contains("9999999"), unknown.error)
+	_leave(p)
+
+
+func _eras() -> Pack:
+	var l := Packs.all().filter(func(p: Pack): return p.id() == "hs-eras")
+	check(not l.is_empty(), "Classic is built in")
+	return l[0] if not l.is_empty() else null
+
+
+func _leave(p: Pack) -> void:
+	Packs.set_active(Packs.all()[0])
+	Settings.data.get("pack_versions", {}).erase(p.id())
+
+
+## Export gives the deck as the original game copies it: the deck list as "#" lines in the interface's language,
+## the code on its own line; import reads the code and the name and skips every comment (ru and en).
+func test_export_text_lists_the_cards_and_imports_back() -> void:
+	var d := _mage_deck()
+	d.name = "Frost"
+	var was := TranslationServer.get_locale()
+	for lang in ["en", "ru"]:
+		TranslationServer.set_locale(lang)
+		var lines := DeckCode.text(d).strip_edges().split("\n")
+		eq(lines[0], "### Frost", lang)
+		eq(lines[1], {"en": "# Class: Mage", "ru": "# Класс: Маг"}[lang], lang)
+		var first: Array = d.sorted_counts()[0]
+		check(lines.has("# %dx (%d) %s" % [first[1], CardDb.card(first[0]).cost, CardText.name(first[0])]), "%s: %s" % [lang, lines])
+		eq(Array(lines).filter(func(l): return l.contains("x (")).size(), d.sorted_counts().size(), lang + ": a line per card")
+		eq(Array(lines).filter(func(l): return not l.begins_with("#")), [DeckCode.encode(d)], lang + ": the code alone, the rest comments")
+		var r := DeckCode.decode(DeckCode.text(d))
+		eq([r.error, r.deck.name if r.deck else "", r.deck.sorted_counts() if r.deck else []], ["", "Frost", d.sorted_counts()], lang)
+	TranslationServer.set_locale(was)

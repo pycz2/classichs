@@ -972,11 +972,32 @@ def hs_card(c, rename):
     return card
 
 
+def code_aliases(latest, ids):
+    """{card id: [dbfId…]} of the later reprints of each card of ids (`VAN_X` is X's) in a newer HearthstoneJSON
+    cards.json (latest): the collectible cards whose id is that id with a prefix (`CORE_X`, `CORE_VAN_X`, `X` itself for
+    `VAN_X`), so deck codes from today's sites import (data/code_aliases.json: `pack.py aliases`)."""
+    by_id = {}
+    for c in latest:
+        if c.get("collectible"):
+            by_id[c["id"]] = c["dbfId"]
+    out = {}
+    for cid in sorted(set(ids)):
+        base = cid.removeprefix("VAN_")
+        nums = sorted(n for y, n in by_id.items() if y != cid and (y == base or y.endswith("_" + base)))
+        if nums:
+            out[cid] = nums
+    return out
+
+
 def step_hsjson(b, root, s):
     """Cards and their names and texts from HearthstoneJSON (data/cards.json). `from`, `patch` and `texts` may
     be lists (packs/naxx: Classic's cards and patch, then its own; a later patch wins for a field it names).
-    `texts` (relative to root): card id -> {name?, text?: {HS locale: text}}, over HearthstoneJSON's."""
+    `texts` (relative to root): card id -> {name?, text?: {HS locale: text}}, over HearthstoneJSON's.
+    `aliases` (data/code_aliases.json): card id -> its reprints' numbers, the card's `code_aliases`."""
     many = lambda v: v if isinstance(v, list) else [v] if v else []  # noqa: E731
+    aliases = {}
+    for f in many(s.get("aliases")):
+        aliases.update(load_json((root / f).read_bytes(), f))
     data = [c for f in many(s["from"]) for c in load_json((root / f).read_bytes(), f)]
     patch = {}
     for f in many(s.get("patch")):
@@ -989,6 +1010,8 @@ def step_hsjson(b, root, s):
     out = []
     for c in sorted(data, key=lambda c: c["id"]):
         card = hs_card(c, s.get("rename", {}))
+        if c["id"] in aliases:
+            card["code_aliases"] = aliases[c["id"]]
         card.update(patch.get(c["id"], {}))
         card = {k: v for k, v in card.items() if v is not None}  # a patch's null removes a field
         out.append(card)
@@ -1113,7 +1136,7 @@ def _abs_hsjson(s, root, src):
     """An hsjson step with absolute paths (`from`, `texts` from root, `patch` from the pack's folder), so steps of
     several packs' recipes can be merged into one."""
     s = dict(s)
-    for k, base in (("from", root), ("texts", root), ("patch", src)):
+    for k, base in (("from", root), ("texts", root), ("aliases", root), ("patch", src)):
         if k in s:
             s[k] = [str((base / f).resolve()) for f in _many(s[k])]
     return s
@@ -1209,7 +1232,7 @@ def _inputs(src):
             paths += _inputs(src.parent / base)
         return paths
     steps, bases = recipe_steps(src)
-    return paths + list(bases) + [root / p for root, s in steps for k in ("from", "texts", "patch") for p in _many(s.get(k))]
+    return paths + list(bases) + [root / p for root, s in steps for k in ("from", "texts", "patch", "aliases") for p in _many(s.get(k))]
 
 
 def build(src, out=None, art_sets=(), sound_sets=(), voice=None, music_sets=()):
@@ -2058,9 +2081,19 @@ def main(argv=None):
                          "may be left out) its files stand in for the same paths in those versions only (an empty "
                          "file: those versions have none)")
     sub.add_parser("bundled", help="yes/no: the game's builds carry this pack source (recipe bundle_in_client)").add_argument("src")
+    pa = sub.add_parser("aliases", help="data/code_aliases.json from a newer HearthstoneJSON cards.json (deck codes)")
+    pa.add_argument("latest", help="e.g. ~/ClassicHS-local/prep/patches/work/media/dl_latest/cards.json")
     a = ap.parse_args(argv)
     if a.cmd == "bundled":
         print("yes" if bundle_in_client(a.src) else "no")
+        return 0
+    if a.cmd == "aliases":
+        ids = [c["id"] for f in sorted((REPO / "data").glob("*cards.json")) for c in load_json(f.read_bytes(), f.name)
+               if c.get("collectible")]
+        out = REPO / "data/code_aliases.json"
+        aliases = code_aliases(load_json(Path(a.latest).read_bytes(), a.latest), ids)
+        out.write_text("{\n" + ",\n".join(f"{json.dumps(k)}: {json.dumps(v)}" for k, v in aliases.items()) + "\n}\n")
+        print(f"{out}: {len(json.loads(out.read_bytes()))} cards")
         return 0
     try:
         if a.cmd == "build":

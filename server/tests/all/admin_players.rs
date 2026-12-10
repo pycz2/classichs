@@ -404,3 +404,27 @@ fn neon_codes_round_trip_and_match_the_client() {
 }
 
 const NEON_CODE: &str = "AAEDAYjD6UUKj4CH6wP6+dPrA8bV57sIhMG5gQm8/fSKCbeor+UKl8ju9gvt2Y7cDeDLqZMP65OY1Q8KhJ3m0wHYivTPAuSJ76QE/vPw6gWQvKGvB9X+4s0I4Imclg6hnc3ZDp606NsOoP6R9Q4A";
+
+/// Deck sites today name some old cards by their later reprints' numbers (the 2021 Core set): the owner's
+/// Kobolds & Catacombs Paladin deck (Abusive Sergeant 69649, Righteous Protector 69705) imports in 22611, also as
+/// the client's exported text (`###` name, `#` comment lines with the card list); export writes the era's numbers.
+#[test]
+fn reprint_numbers_import_in_their_version() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../packs/eras.cardpack");
+    let Ok(bytes) = std::fs::read(&path) else {
+        eprintln!("no packs/eras.cardpack (tools/build_packs.sh): skipped");
+        return;
+    };
+    let files = classichs_engine::pack::read_zip(&bytes).unwrap();
+    let rs = ruleset::load(&classichs_engine::pack::version_view(&files, "22611").unwrap()).unwrap();
+    let today = "AAEBAZ8FBK8EkbwCucECnOICDUanBdQF9QWrBtmuArjHApXOAvjSAvvTAtblApGgBMmgBAAA";
+    let era = "AAEBAZ8FBK8EkbwCucECnOICDUbyAacF1AX1BasG2a4CuMcC48sClc4C+NIC+9MC1uUCAA==";
+    let text = format!("### Kobold Paladin\n# Class: Paladin\n# Format: Wild\n#\n# 2x (1) Abusive Sergeant\n#\n{today}\n#\n# To use this deck, copy it\n");
+    let d = deck_code::decode(rs, &text).unwrap();
+    assert_eq!((d.name.as_deref(), d.cards.len()), (Some("Kobold Paladin"), 30));
+    assert!(d.cards.contains(&"VAN_CS2_188".to_string()) && d.cards.contains(&"ICC_038".to_string()));
+    assert_eq!(sorted(deck_code::decode(rs, era).unwrap().cards), sorted(d.cards.clone()));
+    let back = deck_code::encode(rs, &d.hero, &d.cards).unwrap();
+    assert_ne!(back, today);
+    assert_eq!(sorted(deck_code::decode(rs, &back).unwrap().cards), sorted(d.cards));
+}

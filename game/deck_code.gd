@@ -48,6 +48,24 @@ static func encode(deck: Deck) -> String:
 	return pack(FORMAT_CLASSIC, [CardDb.card(deck.hero).dbfId], singles, doubles)
 
 
+## The deck as the original game copies it, in the interface's language: "### name", its class, format and version,
+## a "#" line per card (count, (cost), name; by cost, then name), the code, how to use it. decode() reads it back.
+static func text(deck: Deck) -> String:
+	var cls := CardText.term("classes", deck.card_class())
+	var out := ["### " + deck.name, "# " + _t("Class: %s") % (cls if cls != "" else deck.card_class().capitalize())]
+	if CardDb.formats().size() > 1:
+		out.append("# " + _t("Format: %s") % _t("Wild" if deck.format == "wild" else "Standard"))
+	var p := CardDb.pack()
+	for v in p.whole().versions() if p and p.version_id != "" else []:
+		if v is Dictionary and str(v.get("id", "")) == p.version_id:
+			out.append("# " + _t("Version: %s") % ("%s, %s" % [v.get("patch", p.version_id), p.text_of(v.get("name", {}))]))
+	out.append("#")
+	for pair in deck.sorted_counts():
+		out.append("# %dx (%d) %s" % [pair[1], int(CardDb.card(pair[0]).get("cost", 0)), CardText.name(pair[0])])
+	out += ["#", encode(deck), "#", "# " + _t("To use this deck, copy it, then in Classic HS open My Decks and press Import Code.")]
+	return "\n".join(out) + "\n"
+
+
 ## Parses the binary layout only: {"format", "heroes", "singles", "doubles", "error"}.
 static func parse(code: String) -> Dictionary:
 	var bad := {"error": _t("This is not a deck code")}
@@ -90,6 +108,20 @@ static func parse(code: String) -> Dictionary:
 	return {"format": format, "heroes": lists[0], "singles": lists[1], "doubles": lists[2], "error": ""}
 
 
+## The name of the card a number gives in the newest version of the game (a later expansion's card, also by a
+## reprint's number); "" in a game without versions or when no card has it.
+static func _later_name(dbf: int) -> String:
+	var whole := CardDb.pack().whole() if CardDb.pack() else null
+	if whole == null or whole.versions().is_empty():
+		return ""
+	var newest := whole.version_view(str(whole.versions()[-1].get("id", "")))
+	for c: Dictionary in newest.cards() if newest else []:
+		var nums: Array = [c.get("code_id", 0), c.get("legacy_code_id", 0)] + c.get("code_aliases", [])
+		if nums.any(func(n): return int(n) == dbf):
+			return newest.text(["cards", c.id, "name"])
+	return ""
+
+
 static func _hero_from_cards(dbfs: Array) -> String:
 	for dbf in dbfs:
 		var id := CardDb.by_dbf(dbf)
@@ -129,7 +161,10 @@ static func decode(text: String) -> Dictionary:
 		for dbf in pair[0]:
 			var id := CardDb.by_dbf(dbf)
 			if id == "" or not CardDb.collectible().has(id):
-				return {"deck": null, "error": _t("The deck has a card that is not in the Classic set (dbfId %d)") % dbf}
+				var known := CardText.name(id) if id != "" else _later_name(dbf)
+				if known != "":
+					return {"deck": null, "error": _t("\"%s\" is not in this game version") % known}
+				return {"deck": null, "error": _t("The deck has a card this game does not have (number %d)") % dbf}
 			for i in pair[1]:
 				deck.cards.append(id)
 	var why := deck.validate()

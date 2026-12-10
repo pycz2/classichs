@@ -1,8 +1,9 @@
 //! Deck codes, the client's (game/deck_code.gd): Hearthstone deckstrings for every pack. The code is
 //! base64 of varints `[0, 1, format, 1, hero, n1, singles…, n2, doubles…, n3, (card, count)…]`, each id
 //! a card's `code_id` (Classic and Naxxramas: Hearthstone's dbfId, so Hearthstone's codes import; the
-//! legacy one where no card has that number) or, for a pack without code numbers (Neonfall), the
-//! Godot `String.hash()` of the card id (djb2 over the code points, 32 bits): what CardDb gives it.
+//! legacy one and the later reprints' `code_aliases` where no card has that number) or, for a pack without
+//! code numbers (Neonfall), the Godot `String.hash()` of the card id (djb2 over the code points, 32 bits):
+//! what CardDb gives it.
 //! The code names no pack: it is read in the game it is imported into. server/README.md, "Deck codes".
 
 use base64::engine::general_purpose::STANDARD;
@@ -134,9 +135,15 @@ pub fn decode(rs: &Ruleset, text: &str) -> Result<Decoded, String> {
         return Err("A deck needs exactly one hero".into());
     }
     let mut by_code: HashMap<u64, &str> = rs.cards.values().map(|c| (code_of(c), c.id.as_str())).collect();
+    // the legacy numbers, then the later reprints' (deck sites today), only where no card has the number itself
     for c in rs.cards.values() {
         if let Some(l) = c.legacy_code_id {
             by_code.entry(l as u64).or_insert(&c.id);
+        }
+    }
+    for c in rs.cards.values() {
+        for a in &c.code_aliases {
+            by_code.entry(*a as u64).or_insert(&c.id);
         }
     }
     let mut cards = vec![];

@@ -339,9 +339,9 @@ func show_training_setup() -> void:
 	var t := TrainingSetup.new()
 	t.back.connect(show_game_menu.bind("single"))
 	t.edit_decks.connect(show_collection.bind(show_training_setup))
-	t.start.connect(func(deck: Deck, bot: String):
+	t.start.connect(func(deck: Deck, bot: Deck):  # (the bot's deck: basic or ready, TrainingSetup.bot_deck)
 		var req := {"decks": [{"hero": deck.hero, "cards": Array(deck.cards)},
-			{"hero": Decks.hero(bot), "cards": Decks.basic(bot, t.format)}], "seed": randi()}
+			{"hero": bot.hero, "cards": Array(bot.cards)}], "seed": randi()}
 		if t.format != "":
 			req.format = t.format  # (Standard: the engine checks the decks and makes only Standard cards)
 		start_match(req, [false, true], false, str(Settings.data.get("bot_level", "medium"))))

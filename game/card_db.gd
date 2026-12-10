@@ -131,6 +131,10 @@ static func _ensure_loaded() -> void:
 		var c: Dictionary = _cards[id]
 		if c.has("legacyDbfId") and not _by_dbf.has(c.legacyDbfId):
 			_by_dbf[c.legacyDbfId] = id
+	for c: Dictionary in p.cards():  # then the later reprints' numbers (deck codes from today's sites), the same way
+		for n in c.get("code_aliases", []):
+			if not _by_dbf.has(int(n)):
+				_by_dbf[int(n)] = c.id
 
 
 ## A card the view hides ("") is a blank one.

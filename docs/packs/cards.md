@@ -37,6 +37,7 @@ array of card objects, one per card (tokens, champions and powers included).
 | `power` | card id | `CHAMPION` only: its `POWER` card. |
 | `armor` | int 0–999 | `CHAMPION` only: a hero card's Armor, gained when it is played from the hand (format.md §5: a collectible CHAMPION of a mode's sets goes into decks). |
 | `code_id`, `legacy_code_id` | int | Numbers for deck codes (Classic: Hearthstone `dbfId` and the legacy one, so Hearthstone deck codes keep working). |
+| `code_aliases` | [int] | More numbers that name the card in deck codes: its later reprints' `dbfId` (the 2021 Core set…), from a newer HearthstoneJSON (`tools/pack.py aliases` writes `data/code_aliases.json`, the `hsjson` step's `aliases`); a number counts only where no card has it as its own. Export writes `code_id`. |
 | `script` | `scripts/<file>.lua#<id>` | Its hooks ([format.md](format.md) §9). None: no hooks. |
 | `fx` | object | Visual effects by name ([fx.md](fx.md)). Not in `rules_hash`. |
 | `sounds` | `{play?, attack?, death?}` | Sound names in the chosen sound set, instead of the event's default. Not in `rules_hash`. |
