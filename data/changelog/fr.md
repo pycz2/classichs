@@ -4,6 +4,29 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-12-10
+
+### Ajouté
+- La niche d’un deck vide rougeoie : un magma orange régulier sous une légère brume, un bord clair qui frémit et une douce lumière qui sort de la niche. Le feu s’allume lentement quand la dernière carte est piochée et s’éteint quand une carte revient dans le deck.
+- La vitesse des animations dans les paramètres peut maintenant aussi ralentir : 0,75x, 0,5x ou 0,25x.
+
+### Modifié
+- Les decks reposent dans leurs niches au bord droit du plateau, en perspective, comme dans l’original, et les cartes ont des coins arrondis.
+- Une carte piochée sort de la niche dos vers vous, se redresse au-dessus et ne s’envole qu’ensuite : la vôtre se tourne face vers vous en chemin, celle de l’adversaire vole vers lui face cachée. Une carte qui rentre dans un deck fait la même chose à l’envers, et la carte de fatigue sort elle aussi de la niche vide.
+- La mèche du tour est une corde peinte avec une ombre : elle sort de sous « Fin du tour » et brûle vers le bouton, avec une braise rougeoyante, une petite flamme, des étincelles, de la fumée et de la cendre. Quand le feu atteint le bouton, une détonation retentit, le bouton se retourne sur le tour de l’adversaire et le plateau tremble, avec les taches de dégâts, les nombres flottants et les cartes en vol.
+- Le blason de classe sous le portrait du héros est posé dans un médaillon rond aux couleurs de la classe.
+- « Fin du tour », l’horloge et les decks sont remontés pour que le milieu du bouton soit sur la ligne de la mèche. Les deux barres de mana sont alignées, et le pouvoir héroïque et l’arme de l’adversaire sont un peu plus bas.
+- L’infobulle du deck montre les cartes du deck et de la main avec deux petites icônes chiffrées au lieu de mots. Elle apparaît plus vite : 0,2 seconde après que le pointeur arrive sur le deck.
+- Les dos de carte « Arcanes », « Or » et « Nuit » sont maintenant peints comme les six autres : une étoile dans un anneau sur fond violet, un soleil sur fond or, un croissant de lune avec des étoiles sur bleu profond.
+- Les cristaux de mana en partie sont maintenant des images dans le style des icônes du jeu : des gemmes bleues hexagonales serties de bronze. Plein, dépensé, pas encore gagné, bloqué par la surcharge, temporaire (grâce à la Pièce) et sur le point d’être dépensé par la carte sous le pointeur, chaque état a son propre aspect. Un petit cadenas pend au-dessus des cristaux que la surcharge bloquera au tour suivant, et le nombre de mana à côté ne change pas.
+- Les niveaux des bots sont redessinés en bronze : un médaillon de la couleur du niveau avec une, deux, trois ou quatre épées et autant de gemmes en dessous. Les mêmes images ornent les boutons de niveau de la fenêtre « Ajouter des bots » d’un tournoi, avec l’étiquette « Niveau » centrée au-dessus. En Entraînement, le titre « Difficulté du bot » est lui aussi centré au-dessus des boutons de niveau.
+- La liste des tournois et l’en-tête d’un tournoi montrent la nouvelle icône de tournoi au lieu de l’ancienne coupe.
+- Le curseur du jeu est redessiné dans le même style bronze : une flèche sombre cerclée de bronze, ambre au-dessus des boutons et avec une carte quand vous en tenez une, un viseur de bronze avec un point vert et un signe rouge d’interdiction. La pointe de la flèche et le centre du viseur visent le même endroit qu’avant, et l’interrupteur « Curseur du système » fonctionne comme avant.
+
+### Corrigé
+- Les emoji s’affichent partout dans la discussion des tournois et dans les messages privés. Dans la version navigateur, c’étaient de petits carrés : un jeu dans le navigateur n’a pas les polices du système, et la police du jeu n’avait pas d’emoji. Le jeu apporte maintenant sa propre police d’emoji en couleur, et les emoji ont le même aspect dans le navigateur et dans l’application.
+- Dans la version navigateur, les emoji du sélecteur du système (Ctrl+Cmd+Espace sur Mac) arrivent maintenant dans la ligne de message. Avant, l’emoji choisi se perdait.
+
 ## [0.80.0] - 2026-12-10
 
 ### Modifié

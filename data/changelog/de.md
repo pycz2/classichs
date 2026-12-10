@@ -4,6 +4,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versionen: [Se
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-12-10
+
+### Hinzugefügt
+- Die Nische eines leeren Decks glüht: gleichmäßiges orangefarbenes Magma unter leichtem Dunst, ein heller, zitternder Rand und ein weiches Licht, das aus der Nische kommt. Das Feuer flammt langsam auf, wenn die letzte Karte gezogen wird, und erlischt, wenn eine Karte ins Deck zurückkommt.
+- Das Animationstempo in den Einstellungen lässt sich jetzt auch verlangsamen: 0,75x, 0,5x oder 0,25x.
+
+### Geändert
+- Die Decks liegen wie im Original in ihren Nischen am rechten Rand des Spielfelds, in Perspektive, und die Karten haben abgerundete Ecken.
+- Eine gezogene Karte kommt mit dem Rücken zu dir aus der Nische, richtet sich darüber auf und fliegt erst dann los: deine dreht dir unterwegs die Vorderseite zu, die des Gegners fliegt mit dem Rücken nach oben zu ihm. Eine Karte, die ins Deck geht, macht dasselbe rückwärts, und auch die Erschöpfungskarte kommt aus der leeren Nische.
+- Die Lunte des Zuges ist ein gemaltes Seil mit Schatten: Sie kommt unter „Zug beenden“ hervor und brennt darauf zu, mit glühender Glut, einer kleinen Flamme, Funken, Rauch und Asche. Erreicht das Feuer den Knopf, knallt es, der Knopf dreht sich auf den Zug des Gegners, und das Spielfeld wackelt, mit ihm die Schadenskleckse, aufsteigenden Zahlen und fliegenden Karten.
+- Das Klassenwappen unter dem Heldenporträt sitzt in einem runden Medaillon in der Farbe der Klasse.
+- „Zug beenden“, die Uhr und die Decks sind nach oben gerückt, sodass die Mitte des Knopfes auf der Linie der Lunte liegt. Die beiden Manaleisten stehen genau untereinander, und Heldenfähigkeit und Waffe des Gegners sitzen etwas tiefer.
+- Der Hinweis am Deck zeigt die Karten im Deck und auf der Hand als zwei kleine Symbole mit Zahlen statt mit Worten. Er erscheint schneller: 0,2 Sekunden, nachdem du auf das Deck zeigst.
+- Die Kartenrücken „Arkan“, „Gold“ und „Nacht“ sind jetzt gemalt wie die anderen sechs: ein Stern in einem Ring auf Violett, eine Sonne auf Gold, eine Mondsichel mit Sternen auf Tiefblau.
+- Die Manakristalle im Match sind jetzt Bilder im Stil der Spielsymbole: sechseckige blaue Edelsteine in Bronzefassung. Voll, verbraucht, noch nicht erhalten, durch Überladung gesperrt, vorübergehend (von der Münze) und gleich verbraucht von der Karte unter dem Zeiger sehen jeweils anders aus. Über den Kristallen, die Überladung im nächsten Zug sperrt, hängt ein kleines Schloss, und die Manazahl daneben bleibt wie bisher.
+- Die Bot-Stufen sind neu in Bronze gezeichnet: ein Medaillon in der Farbe der Stufe mit einem, zwei, drei oder vier Schwertern und ebenso vielen Edelsteinen darunter. Dieselben Bilder sitzen jetzt auf den Stufenknöpfen im Fenster „Bots hinzufügen“ eines Turniers, mit der Beschriftung „Stufe“ mittig darüber. Im Training steht der Titel „Bot-Stärke“ ebenfalls mittig über den Stufenknöpfen.
+- Die Turnierliste und der Kopf eines Turniers zeigen das neue Turniersymbol statt des alten Pokals.
+- Der Mauszeiger des Spiels ist neu im selben Bronzestil gezeichnet: ein dunkler Pfeil mit Bronzerand, bernsteinfarben über Knöpfen und mit einer Karte, während du eine hältst, ein bronzenes Fadenkreuz mit grünem Punkt und ein rotes Verbotszeichen. Pfeilspitze und Mitte des Fadenkreuzes zeigen auf dieselbe Stelle wie bisher, und der Schalter „System-Mauszeiger“ funktioniert wie zuvor.
+
+### Behoben
+- Emojis erscheinen jetzt überall im Turnier-Chat und in Privatnachrichten. In der Browserversion waren sie kleine Kästchen: Ein Spiel im Browser hat keine Systemschriften, und die Schrift des Spiels hatte keine Emojis. Das Spiel bringt jetzt eine eigene farbige Emoji-Schrift mit, sodass Emojis im Browser und in der App gleich aussehen.
+- In der Browserversion landen Emojis aus der Systemauswahl (Ctrl+Cmd+Leertaste auf dem Mac) jetzt in der Nachrichtenzeile. Vorher ging das gewählte Emoji verloren.
+
 ## [0.80.0] - 2026-12-10
 
 ### Geändert

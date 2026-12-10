@@ -4,6 +4,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-12-10
+
+### Added
+- An empty deck's niche glows: an even orange magma under a light haze, a bright quivering rim and a soft light coming out of the niche. The fire slowly lights up when the last card is drawn and goes out when a card comes back into the deck.
+- The animation speed in Settings can now go slower too: 0.75x, 0.5x or 0.25x.
+
+### Changed
+- The decks lie in their niches at the table's right edge in perspective, as in the original, and cards have rounded corners.
+- A drawn card comes out of the niche with its back to you, straightens up above it and only then flies: yours turns its face to you on the way, the opponent's flies to them back up. A card going into a deck does the same backwards, and the fatigue card also comes out of the empty niche.
+- The turn's fuse is a painted rope with a shadow: it comes out from under End Turn and burns towards it, with a glowing ember, a small flame, sparks, smoke and ash. When the fire reaches the button, there is a bang, the button turns over to the opponent's turn and the table shakes, along with damage splats, floating numbers and flying cards.
+- The class crest under a hero's portrait sits in a round medallion of the class's colour.
+- End Turn, the clock and the decks moved up so the button's middle is on the fuse's line. The two mana bars are lined up, and the opponent's Hero Power and weapon sit a little lower.
+- The deck's hint shows the cards in the deck and in the hand as two small icons with numbers instead of words. It shows sooner: 0.2 seconds after you point at the deck.
+- The Arcane, Gold and Night card backs are now painted like the other six: a star in a ring on purple, a sun on gold, a crescent moon with stars on deep blue.
+- The mana crystals in a match are now pictures in the style of the game's icons: hexagonal blue gems in bronze settings. Full, spent, not yet gained, locked by Overload, temporary (from The Coin) and about to be spent by the card under the pointer each have their own look. A small padlock hangs over the crystals Overload will lock next turn, and the mana number beside them is unchanged.
+- The bot levels are redrawn in bronze: a medallion in the level's colour with one, two, three or four swords and as many gems under it. The same pictures sit on the level buttons of a tournament's Add bots window, with the "Level" label centred over them. In Training the "Bot difficulty" title is centred over the level buttons too.
+- The tournament list and a tournament's header show the new tournament icon instead of the old cup.
+- The game's cursor is redrawn in the same bronze style: a dark arrow in a bronze rim, amber over buttons and with a card while you hold one, a bronze crosshair with a green dot and a red "not allowed" sign. The arrow's tip and the crosshair's middle point where they did before, and the "System cursor" switch works as before.
+
+### Fixed
+- Emoji show everywhere in the tournament chat and in private messages. In the browser version they were little boxes: a game in the browser has no system fonts, and the game's own font had no emoji. The game now brings its own colour emoji font, so emoji look the same in the browser and in the app.
+- In the browser version, emoji from the system picker (Ctrl+Cmd+Space on a Mac) now go into the message line. Before, the chosen emoji was lost.
+
 ## [0.80.0] - 2026-12-10
 
 ### Changed

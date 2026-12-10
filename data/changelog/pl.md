@@ -4,6 +4,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Wersjonowanie:
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-12-10
+
+### Dodano
+- Wnęka pustej talii świeci: równa pomarańczowa magma pod lekką mgiełką, jasna drżąca krawędź i miękkie światło, które wychodzi z wnęki. Ogień powoli się rozpala, gdy ktoś dobiera ostatnią kartę, i gaśnie, gdy karta wraca do talii.
+- Szybkość animacji w Ustawieniach można teraz także zmniejszyć: 0,75x, 0,5x lub 0,25x.
+
+### Zmieniono
+- Talie leżą we wnękach przy prawej krawędzi stołu, w perspektywie, jak w oryginale, a karty mają zaokrąglone rogi.
+- Dobrana karta wychodzi z wnęki rewersem do ciebie, prostuje się nad nią i dopiero wtedy leci: twoja po drodze odwraca się do ciebie awersem, a karta przeciwnika leci do niego rewersem. Karta, która trafia do talii, robi to samo w odwrotnej kolejności, a karta zmęczenia też wychodzi z pustej wnęki.
+- Lont tury to malowany sznur z cieniem: wychodzi spod przycisku „Koniec tury” i pali się w jego stronę, z tlącym się żarem, małym płomieniem, iskrami, dymem i popiołem. Gdy ogień dociera do przycisku, słychać wybuch, przycisk obraca się na turę przeciwnika, a stół się trzęsie, razem z plamami obrażeń, wyskakującymi liczbami i lecącymi kartami.
+- Herb klasy pod portretem bohatera jest w okrągłym medalionie w kolorze klasy.
+- Przycisk „Koniec tury”, zegar i talie przesunięto wyżej, tak że środek przycisku leży na linii lontu. Oba paski many stoją równo jeden pod drugim, a moc bohatera i broń przeciwnika są nieco niżej.
+- Podpowiedź przy talii pokazuje liczbę kart w talii i w ręce dwiema małymi ikonami z cyframi zamiast słów. Pojawia się szybciej, 0,2 sekundy po najechaniu na talię.
+- Rewersy „Arkana”, „Złoty” i „Noc” są teraz malowane jak pozostałe sześć: gwiazda w pierścieniu na fiolecie, słońce na złocie, sierp księżyca z gwiazdami na ciemnym granacie.
+- Kryształy many w meczu to teraz obrazki w stylu ikon gry: sześciokątne niebieskie klejnoty w brązowej oprawie. Pełny, wydany, jeszcze niezdobyty, zablokowany przeciążeniem, tymczasowy (z Monety) i taki, który wyda karta pod kursorem, wyglądają inaczej. Nad kryształami, które przeciążenie zablokuje w następnej turze, wisi mała kłódka, a liczba many obok się nie zmieniła.
+- Poziomy bota narysowano na nowo w brązie: medalion w kolorze poziomu z jednym, dwoma, trzema lub czterema mieczami, a pod nim tyle samo klejnotów. Te same obrazki są na przyciskach poziomu w oknie „Dodaj boty” turnieju, a napis „Poziom” stoi nad nimi pośrodku. W Treningu tytuł „Poziom bota” też stoi pośrodku nad przyciskami poziomów.
+- Lista turniejów i nagłówek turnieju pokazują nową ikonę turnieju zamiast starego pucharu.
+- Kursor gry narysowano na nowo w tym samym brązowym stylu: ciemna strzałka w brązowej oprawie, bursztynowa nad przyciskami i z kartą, gdy ją trzymasz, brązowy celownik z zieloną kropką i czerwony znak zakazu. Czubek strzałki i środek celownika wskazują to samo miejsce co wcześniej, a przełącznik „Kursor systemowy” działa jak dotąd.
+
+### Naprawiono
+- Emoji widać wszędzie na czacie turniejów i w prywatnych wiadomościach. W wersji przeglądarkowej były kwadracikami: gra w przeglądarce nie ma czcionek systemowych, a czcionka gry nie miała emoji. Teraz gra ma własną kolorową czcionkę emoji, więc emoji wyglądają tak samo w przeglądarce i w aplikacji.
+- W wersji przeglądarkowej emoji z systemowego panelu (na Macu Ctrl+Cmd+Spacja) trafiają teraz do wiersza wiadomości. Wcześniej wybrany znak przepadał.
+
 ## [0.80.0] - 2026-12-10
 
 ### Zmieniono

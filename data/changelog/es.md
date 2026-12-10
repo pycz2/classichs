@@ -4,6 +4,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versiones: [S
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-12-10
+
+### Añadido
+- El hueco de un mazo vacío brilla: un magma naranja uniforme bajo una ligera bruma, un borde claro que tiembla y una luz suave que sale del hueco. El fuego se enciende despacio cuando se roba la última carta y se apaga cuando una carta vuelve al mazo.
+- La velocidad de animación en los ajustes ahora también puede ser más lenta: 0,75x, 0,5x o 0,25x.
+
+### Cambiado
+- Los mazos están en sus huecos del borde derecho del tablero, en perspectiva, como en el original, y las cartas tienen las esquinas redondeadas.
+- Una carta robada sale del hueco de espaldas a ti, se endereza sobre él y solo entonces vuela: la tuya se gira hacia ti por el camino, la del rival vuela hacia él bocabajo. Una carta que entra en un mazo hace lo mismo al revés, y la carta de fatiga también sale del hueco vacío.
+- La mecha del turno es una cuerda pintada con sombra: sale de debajo de «Terminar turno» y arde hacia el botón, con una brasa encendida, una llama pequeña, chispas, humo y ceniza. Cuando el fuego llega al botón, suena un estallido, el botón se da la vuelta al turno del rival y el tablero se sacude, y con él las manchas de daño, los números emergentes y las cartas en vuelo.
+- El escudo de la clase bajo el retrato del héroe está en un medallón redondo del color de la clase.
+- «Terminar turno», el reloj y los mazos han subido para que el centro del botón quede en la línea de la mecha. Las dos barras de maná están alineadas, y el poder de héroe y el arma del rival quedan un poco más abajo.
+- La pista del mazo muestra las cartas del mazo y de la mano con dos iconos pequeños con números en vez de palabras. Aparece antes: 0,2 segundos después de pasar el puntero por el mazo.
+- Los reversos «Arcano», «Oro» y «Noche» ahora están pintados como los otros seis: una estrella en un anillo sobre morado, un sol sobre dorado, una luna creciente con estrellas sobre azul oscuro.
+- Los cristales de maná de la partida son ahora imágenes al estilo de los iconos del juego: gemas azules hexagonales engastadas en bronce. Lleno, gastado, aún no ganado, bloqueado por sobrecarga, temporal (de la Moneda) y a punto de gastarse por la carta bajo el puntero, cada estado tiene su propio aspecto. Sobre los cristales que la sobrecarga bloqueará el próximo turno cuelga un pequeño candado, y el número de maná de al lado no cambia.
+- Los niveles del bot están redibujados en bronce: un medallón del color del nivel con una, dos, tres o cuatro espadas y tantas gemas debajo. Las mismas imágenes están en los botones de nivel de la ventana «Añadir bots» de un torneo, con la etiqueta «Nivel» centrada encima. En Entrenamiento el título «Dificultad del bot» también está centrado sobre los botones de nivel.
+- La lista de torneos y la cabecera de un torneo muestran el nuevo icono de torneo en lugar de la copa antigua.
+- El cursor del juego está redibujado en el mismo estilo de bronce: una flecha oscura con borde de bronce, ámbar sobre los botones y con una carta mientras sostienes una, una mira de bronce con un punto verde y una señal roja de prohibido. La punta de la flecha y el centro de la mira señalan el mismo sitio que antes, y el interruptor «Cursor del sistema» funciona como siempre.
+
+### Corregido
+- Los emojis se ven en todas partes en el chat de torneos y en los mensajes privados. En la versión de navegador eran cuadraditos: un juego en el navegador no tiene las fuentes del sistema, y la fuente del juego no tenía emojis. Ahora el juego trae su propia fuente de emojis en color, así que se ven igual en el navegador y en la aplicación.
+- En la versión de navegador, los emojis del selector del sistema (Ctrl+Cmd+Espacio en un Mac) ahora llegan a la línea del mensaje. Antes, el emoji elegido se perdía.
+
 ## [0.80.0] - 2026-12-10
 
 ### Cambiado

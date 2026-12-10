@@ -4,6 +4,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-12-10
+
+### Aggiunto
+- La nicchia di un mazzo vuoto risplende: un magma arancione uniforme sotto una leggera foschia, un bordo chiaro che tremola e una luce morbida che esce dalla nicchia. Il fuoco si accende piano quando si pesca l'ultima carta e si spegne quando una carta torna nel mazzo.
+- La velocità delle animazioni nelle Impostazioni ora può anche rallentare: 0,75x, 0,5x o 0,25x.
+
+### Modificato
+- I mazzi stanno nelle loro nicchie sul bordo destro del tavolo, in prospettiva, come nell'originale, e le carte hanno gli angoli arrotondati.
+- Una carta pescata esce dalla nicchia con il dorso verso di te, si raddrizza sopra di essa e solo dopo vola: la tua si gira verso di te lungo il tragitto, quella dell'avversario vola da lui coperta. Una carta che entra in un mazzo fa lo stesso al contrario, e anche la carta dell'affaticamento esce dalla nicchia vuota.
+- La miccia del turno è una corda dipinta con un'ombra: esce da sotto «Fine turno» e brucia verso il pulsante, con una brace accesa, una piccola fiamma, scintille, fumo e cenere. Quando il fuoco arriva al pulsante, c'è uno scoppio, il pulsante si gira sul turno dell'avversario e il tavolo trema, e con lui le macchie del danno, i numeri fluttuanti e le carte in volo.
+- Lo stemma della classe sotto il ritratto dell'eroe sta in un medaglione rotondo del colore della classe.
+- «Fine turno», l'orologio e i mazzi sono saliti, così il centro del pulsante sta sulla linea della miccia. Le due barre del mana sono allineate, e il potere eroe e l'arma dell'avversario stanno un po' più in basso.
+- Il suggerimento del mazzo mostra le carte nel mazzo e in mano con due piccole icone con i numeri invece delle parole. Compare prima: 0,2 secondi dopo che il puntatore arriva sul mazzo.
+- I dorsi «Arcano», «Oro» e «Notte» ora sono dipinti come gli altri sei: una stella in un anello sul viola, un sole sull'oro, una falce di luna con le stelle sul blu notte.
+- I cristalli di mana in partita ora sono immagini nello stile delle icone del gioco: gemme blu esagonali incastonate nel bronzo. Pieno, speso, non ancora ottenuto, bloccato dal sovraccarico, temporaneo (dalla Moneta) e sul punto di essere speso dalla carta sotto il puntatore, ogni stato ha il suo aspetto. Sopra i cristalli che il sovraccarico bloccherà il turno seguente pende un piccolo lucchetto, e il numero del mana accanto non cambia.
+- I livelli del bot sono ridisegnati in bronzo: un medaglione del colore del livello con una, due, tre o quattro spade e altrettante gemme sotto. Le stesse immagini stanno sui pulsanti di livello della finestra «Aggiungi bot» di un torneo, con l'etichetta «Livello» centrata sopra. In Allenamento anche il titolo «Difficoltà del bot» è centrato sopra i pulsanti di livello.
+- L'elenco dei tornei e l'intestazione di un torneo mostrano la nuova icona del torneo al posto della vecchia coppa.
+- Il cursore del gioco è ridisegnato nello stesso stile di bronzo: una freccia scura con un bordo di bronzo, ambra sopra i pulsanti e con una carta mentre ne tieni una, un mirino di bronzo con un punto verde e un segnale rosso di divieto. La punta della freccia e il centro del mirino indicano lo stesso punto di prima, e l'interruttore «Cursore di sistema» funziona come prima.
+
+### Corretto
+- Le emoji si vedono ovunque nella chat dei tornei e nei messaggi privati. Nella versione per browser erano quadratini: un gioco nel browser non ha i caratteri di sistema, e il carattere del gioco non aveva emoji. Ora il gioco porta un suo carattere di emoji a colori, così le emoji sono uguali nel browser e nell'app.
+- Nella versione per browser, le emoji del selettore di sistema (Ctrl+Cmd+Spazio su Mac) ora arrivano nella riga del messaggio. Prima l'emoji scelta andava persa.
+
 ## [0.80.0] - 2026-12-10
 
 ### Modificato

@@ -4,6 +4,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões: 
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-12-10
+
+### Adicionado
+- O nicho de um baralho vazio brilha: um magma laranja uniforme sob uma névoa leve, uma borda clara que tremula e uma luz suave que sai do nicho. O fogo acende devagar quando o último card é comprado e se apaga quando um card volta para o baralho.
+- A velocidade das animações nas Configurações agora também pode ficar mais lenta: 0,75x, 0,5x ou 0,25x.
+
+### Alterado
+- Os baralhos ficam nos nichos da borda direita do tabuleiro, em perspectiva, como no original, e os cards têm cantos arredondados.
+- Um card comprado sai do nicho de costas para você, se endireita acima dele e só então voa: o seu se vira de frente para você no caminho, o do oponente voa até ele de costas. Um card que entra num baralho faz o mesmo ao contrário, e o card de fadiga também sai do nicho vazio.
+- O pavio do turno é uma corda pintada com sombra: sai de baixo de "Finalizar Turno" e queima em direção ao botão, com uma brasa acesa, uma chama pequena, faíscas, fumaça e cinzas. Quando o fogo chega ao botão, ouve-se uma explosão, o botão vira para o turno do oponente e o tabuleiro treme, junto com as manchas de dano, os números flutuantes e os cards em voo.
+- O brasão da classe sob o retrato do herói fica num medalhão redondo da cor da classe.
+- "Finalizar Turno", o relógio e os baralhos subiram para que o meio do botão fique na linha do pavio. As duas barras de mana estão alinhadas, e o Poder Heroico e a arma do oponente ficam um pouco mais abaixo.
+- A dica do baralho mostra os cards no baralho e na mão com dois ícones pequenos com números em vez de palavras. Ela aparece mais cedo: 0,2 segundo depois que você aponta para o baralho.
+- Os versos "Arcano", "Ouro" e "Noite" agora são pintados como os outros seis: uma estrela num anel sobre roxo, um sol sobre dourado, uma lua crescente com estrelas sobre azul-escuro.
+- Os cristais de mana na partida agora são imagens no estilo dos ícones do jogo: gemas azuis hexagonais em engastes de bronze. Cheio, gasto, ainda não ganho, travado por sobrecarga, temporário (da Moeda) e prestes a ser gasto pelo card sob o ponteiro, cada estado tem a própria aparência. Um pequeno cadeado fica sobre os cristais que a sobrecarga vai travar no próximo turno, e o número de mana ao lado não mudou.
+- Os níveis do bot foram redesenhados em bronze: um medalhão na cor do nível com uma, duas, três ou quatro espadas e o mesmo número de gemas embaixo. As mesmas imagens estão nos botões de nível da janela "Adicionar bots" de um torneio, com o rótulo "Nível" centralizado em cima. No Treino, o título "Dificuldade do bot" também fica centralizado sobre os botões de nível.
+- A lista de torneios e o cabeçalho de um torneio mostram o novo ícone de torneio no lugar da taça antiga.
+- O cursor do jogo foi redesenhado no mesmo estilo de bronze: uma seta escura com aro de bronze, âmbar sobre os botões e com um card enquanto você segura um, uma mira de bronze com um ponto verde e um sinal vermelho de proibido. A ponta da seta e o centro da mira apontam para o mesmo lugar de antes, e a chave "Cursor do sistema" funciona como antes.
+
+### Corrigido
+- Os emojis aparecem em todo lugar no chat de torneios e nas mensagens privadas. Na versão para navegador eles eram quadradinhos: um jogo no navegador não tem as fontes do sistema, e a fonte do jogo não tinha emojis. Agora o jogo traz a própria fonte de emojis coloridos, então eles ficam iguais no navegador e no aplicativo.
+- Na versão para navegador, os emojis do seletor do sistema (Ctrl+Cmd+Espaço no Mac) agora vão para a linha da mensagem. Antes, o emoji escolhido se perdia.
+
 ## [0.80.0] - 2026-12-10
 
 ### Alterado
