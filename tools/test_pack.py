@@ -1365,6 +1365,40 @@ class Media(unittest.TestCase):
                 self.assertEqual(pack.main(["check", str(out), "--base", str(base)]), 0)
                 self.assertEqual(pack.main(["info", str(out)]), 0)
 
+    def test_a_local_extension_with_media_for_some_versions(self):
+        """--media [FROM..TO=]FOLDER: a folder laid out as the pack's media paths; with a range of the base's versions
+        its files stand in for the same paths in those versions only (looks.<version id>, over its era's look); without
+        one they are the extension's files for every version (a rank's emblem)."""
+        files, _ = Versions().mega()
+        man = json.loads(files["manifest.json"])
+        man["versions"][0]["era"], man["versions"][1]["era"] = "old", "new"
+        files["manifest.json"] = json.dumps(man).encode()
+        with tempfile.TemporaryDirectory() as t:
+            voice, old, extra = Path(t) / "voice", Path(t) / "old", Path(t) / "extra"
+            for d, data in ((voice / "en", b"new line"), (old / "voice/en", b"old line")):
+                d.mkdir(parents=True)
+                (d / "M2_play.opus").write_bytes(data)
+            (voice / "en/M1_play.opus").write_bytes(b"later line")
+            (old / "voice/en/M1_play.opus").write_bytes(b"")  # (empty: those versions have none)
+            (extra / "ui").mkdir(parents=True)
+            (extra / "ui/rank_50.webp").write_bytes(b"rank 50")
+            base, out = Path(t) / "base.cardpack", Path(t) / "mine.cardpack"
+            pack.write_pack(files, base)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(pack.main(["media", str(base), "-o", str(out), "--id", "my.media", "--name", "Mine",
+                                            "--voice", str(voice), "--media", f"..a={old}", "--media", str(extra)]), 0)
+                self.assertEqual(pack.main(["check", str(out), "--base", str(base)]), 0)
+            ext = pack.read_pack(out)
+            self.assertEqual(json.loads(ext["manifest.json"])["looks"], {"a": {
+                "voice/en/M1_play.opus": "", "voice/en/M2_play.opus": "voice/en/M2_play.v-a.opus"}})
+            a, b = pack.with_media(files, [ext], "a"), pack.with_media(files, [ext], "b")
+            self.assertEqual((a["voice/en/M2_play.opus"], b["voice/en/M2_play.opus"]), (b"old line", b"new line"))
+            self.assertEqual(("voice/en/M1_play.opus" in a, b["voice/en/M1_play.opus"]), (False, b"later line"))
+            self.assertEqual((a["ui/rank_50.webp"], b["ui/rank_50.webp"]), (b"rank 50", b"rank 50"))
+            for bad in ("x..b", "a..b..c", "b..a"):  # (a version the base lacks; not a range; backwards)
+                with self.assertRaises(pack.PackError):
+                    pack.build_media(files, "my.media", "Mine", media=[f"{bad}={old}"])
+
     def test_a_local_extension_with_each_eras_music(self):
         """--era-music era=folder: an era's own tracks for the versions of that era (its looks), in place of the music
         set's; a track the same as the set's is stored once."""

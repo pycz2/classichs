@@ -694,7 +694,11 @@ Deleting an extension takes its sets away; a base alone plays with its own look.
 - `looks` (optional): `{"<era>": {"ui/board.jpg": "ui/eras/naxx/board.jpg", …}}`: the look of the base's versions of
   that era (their manifest `era`): a path in the version's view -> the extension's file: `ui/` pictures and
   `theme.json`, and music tracks (`"music/original/battle_1.opus": "music/original/naxx_battle_1.opus"`: the era's
-  own music in place of a music set's).
+  own music in place of a music set's). A key may also be a version id of the base: that version's own look, over its
+  era's (the voice, sounds and pictures of its time: `{"22611": {"voice/en/CFM_637_play.opus":
+  "voice/en/CFM_637_play.v-22611.opus"}}`; any media path; the empty path `""`: that version has none of that file).
+- A rank's emblem: `ui/rank_<n>.webp` (`n` 1 … 50, 0 = Legend), when a pack or an extension has it, is drawn whole in
+  place of the rules' `emblem` (docs/packs/rules.md); the client draws the number on ranks 1–25.
 - **A match** of a version draws its board at random from the boards of the version's era and every earlier era (a new
   one each match), and goes round the battle tracks of those eras in a shuffled circle, never the same track twice in
   a row (the client's `Packs.board`, `Sound.playlist`); the menu, mulligan, Arena and result tracks are its own era's.
@@ -722,6 +726,9 @@ tools/pack.py media packs/eras.cardpack -o ~/mine.cardpack --id my.classic.media
     [--art-set custom=~/pics] [--sound-set original=~/sounds] [--music-set original=~/music] [--voice ~/voice] \
     [--era-music naxx=~/naxx-music …]   # an era's own tracks: <set>/<era>_<track>, named in looks.<era>
     [--era-battles 1] [--music-kbps 88]
+    [--media ~/extra …]               # a folder laid out as the pack's media paths (ui/rank_30.webp, voice/en/…)
+    [--media ..22611=~/old …]         # the same, for those versions only (FROM..TO, an end may be left out):
+                                      # stored as <name>.v-22611.<ext>, named in looks.<version id>; an empty file: none
 tools/pack.py check ~/mine.cardpack --base packs/eras.cardpack    # an extension against its base
 ```
 
