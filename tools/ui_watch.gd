@@ -572,6 +572,10 @@ func _go_back() -> void:
 func _debug_start() -> void:
 	Settings.data.anim_speed = 0.5
 	Settings.apply()
+	var screen := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+	var w := mini(1920, int(screen.size.x * 0.9))
+	get_window().size = Vector2i(w, w * 9 / 16)  # a big window to look at
+	get_window().move_to_center()
 	if _ret.is_empty() and main and main.has_method("show_debug_table"):
 		var p = Packs.all().filter(func(x: Pack): return x.id() == "hs-eras")
 		if not p.is_empty():

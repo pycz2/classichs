@@ -21,7 +21,7 @@ const PATH := "res://data/deck_pile.json"
 ## 1280x720 table. Space: x right, y down, z into the wall; z = 0 is the frame's face, the deck's box (`size` at `pos`)
 ## holds it all. Fitted (0.81) to the 2D deck it replaces.
 const DEFAULTS := {
-	"pos": [1195, 388],  # the deck's box on the table (the player's: below End Turn and the clock)
+	"pos": [1195, 374],  # the deck's box on the table (the player's: below End Turn and the clock)
 	"size": [76, 152],  # its box: the hover area
 	"at": [0, 78],  # the back's centre in the box
 	"depth": 4,  # ...this far behind the frame's face
@@ -65,7 +65,7 @@ const DEFAULTS := {
 	"hint_hold": 0.0,  # seconds they stay (0: while hovered)
 }
 ## The opponent's deck's values over DEFAULTS (its place: above End Turn).
-const OPP := {"pos": [1195, 151], "focal": 550, "eye": [-125, 210], "light": [-0.45, -0.75, -0.5]}
+const OPP := {"pos": [1195, 137], "focal": 550, "eye": [-125, 210], "light": [-0.45, -0.75, -0.5]}
 const KEYS := ["own", "opp"]
 
 ## The values in use: {"own": …, "opp": …}, each DEFAULTS (OPP) with the file's over them, or the last tune()'s.
@@ -249,10 +249,11 @@ func _apply() -> void:
 	var hm: ShaderMaterial = _halo.material
 	hm.set_shader_parameter("box", opening().size)
 	hm.set_shader_parameter("radius", float(v.opening_radius))
-	var margin := 12.0  # how far the light reaches over the frame
+	var margin := 40.0  # how far the light reaches over the frame (the way the deck faced)
 	hm.set_shader_parameter("margin", margin)
 	_halo.position = opening().position - Vector2(margin, margin)
 	_halo.size = opening().size + Vector2(margin, margin) * 2.0
+	hm.set_shader_parameter("flow", out.normalized() if out.length() > 1.0 else Vector2.UP)
 	_rot = Basis(_turn(Vector3(1, 0, 0)), _turn(Vector3(0, 1, 0)), _turn(Vector3(0, 0, 1)))
 	var l: Array = v.light
 	_light = Vector3(l[0], l[1], l[2]).normalized()
@@ -283,7 +284,7 @@ func _fire_to(on: bool) -> void:
 			m.set_shader_parameter("glow", 1.0 if on else 0.0)
 			r.visible = on
 		else:
-			_fire_tw.tween_property(m, "shader_parameter/glow", 1.0 if on else 0.0, 0.6 if on else 0.3)
+			_fire_tw.tween_property(m, "shader_parameter/glow", 1.0 if on else 0.0, 1.4 if on else 0.9).set_trans(Tween.TRANS_SINE)
 	if not now and not on:
 		_fire_tw.chain().tween_callback(func(): _fire.visible = false; _halo.visible = false)
 

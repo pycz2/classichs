@@ -210,10 +210,10 @@ func _ready() -> void:
 		add_child(c)
 	_end_turn = Palette.button(tr("End Turn"), "EndTurn")
 	_end_turn.custom_minimum_size = Vector2(140, 52)
-	_end_turn.position = Vector2(1132, 310)
+	_end_turn.position = Vector2(1132, 296)  # (its middle on the rope's line: Fuse.FROM.y)
 	_end_turn.pressed.connect(_on_end_turn)
 	_clock.name = "Clock"
-	_clock.position = Vector2(1132, 366)
+	_clock.position = Vector2(1132, 352)
 	_clock.size = Vector2(140, 44)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_clock.add_theme_font_size_override("font_size", 15)
@@ -1128,12 +1128,12 @@ func tick(delta: float) -> void:
 		controller.timeout(me)
 
 
-## Whether turns are timed now: online games always; local ones (training, hotseat) while a
-## short turn runs (Nozdormu). Not in the tutorial, replays, watching or the debug table.
+## Whether turns are timed now: online games always; local ones (training, hotseat, the debug table too) while a
+## short turn runs (Nozdormu: 15 seconds a turn, whoever plays). Not in the tutorial, replays or watching.
 func _timed() -> bool:
 	if timer_enabled:
 		return true
-	return _short and not controller.is_server() and tutorial == null and not replay and not watching and not debug_mode
+	return _short and not controller.is_server() and tutorial == null and not replay and not watching
 
 
 ## Under End Turn: the time since the match began (counting up) and, when the turn
@@ -1627,12 +1627,8 @@ func _draw_out(v: CardView, pile: DeckPile, pos: Vector2, sc: float, rot: float)
 	var face := v.face_up
 	v.face_up = false
 	v.queue_redraw()
-	var r := pile.get_global_rect()
-	var o := pile.opening()
 	var s_out := maxf(v.scale.x, 0.55)
-	var half := v.size * s_out / 2.0
-	var c := Vector2(minf(r.position.x + o.get_center().x, 1280.0 - half.x - 6.0), r.position.y + o.position.y - half.y - 8.0)
-	var at := c - v.pivot_offset - (v.size / 2.0 - v.pivot_offset) * s_out
+	var at := _over_niche(v, pile, s_out)
 	var up := v.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	up.tween_property(v, "position", at, Anim.d(0.2))
 	up.tween_property(v, "rotation", 0.0, Anim.d(0.2))
@@ -1646,6 +1642,16 @@ func _draw_out(v: CardView, pile: DeckPile, pos: Vector2, sc: float, rot: float)
 		up.tween_interval(Anim.d(0.05))
 	up.chain().tween_callback(_glide.bind(v, pos, sc, rot))
 	v.set_meta("tw", up)
+
+
+## Where a card (scaled s) stands upright just above its deck's niche: a drawn one on its way out, one going in (the
+## node's position for that).
+func _over_niche(v: Control, pile: DeckPile, s: float) -> Vector2:
+	var r := pile.get_global_rect()
+	var o := pile.opening()
+	var half := v.size * s / 2.0
+	var c := Vector2(minf(r.position.x + o.get_center().x, 1280.0 - half.x - 6.0), r.position.y + o.position.y - half.y - 8.0)
+	return c - v.pivot_offset - (v.size / 2.0 - v.pivot_offset) * s
 
 
 func _glide(v: Control, pos: Vector2, s := 1.0, rot := 0.0, dur := 0.3) -> void:
@@ -3031,18 +3037,26 @@ func _fatigue(ev: Dictionary) -> void:
 	card.text = tr("Fatigue")
 	_fx.add_child(card)
 	var pile: DeckPile = _piles[0] if own else _piles[1]
-	card.position = pile.position
+	# it comes out of the empty deck as a drawn card does: from where its top card would lie, up out of the niche,
+	# upright (the niche's glow stays: the deck is still empty), then on to the middle
 	card.pivot_offset = card.size / 2.0
-	card.scale = Vector2(0.6, 0.6)
+	var fit := pile.top_fit(card.size)
+	card.rotation = fit.rot
+	card.scale = Vector2(fit.scale, fit.scale)
+	card.position = fit.center - card.pivot_offset - (card.size / 2.0 - card.pivot_offset).rotated(fit.rot) * fit.scale
+	var s_out := 0.66
 	var mid := Vector2(560, 250)
 	var tw := card.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(card, "position", _over_niche(card, pile, s_out), Anim.d(0.2))
+	tw.parallel().tween_property(card, "rotation", 0.0, Anim.d(0.2))
+	tw.parallel().tween_property(card, "scale", Vector2(s_out, s_out), Anim.d(0.2))
 	tw.tween_property(card, "position", mid, Anim.d(0.35))
 	tw.parallel().tween_property(card, "scale", Vector2(1.3, 1.3), Anim.d(0.35))
 	tw.tween_interval(Anim.d(0.55))
 	tw.tween_property(card, "position", _center_of(g.players[ev.player].hero.id) - card.size / 2.0, Anim.d(0.25)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(card, "scale", Vector2(0.4, 0.4), Anim.d(0.25))
 	tw.tween_callback(card.queue_free)
-	await _wait(1.15)
+	await _wait(1.35)
 	TableFx.spawn(_fx, "hurt", _center_of(g.players[ev.player].hero.id), Color("845ef7"))
 
 
@@ -3385,7 +3399,7 @@ func _shuffle(st: Dictionary) -> void:
 	var n := mini(plan.size(), 12)  # (a deck swapped whole: a dozen show it)
 	for k in n:
 		_fly_into_deck(plan[k].card, plan[k].from, plan[k].player, 0.09 * k)
-	await _wait(0.62 + 0.09 * (n - 1))
+	await _wait(0.86 + 0.09 * (n - 1))  # (its flight: up to the niche, turned over, in)
 	for p in _sog_cards:  # a Start of Game card whose cards are in: it goes
 		_fade_card(_sog_cards[p])
 	_sog_cards.clear()
@@ -3404,18 +3418,30 @@ func _fly_into_deck(card: String, at: Vector2, p: int, delay := 0.0) -> CardView
 	cv.set_meta("to_deck", p)
 	_fx.add_child(cv)
 	var pile := _pile_of(p)
-	var to := _pile_center(p) - cv.size / 2.0
 	if Anim.instant or not is_inside_tree():
 		cv.queue_free()
 		return cv
+	# the draw backwards: it shows, flies to just above the niche turning upright (face down: turned over on the way),
+	# then slides into the deck, lying on its top card as that is seen
 	cv.modulate.a = 0.0
+	var s_out := 0.55
+	var over := _over_niche(cv, pile, s_out)
+	var fit := pile.top_fit(cv.size)
+	var into: Vector2 = fit.center - cv.pivot_offset - (cv.size / 2.0 - cv.pivot_offset).rotated(fit.rot) * fit.scale
 	var tw := cv.create_tween()
 	tw.tween_interval(Anim.d(delay))
 	tw.tween_property(cv, "modulate:a", 1.0, Anim.d(0.08))
 	tw.parallel().tween_property(cv, "scale", Vector2(0.85, 0.85), Anim.d(0.16)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(cv, "position", to, Anim.d(0.36)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	tw.parallel().tween_property(cv, "scale", Vector2(0.6, 0.6), Anim.d(0.36))
-	tw.parallel().tween_property(cv, "rotation", deg_to_rad(-8.0 if p == viewer() else 8.0), Anim.d(0.36))
+	tw.tween_property(cv, "position", over, Anim.d(0.3)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(cv, "scale", Vector2(s_out, s_out), Anim.d(0.3))
+	tw.parallel().tween_property(cv, "rotation", 0.0, Anim.d(0.3))
+	if cv.face_up:  # turned over, edge on, to its back
+		tw.tween_property(cv, "scale:x", 0.0, Anim.d(0.07)).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func(): cv.face_up = false; cv.queue_redraw())
+		tw.tween_property(cv, "scale:x", s_out, Anim.d(0.07)).set_ease(Tween.EASE_OUT)
+	tw.tween_property(cv, "position", into, Anim.d(0.22)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(cv, "rotation", fit.rot, Anim.d(0.22))
+	tw.parallel().tween_property(cv, "scale", Vector2(fit.scale, fit.scale), Anim.d(0.22))
 	tw.tween_callback(func():
 		pile.count += 1
 		_pulse_node(pile)
