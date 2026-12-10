@@ -4,6 +4,37 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versionen: [Se
 
 ## [Unreleased]
 
+## [0.79.0] - 2026-12-10
+
+### Hinzugefügt
+- Deckcodes heutiger Seiten lassen sich jetzt importieren: Das Spiel erkennt alte Karten auch an den Nummern ihrer späteren Neuauflagen (das Kernset von 2021 und andere). Fehlt eine Karte in der gewählten Spielversion, nennt die Meldung sie beim Namen.
+- Der Export eines Decks kopiert neben dem Code auch die Deckliste in der Sprache des Spiels, wie im Original: Name des Decks, Klasse, Format, Version und eine Zeile pro Karte. Der Import liest solchen Text.
+- Im Training wählst du das Deck des Bots: das Basisdeck, ein zufälliges fertiges Deck seiner Klasse oder einer beliebigen Klasse oder ein bestimmtes fertiges Deck. In Standard nimmt der Bot nur Standard-Decks, und die Wahl bleibt gespeichert.
+- Dein Kartenrücken liegt jetzt auf dem Server, einer pro Konto; ohne Server gilt der Kartenrücken aus den Einstellungen des Geräts. Im Match sehen Gegner und Zuschauer deine Karten mit deinem Rücken und die Karten des Gegners mit seinem. In den Einstellungen ist der Kartenrücken ein Bild mit seinem Namen im Hinweis, und ein Klick öffnet ein Fenster mit allen Kartenrücken dieser Version.
+- Ein Deck kann einen eigenen Kartenrücken und ein eigenes Heldenporträt haben, einzustellen über den Knopf neben dem Decknamen. Porträts (Medivh, Magni und andere) lassen sich pro Klasse wählen, wenn das Spiel ihre Bilder hat. Ein Deck ohne eigene Wahl nimmt deine üblichen.
+- Das Spiel hat einen eigenen Mauszeiger, einen dunklen Pfeil mit goldenem Rand. Über einem Knopf oder einer Karte auf der Hand wird er bernsteinfarben, bei der Zielwahl zu einem goldenen Ring und über einem ungültigen Ziel zu einem roten, durchgestrichenen Kreis. Der Schalter „System-Mauszeiger“ in den Einstellungen bringt den gewohnten zurück.
+- Jeder Treffer zeigt einen Klecks mit der Zahl auf dem verletzten Diener oder Helden. Alle Treffer eines Schritts erscheinen zugleich, ein Treffer auf Gottesschild zeigt 0, und ein Held mit Rüstung zeigt eine Zahl für den ganzen Schlag. Heilung zeigt ein grünes Aufleuchten mit „+N“.
+- Die Musik eines legendären Dieners spielt auch, wenn er aus dem Deck kommt (Käpt'n Glubschauge nach einem Piraten, Diener mit Rekrutieren). Kopien und Spielsteine spielen sie nicht.
+- Ein Medienpaket kann sich je nach Spielversion unterscheiden, sodass jede Version klingt wie damals: Käpt'n Glubschauges alter Spruch vor seiner Abschwächung, Herrin der Schmerzen und Sukkubus vor der Überarbeitung 2019, die alten und neuen Sprüche von Lehrensucher Cho und der Geheimnisbewahrerin. Die Neulingsränge 50–26, die Ränge 25–1 und Legende zeigen ihre echten Medaillen, wenn das Medienpaket sie hat.
+
+### Geändert
+- Die Decks stehen wie im Original am rechten Rand des Spielfelds in Nischen des Rahmens: das des Gegners über „Zug beenden“, deines darunter. Die ganze Karte ist zu sehen, mit dem Rücken zu dir, und ein Streifen rechts zeigt die Dicke des Decks und wird beim Ziehen schmaler.
+- Ein Diener mit Kampfschrei, den du ablegst und dann auf ein Ziel richtest, steht von Anfang an auf seinem Platz, und der Kampfschrei geht von dort aus. Früher bewegte er sich zur Hand zurück, während der Kampfschrei wirkte.
+- Auf dem Handy haben die Decks in „Meine Decks“ keine kleinen Knöpfe mehr. Ein Tipp auf ein Deck öffnet darunter große Knöpfe „Bearbeiten“, „Kopieren“, „Code exportieren“ und „Löschen“.
+- Der Bot gibt nicht mehr auf, wenn er sieht, dass er im nächsten Zug verliert. Er spielt seinen Zug zu Ende mit Spott, Heilung, Rüstung, dem Entfernen von Bedrohungen und eigenen Angriffen und wählt den Weg, mit dem er am längsten durchhält. So spielen alle Stufen.
+- Im Netzwerkspiel sehen beide Spieler dasselbe Spielfeld, ebenso die Zuschauer und die Wiederholung des Spiels.
+- Freundschaftsspiele laufen innerhalb der Spielversionen: Ist dein Freund in einer anderen Version, schlägt das Spiel vor, dorthin zu wechseln. Wer einlädt, wählt den Modus (Standard oder Wild), und die Decks werden dafür gewählt.
+- Symbole sind auf jedem Bildschirm scharf: auf Retina, in einem großen Fenster, auf 4K und im Browser. Vorher wurden sie gestreckt und wirkten verschwommen.
+- Das Bild einer Karte lässt sich jetzt getrennt für den Matchverlauf, die Decklisten, das runde Spielerbild und die Bestenliste zuschneiden. Die Fensterauswahl des Studios hat diese Fenster.
+
+### Behoben
+- Ein Effekt verursacht jetzt erst seinen ganzen Schaden, bevor etwas stirbt. In Spielversionen vor Juni 2015 tötete Prankenhieb einen Erntegolem und traf dann den Beschädigten Golem, den dieser hinterließ; jetzt überlebt dieser Golem. Explosivschuss in diesen Versionen, Dunkeleisenschleicher und Elementare Zerstörung wirken genauso.
+- Mit Kristallschmied Kangor auf dem Feld zeigen Zauber- und Heldenfähigkeitstexte die verdoppelte Heilung.
+- Die Schatten von Dienern, Helden, Heldenfähigkeit und Waffe liegen näher an ihnen, und der Angriffswert einer Karte löst sich nicht mehr vom Schwert dahinter, wenn die Karte kippt. Die Ränder der Hinweise zu Schlüsselwörtern werden nicht mehr abgeschnitten. Karten, die beim Ziehen gewirkt werden, und Karten, die ohne Ziehen aus dem Deck auf die Hand kommen, senken die Deckzahl in ihrem eigenen Moment.
+- Heldenporträts in der Deckliste verschwinden nicht mehr nach langem Blättern in der Sammlung.
+- Turniere in jeder Version außer der voreingestellten sehen jetzt die Decks dieser Version, statt „keine Decks“ zu melden. Botspiele in Turnieren teilen sich die Plätze gerecht, sodass ein kleines Turnier nicht mehr wartet, während ein großes alle Plätze belegt.
+- Eine Problemmeldung mit Sprachnachricht friert das Spiel nicht mehr ein: Die Aufnahme wird im Hintergrund vorbereitet, und ein Balken zeigt Vorbereitung und Senden. Die Browserversion nimmt die Sprachnachricht wieder auf.
+
 ## [0.78.1] - 2026-12-03
 
 ### Hinzugefügt

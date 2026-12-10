@@ -4,6 +4,37 @@ Formato: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versiones: [S
 
 ## [Unreleased]
 
+## [0.79.0] - 2026-12-10
+
+### Añadido
+- Los códigos de mazo de las webs actuales ya se importan: el juego también reconoce las cartas antiguas por los números de sus reediciones posteriores (el set Core de 2021 y otros). Si una carta no está en la versión del juego elegida, el mensaje la nombra.
+- Al exportar un mazo se copia, junto con el código, la lista del mazo en el idioma del juego, como en el original: nombre del mazo, clase, formato, versión y una línea por carta. La importación entiende ese texto.
+- En el entrenamiento puedes elegir el mazo del bot: el básico, un mazo preparado al azar de su clase o de cualquier clase, o un mazo preparado concreto. En Estándar el bot solo usa mazos Estándar, y la elección se recuerda.
+- Tu reverso ahora se guarda en el servidor, uno por cuenta; sin servidor se usa el de los ajustes del dispositivo. En una partida, el rival y los espectadores ven tus cartas con tu reverso, y las del rival con el suyo. Los ajustes muestran el reverso como imagen, con su nombre al pasar el puntero, y un clic abre una ventana con todos los reversos de esta versión.
+- Un mazo puede tener su propio reverso y su propio retrato del héroe, con el botón junto al nombre del mazo. Los retratos (Medivh, Magni y otros) se eligen por clase cuando el juego tiene sus imágenes. Un mazo sin ellos usa los tuyos de siempre.
+- El juego tiene su propio cursor, una flecha oscura con borde dorado. Se vuelve ámbar sobre un botón o una carta de la mano, un anillo dorado al elegir objetivo y un círculo rojo tachado sobre lo que no se puede elegir. El interruptor «Cursor del sistema» de los ajustes devuelve el cursor de siempre.
+- Cada golpe muestra una mancha con el número sobre el esbirro o héroe herido. Todos los golpes de un mismo paso se ven a la vez, un golpe a un Escudo divino muestra 0, y un héroe con armadura muestra un solo número por todo el golpe. La curación se ve como un destello verde con «+N».
+- La música de un legendario también suena cuando sale del mazo (Parches el Pirata tras un pirata, los esbirros con Reclutar). Las copias y las fichas no la tocan.
+- Un paquete de medios puede variar según la versión del juego, así que cada versión suena como en su época: la frase antigua de Parches el Pirata antes de su debilitación, Maestra de dolor y Súcubo antes del cambio de 2019, las frases antiguas y nuevas de Eremita Cho y Secretista. Los rangos de novato 50–26, los rangos 25–1 y Leyenda muestran sus medallas reales cuando el paquete de medios las tiene.
+
+### Cambiado
+- Los mazos están en el borde derecho del tablero, en huecos del marco, como en el original: el del rival sobre «Terminar turno», el tuyo debajo. La carta se ve entera, de espaldas a ti, con una franja de grosor a la derecha que adelgaza al robar.
+- Un esbirro con Grito de batalla que colocas y luego apuntas está en su sitio desde el principio, y su Grito de batalla sale de ahí. Antes volvía hacia la mano mientras se resolvía el Grito de batalla.
+- En el móvil, los mazos de «Mis mazos» ya no tienen botones pequeños. Al tocar un mazo se abren debajo botones grandes «Editar», «Copiar», «Exportar código» y «Borrar».
+- El bot ya no se rinde cuando ve que perderá el turno siguiente. Juega su turno hasta el final con Provocar, curación, armadura, eliminación de amenazas y sus propios ataques, y elige la jugada con la que aguanta más. Así juegan todos los niveles.
+- En una partida en red, los dos jugadores ven el mismo tablero, igual que los espectadores y la repetición de la partida.
+- Las partidas amistosas funcionan dentro de las versiones del juego: si tu amigo está en otra versión, el juego propone pasar a ella. Quien invita elige el modo (Estándar o Salvaje), y los mazos se eligen para ese modo.
+- Los iconos se ven nítidos en cualquier pantalla: Retina, una ventana grande, 4K y el navegador. Antes se estiraban y se veían borrosos.
+- La imagen de una carta ahora se encuadra por separado para el historial de partidas, las listas de mazos, la imagen redonda de un jugador y la Clasificación. El selector de ventanas del Studio incluye estas ventanas.
+
+### Corregido
+- Un efecto ahora hace todo su daño antes de que muera nada. En las versiones del juego anteriores a junio de 2015, Flagelo mataba a un Gólem de la cosecha y luego golpeaba al Gólem dañado que dejaba; ahora ese gólem sobrevive. Disparo explosivo en esas versiones, Vagador Hierro Negro y Destrucción elemental funcionan igual.
+- Con Cristalero Kangor en el tablero, el texto de los hechizos y del poder de héroe muestra la curación duplicada.
+- Las sombras de esbirros, héroes, poder de héroe y arma quedan más cerca de ellos, y el ataque de una carta ya no se separa de la espada que tiene detrás cuando la carta se inclina. Los bordes de las ayudas de palabras clave ya no se cortan. Las cartas lanzadas al robarse y las cartas que pasan del mazo a la mano sin robar bajan el contador del mazo en su propio momento.
+- Los retratos de héroes de la lista de mazos ya no desaparecen tras pasar mucho rato las páginas de la Colección.
+- Los torneos de cualquier versión distinta de la predeterminada ahora ven los mazos de esa versión en vez de decir «no hay mazos». Las partidas de bots de los torneos se reparten las plazas de forma justa, así que un torneo pequeño ya no espera mientras uno grande ocupa todas las plazas.
+- Enviar un informe de problema con un mensaje de voz ya no congela el juego: la grabación se prepara en segundo plano, con una barra de progreso mientras se prepara y se envía. La versión web vuelve a grabar el mensaje de voz.
+
 ## [0.78.1] - 2026-12-03
 
 ### Añadido
