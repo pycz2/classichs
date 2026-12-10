@@ -774,3 +774,27 @@ func test_cast_when_drawn_and_to_hand_lower_the_deck_at_their_step() -> void:
 	eq(counts, [["topdeck", 2], ["card", 1]], "one less at each one's step")
 	v._end_batch()
 	v.free()
+
+
+
+## Item 29: a Battlecry minion the player put down (dropped high, over the opponent's half) and aimed stands in its
+## board slot from the start: when the target is chosen it goes nowhere else (not back to the hand) through its play
+## and summon, up to its aim.
+func test_a_placed_battlecry_minion_stands_in_its_slot_before_its_battlecry() -> void:
+	var v := _view({"hero": "HERO_08", "board": [{"card": "VAN_NEW1_019"}], "hand": ["VAN_CS2_189", H.WISP]}, [false, false],
+		{"hero": "HERO_01", "board": [{"card": "VAN_CS2_179"}]})
+	var archer: int = v.g.players[0].hand[0].id
+	var foe: int = v.g.players[1].board[0].id
+	var slot := Vector2(TableLayout.board_x(1, 2), TableLayout.OWN_BOARD_Y) + TableLayout.MINION / 2.0
+	var a := {"type": "play", "player": 0, "entity": archer, "target": foe, "pos": 1, "choice": -1}
+	v._sel = {"id": archer, "actions": [a], "pos": 1, "stage": "target"}  # dropped in slot 1, waiting for its target
+	v._drag_home = [archer, Vector2(560, 560), 1.0, 0.0]  # (where the drag took it from: its place in the hand)
+	v._refresh()
+	check(v._home_of(archer).distance_to(slot) < 2.0, "waiting in its slot: %s" % v._home_of(archer))
+	Anim.instant = false
+	v._sel.target = foe
+	v._advance()  # the target clicked: the batch plays (up to its first pause)
+	v._refresh()
+	check(v._home_of(archer).distance_to(slot) < 2.0, "still in its slot as its Battlecry comes: %s (the slot %s)" % [v._home_of(archer), slot])
+	Anim.instant = true
+	v.free()

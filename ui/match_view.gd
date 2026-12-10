@@ -1214,6 +1214,7 @@ func _act(a: Dictionary) -> void:
 		return
 	if minion:
 		_placed[e.id] = a.pos  # it stays where it was put while the game plays it
+		_drag_home = []  # (put down: not back to the hand, also when its Battlecry's target came after the drop)
 	if not controller.submit(a).get("ok", true):
 		_placed.erase(a.get("entity", -1))
 	_apply_glows()  # (an order sent can't be taken back: what acted stops glowing now, not when its animation or state comes)
