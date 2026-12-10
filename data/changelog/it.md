@@ -25,6 +25,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versioni: [Se
 - In una partita in rete entrambi i giocatori vedono lo stesso tavolo, e così gli spettatori e il replay della partita.
 - Le partite amichevoli funzionano dentro le versioni del gioco: se il tuo amico è in un'altra versione, il gioco propone di passarci. Chi invita sceglie la modalità (Standard o Selvaggio), e i mazzi si scelgono per quella.
 - Le icone sono nitide su ogni schermo: Retina, una finestra grande, 4K e il browser. Prima venivano stirate e apparivano sfocate.
+- Il gioco adatta nome, testo e tribù di ogni carta alla dimensione che la carta ha sullo schermo: in mano, nella Collezione, ingrandita. Le scritte sono più grandi in tutte le lingue, le righe vengono di lunghezza simile e il testo non finisce più sulle gemme.
 - L'immagine di una carta ora si inquadra separatamente per la cronologia delle partite, le liste dei mazzi, l'immagine rotonda di un giocatore e la Classifica. La scelta della finestra nello Studio ha queste finestre.
 
 ### Corretto

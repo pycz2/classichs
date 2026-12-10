@@ -25,6 +25,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Wersjonowanie:
 - W grze sieciowej obaj gracze widzą ten sam stół, a także widzowie i zapis gry.
 - Gry towarzyskie działają w obrębie wersji gry: jeśli znajomy jest w innej wersji, gra zaproponuje przejście do niej. Zapraszający wybiera tryb (Standardowy albo Dziki), a talie wybiera się pod ten tryb.
 - Ikony są ostre na każdym ekranie: na Retinie, w dużym oknie, na 4K i w przeglądarce. Wcześniej były rozciągane i wyglądały na rozmyte.
+- Gra sama dobiera rozmiar nazwy, tekstu i rasy na każdej karcie do jej wielkości na ekranie: w ręce, w kolekcji, w powiększeniu. Czcionka jest większa we wszystkich językach, wiersze mają mniej więcej równą długość, a tekst nie wchodzi na klejnoty.
 - Kadr obrazka karty ustawia się teraz osobno dla historii meczów, list talii, okrągłego obrazka gracza i Tabeli wyników. Wybór okna w Studiu ma te okna.
 
 ### Naprawiono

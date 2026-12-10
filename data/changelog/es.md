@@ -25,6 +25,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versiones: [S
 - En una partida en red, los dos jugadores ven el mismo tablero, igual que los espectadores y la repetición de la partida.
 - Las partidas amistosas funcionan dentro de las versiones del juego: si tu amigo está en otra versión, el juego propone pasar a ella. Quien invita elige el modo (Estándar o Salvaje), y los mazos se eligen para ese modo.
 - Los iconos se ven nítidos en cualquier pantalla: Retina, una ventana grande, 4K y el navegador. Antes se estiraban y se veían borrosos.
+- El juego ajusta el nombre, el texto y la raza de cada carta al tamaño que tiene en pantalla: en la mano, en la Colección, ampliada. La letra es más grande en todos los idiomas, las líneas salen casi iguales y el texto ya no pisa las gemas.
 - La imagen de una carta ahora se encuadra por separado para el historial de partidas, las listas de mazos, la imagen redonda de un jugador y la Clasificación. El selector de ventanas del Studio incluye estas ventanas.
 
 ### Corregido

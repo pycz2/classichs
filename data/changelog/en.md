@@ -25,6 +25,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - In a network game both players see the same board, and so do spectators and the game's replay.
 - Friendly games work inside game versions: if your friend is in another version, the game offers to switch to it. The challenger picks the mode (Standard or Wild), and decks are chosen for it.
 - Icons are sharp on any screen: Retina, a big window, 4K and the browser. Before, they were stretched and looked blurry.
+- The game now sizes each card's name, text and tribe for the size the card has on screen: in the hand, in the Collection, when enlarged. The lettering is larger in every language, lines come out about even, and the text stays clear of the gems.
 - A card's picture can now be framed separately for the match history, deck lists, a player's round picture and the Scoreboard. The Studio's window picker has these windows.
 
 ### Fixed

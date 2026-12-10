@@ -25,6 +25,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versionen: [Se
 - Im Netzwerkspiel sehen beide Spieler dasselbe Spielfeld, ebenso die Zuschauer und die Wiederholung des Spiels.
 - Freundschaftsspiele laufen innerhalb der Spielversionen: Ist dein Freund in einer anderen Version, schlägt das Spiel vor, dorthin zu wechseln. Wer einlädt, wählt den Modus (Standard oder Wild), und die Decks werden dafür gewählt.
 - Symbole sind auf jedem Bildschirm scharf: auf Retina, in einem großen Fenster, auf 4K und im Browser. Vorher wurden sie gestreckt und wirkten verschwommen.
+- Das Spiel passt Name, Text und Volk jeder Karte an die Größe an, die die Karte auf dem Bildschirm hat: auf der Hand, in der Sammlung, vergrößert. Die Schrift ist in allen Sprachen größer, die Zeilen sind etwa gleich lang, und der Text hält Abstand zu den Edelsteinen.
 - Das Bild einer Karte lässt sich jetzt getrennt für den Matchverlauf, die Decklisten, das runde Spielerbild und die Bestenliste zuschneiden. Die Fensterauswahl des Studios hat diese Fenster.
 
 ### Behoben

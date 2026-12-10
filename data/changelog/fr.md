@@ -25,6 +25,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 - En partie en réseau, les deux joueurs voient le même plateau, tout comme les spectateurs et le replay de la partie.
 - Les parties amicales se jouent à l’intérieur des versions du jeu : si votre ami est dans une autre version, le jeu propose d’y passer. Celui qui invite choisit le mode (Standard ou Libre), et les decks sont choisis pour ce mode.
 - Les icônes sont nettes sur tout écran : Retina, grande fenêtre, 4K et navigateur. Avant, elles étaient étirées et floues.
+- Le jeu ajuste le nom, le texte et la race de chaque carte à la taille qu’elle a à l’écran : en main, dans la Collection, en grand. Les lettres sont plus grandes dans toutes les langues, les lignes ont à peu près la même longueur, et le texte ne déborde plus sur les gemmes.
 - L’image d’une carte se cadre maintenant séparément pour l’historique des parties, les listes de deck, l’image ronde d’un joueur et le Classement. Le choix de fenêtre du Studio contient ces fenêtres.
 
 ### Corrigé

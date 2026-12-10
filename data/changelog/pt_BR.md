@@ -25,6 +25,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões: 
 - Numa partida em rede, os dois jogadores veem o mesmo tabuleiro, e os espectadores e o replay da partida também.
 - As partidas amistosas funcionam dentro das versões do jogo: se o seu amigo está em outra versão, o jogo oferece mudar para ela. Quem convida escolhe o modo (Padrão ou Livre), e os baralhos são escolhidos para esse modo.
 - Os ícones ficam nítidos em qualquer tela: Retina, janela grande, 4K e navegador. Antes eles eram esticados e ficavam borrados.
+- O jogo ajusta o nome, o texto e a raça de cada card ao tamanho que ele tem na tela: na mão, na Coleção, ampliado. A letra ficou maior em todos os idiomas, as linhas saem com tamanho parecido, e o texto não invade mais as gemas.
 - A imagem de um card agora pode ser enquadrada separadamente para o histórico de partidas, as listas de baralho, a imagem redonda de um jogador e a Classificação. O seletor de janelas do Studio tem essas janelas.
 
 ### Corrigido
