@@ -2,8 +2,8 @@ class_name CardLab
 extends Control
 ## A tool to check and set how a card's name and text sit on the card: the card
 ## in all 8 languages at once, with its boxes and gems outlined and its layout
-## problems listed; sizes, alignment and the text's lines can be changed per
-## language and saved to data/card_layout/<lang>.json.
+## problems listed. "Hand-set" shows the pack's hand-set layouts (CardLayout.auto off; else the client's own
+## fitting): their sizes, alignment and lines can be changed per language and saved to data/card_layout/<lang>.json.
 ## (A developer tool: its labels are not translated.)
 
 signal back
@@ -14,6 +14,7 @@ var _search := LineEdit.new()
 var _title := Label.new()
 var _grid := GridContainer.new()
 var _boxes := CheckButton.new()
+var _hand := CheckButton.new()
 var _message := Label.new()
 
 
@@ -46,6 +47,13 @@ func _ready() -> void:
 	_boxes.button_pressed = true
 	_boxes.toggled.connect(func(_on): show_card(index))
 	bar.add_child(_boxes)
+	_hand.name = "Hand"
+	_hand.text = "Hand-set"
+	_hand.button_pressed = not CardLayout.auto
+	_hand.toggled.connect(func(on):
+		CardLayout.auto = not on
+		show_card(index))
+	bar.add_child(_hand)
 	_title.position = Vector2(12, 44)
 	add_child(_title)
 	_message.position = Vector2(700, 44)
@@ -57,6 +65,10 @@ func _ready() -> void:
 	_grid.add_theme_constant_override("v_separation", 2)
 	add_child(_grid)
 	show_card(0)
+
+
+func _exit_tree() -> void:
+	CardLayout.auto = true  # (the game's own fitting again)
 
 
 func find(q: String) -> void:
@@ -84,7 +96,7 @@ func _panel(id: String, lang: String) -> Control:
 	col.name = "Lang_" + lang
 	col.add_theme_constant_override("separation", 1)
 	col.custom_minimum_size = Vector2(310, 0)
-	var e := CardLayout.of(id, lang)
+	var e := CardLayout.of(id, lang) if not CardLayout.auto else CardLayout.at(id, lang)
 	var top := HBoxContainer.new()
 	col.add_child(top)
 	var cv := CardView.make(id, 1.5)
