@@ -67,6 +67,7 @@ func test_deck_pile_shows_count_on_hover() -> void:
 ## The deck stands up in its niche, thicker with more cards (a finger held on it shows the numbers as the mouse does:
 ## the emulated mouse enters it, DeckPile's own hint).
 func test_a_deck_stands_in_its_niche() -> void:
+	DeckPile.tune(JSON.parse_string(FileAccess.get_file_as_string("res://tests/deck_pile_2d.json")))  # (the upright 2D-like look of 0.80 these numbers measure; the runner sets the file's again)
 	var v := _view({"hero": "HERO_08", "deck": ["VAN_CS2_120", "VAN_CS2_120", "VAN_CS2_120"]})
 	var pile := v.find_child("Deck1", true, false) as DeckPile
 	pile.count = 30
@@ -627,6 +628,7 @@ func test_concede_asks_in_a_popup_window() -> void:
 ## The deck stands straight up, seen in perspective: its back a quad with vertical left and right edges, the cards'
 ## thickness a strip on its right.
 func test_the_deck_stands_straight_in_perspective() -> void:
+	DeckPile.tune(JSON.parse_string(FileAccess.get_file_as_string("res://tests/deck_pile_2d.json")))  # (the upright 2D-like look of 0.80 these numbers measure; the runner sets the file's again)
 	var pile := DeckPile.new()
 	pile.count = 30
 	var q := pile.quad  # top left, top right, bottom right, bottom left

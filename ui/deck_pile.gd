@@ -21,23 +21,23 @@ const PATH := "res://data/deck_pile.json"
 ## 1280x720 table. Space: x right, y down, z into the wall; z = 0 is the frame's face, the deck's box (`size` at `pos`)
 ## holds it all. Fitted (0.81) to the 2D deck it replaces.
 const DEFAULTS := {
-	"pos": [1166, 400],  # the deck's box on the table (the player's: below End Turn and the clock)
-	"size": [96, 124],  # its box: the hover area
-	"at": [33, 62],  # the back's centre in the box
-	"depth": 12.25,  # ...this far behind the frame's face
-	"card": [72, 104],  # a card: its width and height
-	"card_radius": 0,  # its corners rounded (px of the card; 0: sharp)
-	"focal": 230,  # the eye's distance: smaller, a stronger perspective
-	"eye": [142, 0],  # the vanishing point, from the back's centre: right, it shows the right side
-	"yaw": -6.3,  # turned round the upright axis: + the right edge goes away
+	"pos": [1195, 388],  # the deck's box on the table (the player's: below End Turn and the clock)
+	"size": [76, 152],  # its box: the hover area
+	"at": [0, 78],  # the back's centre in the box
+	"depth": 4,  # ...this far behind the frame's face
+	"card": [105, 127.11],  # a card: its width and height
+	"card_radius": 3.84,  # its corners rounded (px of the card; 0: sharp)
+	"focal": 657,  # the eye's distance: smaller, a stronger perspective
+	"eye": [-135, -30],  # the vanishing point, from the back's centre: right, it shows the right side
+	"yaw": -57,  # turned round the upright axis: + the right edge goes away
 	"pitch": 0,  # tilted: + the top edge goes away
-	"roll": 0,  # turned in its plane, clockwise (90: lying on its side)
-	"thick_one": 3.65,  # how thick (px) with 1 card...
-	"thick_per_card": 0.65,  # ...and each card more...
-	"thick_max": 20,  # ...up to the thickest
-	"strip": "#2a2116ff",  # the cards' edges: under the lines
-	"edge_light": "#c9b48aff",  # the edges' lines, light and dark by turns
-	"edge_dark": "#8a6d2cff",
+	"roll": 90,  # turned in its plane, clockwise (90: lying on its side)
+	"thick_one": 3.33,  # how thick (px) with 1 card...
+	"thick_per_card": 0.6,  # ...and each card more...
+	"thick_max": 20.81,  # ...up to the thickest
+	"strip": "#3c2715ff",  # the cards' edges: under the lines
+	"edge_light": "#ffd482ff",  # the edges' lines, light and dark by turns
+	"edge_dark": "#c48029ff",
 	"edge_cards": 2,  # cards per line
 	"edge_w": 0.6,  # a line's width, of its share of the thickness
 	"back_turn": 0,  # the back's picture turned: 0, 90, 180, 270 (clockwise; its up then the card's right at 90)
@@ -45,27 +45,27 @@ const DEFAULTS := {
 	"glint": 0.62,  # where the lamp's glint lies across the back (0 right, 1 left)
 	"gloss": 0.1,  # how bright the glint is
 	"bottom_shade": 0.08,  # the back a little darker towards its bottom
-	"opening": [4, 4, 86, 116],  # the niche's opening in the frame, in the box
-	"opening_radius": 7,
-	"pop_out": false,  # a part nearer than the frame's face drawn over the frame (else all of the deck only in the opening)
+	"opening": [-15, 25, 44, 111],  # the niche's opening in the frame, in the box
+	"opening_radius": 9.5,
+	"pop_out": true,  # a part nearer than the frame's face drawn over the frame (else all of the deck only in the opening)
 	"niche_depth": 40,  # how deep the recess goes behind the frame's face
-	"niche_fill": "#0805039e",  # its back wall
-	"niche_wall": "#1c140cc0",  # its walls (lit by the lamp)...
+	"niche_fill": "#261410d9",  # its back wall
+	"niche_wall": "#825040d9",  # its walls (lit by the lamp)...
 	"niche_dark": 0.5,  # ...this much darker deeper in
 	"niche_border": "#050403b3",  # the opening's edge
 	"niche_border_w": 1,
 	"niche_lip": "#ffe6b359",  # the opening's lit lower lip
 	"niche_lip_w": 1.5,
-	"light": [-0.45, -0.75, -0.5],  # towards the lamp (up, left, before the table)
-	"light_power": 0.25,  # how much a face turned to it (away) is lighter (darker)
-	"shadow_alpha": 0.09,  # the deck's shadow on the niche's back wall: layers this dark...
+	"light": [-0.75, -0.75, -0.5],  # towards the lamp (up, left, before the table)
+	"light_power": 0.5,  # how much a face turned to it (away) is lighter (darker)
+	"shadow_alpha": 0.11,  # the deck's shadow on the niche's back wall: layers this dark...
 	"shadow_layers": 4,
-	"shadow_step": 2.5,  # ...each this much wider (its soft edge)
+	"shadow_step": 2.2,  # ...each this much wider (its soft edge)
 	"hint_delay": 0.2,  # seconds of hover before the numbers show
 	"hint_hold": 0.0,  # seconds they stay (0: while hovered)
 }
 ## The opponent's deck's values over DEFAULTS (its place: above End Turn).
-const OPP := {"pos": [1166, 176]}
+const OPP := {"pos": [1195, 151], "focal": 550, "eye": [-125, 210], "light": [-0.45, -0.75, -0.5]}
 const KEYS := ["own", "opp"]
 
 ## The values in use: {"own": …, "opp": …}, each DEFAULTS (OPP) with the file's over them, or the last tune()'s.

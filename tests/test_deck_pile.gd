@@ -18,8 +18,13 @@ func _file() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(DeckPile.PATH))
 
 
+## The 2D-like look of 0.80 (tests/deck_pile_2d.json): the geometry the tests below measure.
+func _flat() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/deck_pile_2d.json"))
+
+
 func _pile(d := {}, n := 30) -> DeckPile:
-	var f := _file()
+	var f := _flat()
 	f.own.merge(d, true)
 	DeckPile.tune(f)
 	var p := DeckPile.new()
@@ -48,9 +53,9 @@ func test_the_file_has_each_decks_values_and_only_known_ones() -> void:
 	eq(DeckPile._over({}).opp.pos, DeckPile.OPP.pos, "the opponent's place its own")
 
 
-## The defaults stand the deck as the 2D deck before 0.81 stood (its back and the cards' edges on its right, within
+## The 0.80 values (tests/deck_pile_2d.json) still stand the deck as the 2D deck before 0.81 stood (its back and the cards' edges on its right, within
 ## 2.5 px), in its niche, the strip thinner with fewer cards.
-func test_the_defaults_draw_the_deck_as_before() -> void:
+func test_the_2d_look_still_stands_as_before() -> void:
 	var p := _pile()
 	eq(p.position, Vector2(1166, 400), "the player's place")
 	eq(p.size, Vector2(96, 124), "its box")
@@ -197,8 +202,9 @@ func test_tune_redraws_the_decks_live() -> void:
 	opp.count = 30
 	root().add_child(own)
 	root().add_child(opp)
+	DeckPile.tune(_flat())
 	var q := own.quad
-	var f := _file()
+	var f := _flat()
 	f.own.yaw = 30
 	f.own.glint = 0.3
 	f.opp = {"pos": [1100, 150], "card": [60, 90], "back_turn": 90}
@@ -210,9 +216,10 @@ func test_tune_redraws_the_decks_live() -> void:
 	eq(opp.v.yaw, DeckPile.DEFAULTS.yaw, "nothing of the player's deck goes to the opponent's")
 	check(is_equal_approx(own._mat.get_shader_parameter("place"), 0.3), "the glint moved")
 	eq(opp._mat.get_shader_parameter("turn"), 1, "the opponent's back turned")
+	DeckPile.tune(_flat())
+	eq(own.quad, q, "the values again: the same")
 	DeckPile.tune({})
-	eq(own.quad, q, "no values: the defaults")
-	eq(opp.position, Vector2(1166, 176), "the opponent's place stays its own")
+	eq(opp.position, Vector2(DeckPile.OPP.pos[0], DeckPile.OPP.pos[1]), "no values: the opponent's place stays its own")
 	own.free()
 	opp.free()
 
