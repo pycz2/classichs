@@ -32,7 +32,7 @@ func test_training_steps() -> void:
 	var t := TrainingSetup.new()
 	root().add_child(t)
 	var got := []
-	t.start.connect(func(d, bot): got.append([d, bot]))
+	t.start.connect(func(d, bot): got.append([d, bot.hero]))
 	t.back.connect(func(): got.append("back"))
 	t.edit_decks.connect(func(): got.append("edit"))
 	eq(t.step, 1, "starts on the deck")
@@ -57,7 +57,7 @@ func test_training_steps() -> void:
 	eq(t.step, 2, "Back returns to the opponent")
 	_press(t, "Next")
 	_press(t, "Play")
-	eq(got, [[mage, "PRIEST"]], "Play starts with the deck and the chosen class")
+	eq(got, [[mage, Decks.hero("PRIEST")]], "Play starts with the deck and the chosen class")
 	_press(t.find_child("Step3", true, false), "Back")
 	_press(t.find_child("Step2", true, false), "Back")
 	t.chooser.edit_decks.emit()

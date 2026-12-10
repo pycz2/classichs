@@ -389,6 +389,78 @@ func test_the_training_format_is_remembered() -> void:
 	_teardown()
 
 
+## Training: the bot plays its class's basic deck, a random ready deck (of its class or of any class) or a chosen one,
+## of the templates the format allows (Standard never gives a Wild one); the choice is remembered; the opponent's
+## class follows the deck; the menu's training starts with it.
+func test_training_bot_deck_sources() -> void:
+	var eras: Pack = Packs.all().filter(func(x): return x.id() == "hs-eras")[0]
+	Packs.set_active(eras.version_view("22611"))  # (Kobolds & Catacombs: Standard and Wild templates)
+	DeckStore.path = STORE
+	Settings.data.erase("training_bot_deck")
+	var t := TrainingSetup.new()
+	root().add_child(t)
+	t.set_format("standard")
+	eq(t.bot_source, "basic", "the basic deck first")
+	t.bot_class = "MAGE"
+	eq(t.bot_deck().cards, Decks.basic("MAGE", "standard"), "basic: the class's basic deck")
+	var std := Decks.templates().filter(func(x): return x.format == "standard")
+	var wild := Decks.templates().filter(func(x): return x.format == "wild")
+	check(not std.is_empty() and not wild.is_empty(), "the test game has Standard and Wild templates")
+	var cards := func(l: Array) -> Array: return l.map(func(x): return x.deck.cards)
+	var menu := t.find_child("BotDeck", true, false) as OptionButton
+	check(menu != null, "a choice of the bot's deck")
+	var keys := range(menu.item_count).map(func(i): return str(menu.get_item_metadata(i)))
+	eq(keys.slice(0, 3), ["basic", "class", "any"], "basic, a random one of the class, a random one of any class")
+	var want := std.map(func(x): return "t:" + x.key)
+	var got := keys.slice(3)
+	want.sort()
+	got.sort()
+	eq(got, want, "then the Standard templates (by class), no Wild one")
+	menu.select(2)
+	menu.item_selected.emit(2)
+	eq(t.bot_source, "any", "any ready deck")
+	for i in 30:
+		check(cards.call(std).has(t.bot_deck().cards), "a Standard template")
+	t.set_bot_source("class")
+	var warrior: Array = std.filter(func(x): return x.deck.card_class() == "WARRIOR")
+	t.bot_class = "WARRIOR"
+	for i in 10:
+		check(cards.call(warrior).has(t.bot_deck().cards), "a Warrior template")
+	var pick: Dictionary = std.filter(func(x): return x.deck.card_class() == "PRIEST")[0]
+	var at := keys.find("t:" + pick.key)
+	menu.select(at)
+	menu.item_selected.emit(at)
+	eq([t.bot_deck().cards, t.bot_deck().hero, t.bot_class], [pick.deck.cards, pick.deck.hero, "PRIEST"], "the chosen template, its class")
+	check((t.find_child("bot_PRIEST", true, false) as Button).button_pressed, "its hero chosen")
+	eq(Settings.data.get("training_bot_deck"), "t:" + pick.key, "remembered")
+	t.set_format("wild")
+	t.set_bot_source("t:" + wild[0].key)
+	eq(t.bot_deck().cards, wild[0].deck.cards, "Wild: a Wild template")
+	t.set_format("standard")
+	eq(t.bot_deck().cards, Decks.basic(t.bot_class, "standard"), "Standard: never the Wild one")
+	t.free()
+	# the menu's training: the bot plays the chosen deck
+	Settings.data.training_bot_deck = "t:" + pick.key
+	Settings.save()  # (main reads the settings file)
+	DeckStore.save_all([_deck("Std", Decks.basic("MAGE", "standard"))])
+	var m: Node = load("res://ui/main.tscn").instantiate()
+	root().add_child(m)
+	m.show_training_setup()
+	var ts := m.screen as TrainingSetup
+	eq(ts.bot_source, "t:" + pick.key, "a new training screen keeps it")
+	ts.chooser.pick(ts.chooser.decks[0])
+	ts.play()
+	var v := m.screen as MatchView
+	check(v != null, "the game started")
+	if v:
+		var bot: Dictionary = v.controller.setup_req.decks[1]
+		eq([bot.hero, bot.cards], [pick.deck.hero, Array(pick.deck.cards)], "the bot plays the chosen deck")
+	m.free()
+	Settings.data.erase("training_bot_deck")
+	Settings.data.get("pack_versions", {}).erase(eras.id())
+	_teardown()
+
+
 ## 0.78.1: the server lobby's deck boxes show the format as the deck choice does: a Wild deck in vines, greyed out
 ## (with why) while Standard is chosen, playable in Wild.
 func test_the_lobby_marks_wild_decks() -> void:
