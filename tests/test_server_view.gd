@@ -164,6 +164,30 @@ func test_rank_text_legend() -> void:
 	_free(v)
 
 
+## The owner's local media may carry the real rank emblems (ui/rank_<n>.webp, 0 = Legend): every emblem (the badge,
+## the Scoreboard, the result screen, the match's plate) draws that picture; without one, the drawn emblem.
+func test_a_rank_emblem_is_the_packs_picture_when_it_has_one() -> void:
+	var base := Packs.active().whole()
+	eq(ServerView.RankEmblem.picture(30), "", "no picture: the drawn emblem")
+	var at := "user://test_rank_ext.cardpack"
+	var w := ZIPPacker.new()
+	w.open(at)
+	var files := {"manifest.json": JSON.stringify({"format": 1, "kind": "media", "id": "test.ranks", "version": "1.0.0",
+			"extends": base.id()}), "ui/rank_30.webp": "x"}
+	for f in files:
+		w.start_file(f)
+		w.write_file(str(files[f]).to_utf8_buffer())
+		w.close_file()
+	w.close()
+	var e := Pack.open(at, "imported")
+	base.extensions = base.extensions + [e]
+	eq(ServerView.RankEmblem.picture(30), "ui/rank_30.webp", "rank 30's own picture")
+	eq(ServerView.RankEmblem.picture(29), "", "(only what the pack has)")
+	base.extensions = base.extensions.filter(func(x): return x != e)
+	e.close()
+	DirAccess.remove_absolute(at)
+
+
 ## MatchView.bind_online moves the game's session under itself: it must still get the game's
 ## messages; a freed session's are dropped.
 func test_session_gets_messages_after_reparent() -> void:
