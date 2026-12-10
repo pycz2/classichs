@@ -50,7 +50,11 @@ func test_card_lab_shows_every_language_and_changes_a_layout() -> void:
 	lab.set_lines("VAN_CS2_029", "ru", "Наносит 6 ед.\nурона.")
 	eq(CardLayout.of("VAN_CS2_029", "ru").lines, ["Наносит 6 ед.", "урона."], "lines as typed")
 	CardLayout.store("VAN_CS2_029", "ru", was)
+	var hand := lab.find_child("Hand", true, false) as CheckButton
+	hand.button_pressed = true
+	check(not CardLayout.auto, "Hand-set: the hand-set layouts")
 	lab.free()
+	check(CardLayout.auto, "the fitting again after the lab")
 
 
 func test_keywords_come_from_bold_text_too() -> void:

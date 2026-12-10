@@ -185,6 +185,8 @@ static func _ways(rich: String, laid_out: bool) -> Array:
 	var ways := [rich, _joined(rich)] if _joined(rich) != rich else [rich]
 	if laid_out:
 		ways.reverse()
+	if rich.contains(" "):  # the words a no-break space ties ("удивительное изобретение") may part when nothing else fits
+		ways.append_array(ways.map(func(w: String): return w.replace(" ", " ")))
 	return ways
 
 
