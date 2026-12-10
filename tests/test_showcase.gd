@@ -94,3 +94,28 @@ func test_the_deck_niches() -> void:
 	eq(DeckPile.V.own.yaw, DeckPile._load().own.yaw, "the game's own look")
 	eq(DeckPile.up_mark, false, "no way-up marks")
 	s.free()
+
+
+## The deck-niche page picks each deck's back: one the game has by name, or a picture file's bytes (a data: URL),
+## kept over a new table (a draw).
+func test_the_page_picks_the_decks_backs() -> void:
+	var s := _showcase()
+	s.show_request(s.parse("#mode=deck&own=10&opp=10"))
+	var img := Image.create(8, 12, false, Image.FORMAT_RGBA8)
+	img.fill(Color(1, 0, 0))
+	var url := "data:image/png;base64," + Marshalls.raw_to_base64(img.save_png_to_buffer())
+	s.message(JSON.stringify({"deck_back": {"side": "own", "back": url}}))
+	s.message(JSON.stringify({"deck_back": {"side": "opp", "back": "runes"}}))
+	var own: DeckPile = s.view._piles[0]
+	eq([own.back, s.view._piles[1].back], ["upload:own", "runes"], "each deck its own")
+	var tex: Texture2D = CardBacks.extra["upload:own"]
+	eq([tex.get_width(), tex.get_height(), tex.get_image().get_pixel(4, 6)], [8, 12, Color(1, 0, 0)], "the file's picture")
+	eq(own._paint.back, "upload:own", "the deck paints it")
+	check(not s.set_back("own", "data:image/png;base64,AAAA"), "not a picture: refused")
+	check(CardBacks.all().has("runes") and CardBacks.all().has("arcane"), "the page is offered every back")
+	s.show_request(s.parse("#mode=deck&own=10&opp=10&draw=1&who=own"))
+	eq(s.view._piles[0].back, "upload:own", "a new table keeps the picks")
+	s.message(JSON.stringify({"deck_back": {"side": "own", "back": ""}}))
+	eq(s.view._piles[0].back, "", "the player's own again")
+	CardBacks.extra.clear()
+	s.free()

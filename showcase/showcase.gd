@@ -6,7 +6,9 @@ extends Control
 ## `#effect=<id>&card=<card id>&reduced=0|1&loop=0|1&n=<a counter: a new one plays it again>` (desktop and tests: the
 ## same words as command line user arguments). The effect starts again after its hold while loop is on.
 ## `#mode=deck&…` shows the decks in their niches instead (deck(); the page ~/ClassicHS-local/pages/deck-niche/, made by
-## tools/deck_niche_page.py).
+## tools/deck_niche_page.py). There the page picks each deck's back: a message `{"deck_back": {"side": "own"|"opp",
+## "back": <a CardBacks name, "" the player's own, or a picture file as a data: URL>}}` (postMessage, JSON text);
+## the demo tells the page every back it has, a small picture each: `{"deck_backs": [{id, label, png}]}`.
 
 const CATALOG := "res://showcase/effects.json"
 const DECK_CARD := "VAN_CS2_120"  # what the decks of mode=deck hold
@@ -30,6 +32,9 @@ var _hash := "-"
 var _note := Label.new()
 var _deck := {}  # the deck niches' request shown now (mode=deck)
 var _board := -1  # the board picture the deck niches show (MatchView.board_pick)
+var _backs := {"own": "", "opp": ""}  # each deck's back the page picked ("" the player's own)
+var _on_message: JavaScriptObject  # (kept: the page's messages come through it)
+var _told := false  # the page has the list of backs
 
 
 func _ready() -> void:
@@ -45,6 +50,9 @@ func _ready() -> void:
 	add_child(_note)
 	if not OS.has_feature("web"):
 		show_request(parse("&".join(OS.get_cmdline_user_args())))
+		return
+	_on_message = JavaScriptBridge.create_callback(func(a: Array): message(str(a[0].data)))
+	JavaScriptBridge.get_interface("window").addEventListener("message", _on_message)
 
 
 ## The request from the hash's words: {effect, card, reduced, loop, n} (mode=deck: deck()'s words too).
@@ -128,6 +136,9 @@ func deck(r: Dictionary) -> void:
 	if (r.up == "1") != DeckPile.up_mark:
 		DeckPile.show_up(r.up == "1")
 	_crop(r.area)
+	if OS.has_feature("web") and not _told:
+		_told = true
+		_tell_backs()
 	var draw: bool = r.draw not in ["", "0", was.get("draw", "")]
 	if view == null or draw or [r.own, r.opp, r.reduced] != [was.get("own"), was.get("opp"), was.get("reduced")]:
 		_deck_table(int(r.own), int(r.opp), str(r.who) if draw else "", r.reduced)
@@ -156,10 +167,65 @@ func _deck_table(own: int, opp: int, who: String, reduced: bool) -> void:
 	add_child(view)
 	_board = view.board_pick
 	view.bind(m)
+	_put_backs()
 	move_child(_note, -1)
 	t0 = Time.get_ticks_msec()
 	if who != "":
 		plan.append([300, func(): if m: m.submit({"type": "end_turn", "player": mover})])
+
+
+## A message of the page (JSON text): a deck's back (deck_back), or "the backs again, please" (deck_backs).
+func message(text: String) -> void:
+	var d = JSON.parse_string(text)
+	if not d is Dictionary:
+		return
+	if d.get("deck_back") is Dictionary:
+		set_back(str(d.deck_back.get("side", "")), str(d.deck_back.get("back", "")))
+	elif d.has("deck_backs"):
+		_tell_backs()
+
+
+## Deck `side`'s back (own|opp): a CardBacks name ("" the player's own) or a picture file as a data: URL (png, jpg,
+## webp: CardBacks.set_picture, as "upload:<side>"). False when it is neither.
+func set_back(side: String, back: String) -> bool:
+	if not _backs.has(side):
+		return false
+	if back.begins_with("data:"):
+		var name := "upload:" + side
+		if not CardBacks.set_picture(name, Marshalls.base64_to_raw(back.get_slice(",", 1))):
+			return false
+		back = name
+	_backs[side] = back
+	_put_backs()
+	return true
+
+
+func _put_backs() -> void:
+	if view:
+		for p in view._piles:
+			p.back = _backs.own if p.own else _backs.opp
+
+
+## Sends the page every back this client has, a small picture each (drawn here, as the game draws it).
+func _tell_backs() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(54, 78)
+	vp.transparent_bg = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var pic := CardBacks.Preview.new()
+	pic.size = Vector2(vp.size)
+	vp.add_child(pic)
+	add_child(vp)
+	var out := []
+	for id in CardBacks.all():
+		pic.back = id
+		pic.queue_redraw()
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		var png := vp.get_texture().get_image().save_png_to_buffer()
+		out.append({"id": id, "label": CardBacks.label(id), "png": "data:image/png;base64," + Marshalls.raw_to_base64(png)})
+	vp.queue_free()
+	JavaScriptBridge.eval("parent.postMessage(%s, '*')" % JSON.stringify(JSON.stringify({"deck_backs": out})))
 
 
 ## Shows only `area` of the table ("x,y,w,h"; "" the whole table), filling the window.

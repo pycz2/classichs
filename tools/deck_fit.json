@@ -1,0 +1,37 @@
+{
+ "note": "The job of tools/deck_fit.gd: the original's picture (local, never in git), where it lies on the 1280x720 table (at, scale: its END TURN on ours, as the page's overlay), and per deck the part of the picture scored (roi) and its parts marked by hand in the picture's pixels: the back, the cards' edges, the niche's dark. pos and size: the deck's box on the table; start: the search's first values (deck_fit.gd: param()).",
+ "reference": "~/ClassicHS-local/0.80/deck-reference.png",
+ "at": [1162, 91],
+ "scale": 0.9,
+ "decks": {
+  "opp": {
+   "roi": [40, 28, 96, 188],
+   "back": [[[56, 53], [102, 46], [103, 186], [59, 189]]],
+   "edge": [[[102, 44.5], [121, 44.5], [123, 55], [123.5, 185], [118, 193], [64, 204], [59, 189], [103, 186]]],
+   "niche": [[[64, 204], [100, 198], [97, 206], [70, 210]]],
+   "pos": [1200, 120],
+   "size": [80, 165],
+   "start": {"ax": 10, "ay": 76, "depth": 4, "w": 89, "focal": 324, "ex": 330, "ey": 270, "yaw": 0, "pitch": 0,
+    "thick": 22.5, "ox": 12, "oy": 8, "ow": 82, "oh": 160, "rad": 8, "cr": 0}
+  },
+  "own": {
+   "roi": [45, 326, 91, 180],
+   "back": [[[61, 347], [110, 346], [110, 488], [62, 488]]],
+   "edge": [[[110, 346], [125, 346], [129.5, 352], [129.5, 490], [126, 494], [110, 494], [64, 491], [62, 488], [110, 488]]],
+   "niche": [[[61, 347], [62, 342], [68, 338], [80, 336], [96, 337], [104, 341], [108, 346]],
+    [[66, 491], [100, 491], [98, 495], [70, 495]]],
+   "pos": [1204, 388],
+   "size": [76, 152],
+   "start": {"ax": 12, "ay": 78, "depth": 4, "w": 88, "focal": 324, "ex": 324, "ey": 0, "yaw": 0, "pitch": 0,
+    "thick": 22.5, "ox": 13, "oy": 5, "ow": 80, "oh": 148, "rad": 12, "cr": 0}
+  }
+ },
+ "before": {
+  "own": {"size": [92, 168], "at": [38, 86], "depth": 8, "card": [91, 132], "focal": 500, "eye": [400, 300], "yaw": -20,
+   "pitch": 0, "roll": 0, "opening": [30, 8, 64, 156], "opening_radius": 16, "niche_depth": 30, "strip": "#5a4421ff",
+   "edge_light": "#e6cf95ff", "edge_dark": "#b39250ff", "pos": [1190, 398]},
+  "opp": {"size": [92, 168], "at": [38, 86], "depth": 8, "card": [91, 132], "focal": 500, "eye": [400, 300], "yaw": -20,
+   "pitch": 0, "roll": 0, "opening": [30, 8, 64, 156], "opening_radius": 16, "niche_depth": 30, "strip": "#5a4421ff",
+   "edge_light": "#e6cf95ff", "edge_dark": "#b39250ff", "pos": [1183, 125]}
+ }
+}

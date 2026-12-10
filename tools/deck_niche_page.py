@@ -3,8 +3,9 @@
 the niches at the board's right edge, shown live by the game's own code (the web demo "Effects showcase",
 showcase/showcase.gd in mode=deck, embedded big), and a slider with a number field for every value of their look
 (data/deck_pile.json, 0.81: each deck a box in perspective, its full set of values): a tab per deck (mine, the
-opponent's, "copy from my deck"), grouped, reset per group or all to the game's values, the preset "как в оригинале",
-the backs' way up shown on request, the original's picture laid over it to compare
+opponent's, "copy from my deck"), grouped, starting from the values fitted to the original (ORIGINAL; reset per group
+or all goes back to them), the presets "Как в оригинале" and "Как сейчас в игре", any card back (or a picture file)
+on each deck to tune by, the backs' way up shown on request, the original's picture laid over it to compare
 (~/ClassicHS-local/0.80/deck-reference.png), "Выгрузить" copies (and downloads) the values as the file's JSON,
 "Загрузить" takes one. How to apply the owner's values: docs/deck-pile.md.
 
@@ -48,6 +49,7 @@ GROUPS = [
     ]),
     ("Колода и толщина", [
         ("card", "Карта", "size", 20, 220, 1),
+        ("card_radius", "Скругление углов карты, px (0 — острые)", "num", 0, 30, 0.25),
         ("thick_one", "Толщина при 1 карте, px", "num", 0, 30, 0.05),
         ("thick_per_card", "Прибавка за каждую карту, px", "num", 0, 3, 0.01),
         ("thick_max", "Самая толстая, px", "num", 0, 120, 0.5),
@@ -89,13 +91,23 @@ GROUPS = [
         ("hint_hold", "Сколько держится, с (0: пока мышь на колоде)", "num", 0, 10, 0.1),
     ]),
 ]
-# The preset "как в оригинале" (the page's button): each deck's values over the game's, fitted to the original's
-# picture with the page's overlay (laid at x 1162, y 91, scale 0.9: its End Turn on the game's): a bigger deck turned
-# a little to the board, its left part in the frame, the cards' gold edges on its right and bottom.
-_LOOK = {"size": [92, 168], "at": [38, 86], "depth": 8, "card": [91, 132], "focal": 500, "eye": [400, 300], "yaw": -20,
-         "pitch": 0, "roll": 0, "opening": [30, 8, 64, 156], "opening_radius": 16, "niche_depth": 30,
-         "strip": "#5a4421ff", "edge_light": "#e6cf95ff", "edge_dark": "#b39250ff"}
-ORIGINAL = {"own": dict(_LOOK, pos=[1190, 398]), "opp": dict(_LOOK, pos=[1183, 125])}
+# The page's own values (it starts from them, "Сбросить" brings them back; the preset "Как в оригинале"), each deck's
+# over the game's: fitted to the original's picture by tools/deck_fit.gd (the picture laid at x 1162, y 91, scale 0.9:
+# its End Turn on the game's; ~/ClassicHS-local/0.80/deck-fit/best.json). A big deck, half of it behind the frame's
+# left edge, one camera far to the right (and below the top deck): the cards' edges on its right, the top deck's on its
+# bottom too. The edges' gold and the niche's dark are the picture's mean colours (the top deck's gold for both: the
+# bottom deck's pink edges there belong to its pink back).
+# The cards' corners: the top deck's fitted radius for both (the bottom deck's marks are too coarse to tell).
+_COLOURS = {"strip": "#3c2715ff", "edge_light": "#ffd482ff", "edge_dark": "#c48029ff", "niche_fill": "#261410d9",
+            "niche_wall": "#825040d9", "pop_out": False, "roll": 0, "card_radius": 3.84}
+ORIGINAL = {
+    "opp": dict(_COLOURS, pos=[1200, 120], size=[80, 165], at=[12.12, 73.12], depth=4, card=[91.81, 132.62], focal=369,
+                eye=[360, 243.75], yaw=-9.62, pitch=-0.62, thick_one=3.6, thick_per_card=0.65, thick_max=22.5,
+                opening=[11.75, 13.19, 60.81, 145], opening_radius=17),
+    "own": dict(_COLOURS, pos=[1204, 388], size=[76, 152], at=[9.75, 77], depth=4, card=[88, 127.11], focal=350.25,
+                eye=[384, 120], yaw=-0.5, pitch=0, thick_one=3.33, thick_per_card=0.6, thick_max=20.81,
+                opening=[10, 6.38, 64.81, 142.19], opening_radius=15.12),
+}
 AREA = [1040, 120, 240, 480]  # the niches' part of the 1280x720 table the demo shows (x, y, w, h)
 SERVE_DIR = "deck-niche"
 
@@ -104,10 +116,16 @@ def keys():
     return [k for _, fields in GROUPS for k, *_ in fields]
 
 
+def tool_values(game):
+    """The page's own values (where it starts, what "Сбросить" brings back): the game's with ORIGINAL over them."""
+    return {s: dict(game.get(s, {}), **ORIGINAL[s]) for s in ("own", "opp")}
+
+
 def data(values):
-    return {"values": values, "groups": [{"title": t, "fields": [dict(zip(("key", "label", "kind", "min", "max", "step"), f))
-                                                                for f in fields]} for t, fields in GROUPS],
-            "presets": {"Как в оригинале": ORIGINAL},
+    return {"values": tool_values(values), "game": values,
+            "groups": [{"title": t, "fields": [dict(zip(("key", "label", "kind", "min", "max", "step"), f))
+                                              for f in fields]} for t, fields in GROUPS],
+            "presets": {"Как в оригинале": ORIGINAL, "Как сейчас в игре": values},
             "area": AREA, "port": pages.SERVE_PORT, "demo": f"{SERVE_DIR}/demo/index.html"}
 
 

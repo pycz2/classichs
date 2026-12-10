@@ -5,6 +5,7 @@
   "at": [33, 62],
   "depth": 12.25,
   "card": [72, 104],
+  "card_radius": 0,
   "focal": 230,
   "eye": [142, 0],
   "yaw": -6.3,
@@ -39,7 +40,7 @@
   "shadow_alpha": 0.09,
   "shadow_layers": 4,
   "shadow_step": 2.5,
-  "hint_delay": 0.5,
+  "hint_delay": 0.2,
   "hint_hold": 0.0
  },
  "opp": {
@@ -48,6 +49,7 @@
   "at": [33, 62],
   "depth": 12.25,
   "card": [72, 104],
+  "card_radius": 0,
   "focal": 230,
   "eye": [142, 0],
   "yaw": -6.3,
@@ -82,7 +84,7 @@
   "shadow_alpha": 0.09,
   "shadow_layers": 4,
   "shadow_step": 2.5,
-  "hint_delay": 0.5,
+  "hint_delay": 0.2,
   "hint_hold": 0.0
  }
 }

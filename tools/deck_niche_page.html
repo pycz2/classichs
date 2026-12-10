@@ -9,7 +9,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,
 .wrap{display:grid;grid-template-columns:minmax(0,1fr) 460px;gap:16px;max-width:1600px;margin:0 auto;padding:12px 16px 40px}
 h1{font-size:18px;margin:0 0 8px;font-weight:600}
 h2{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin:0;font-weight:600}
-.left{position:sticky;top:12px;align-self:start}
+.left{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}
 .view{overflow:auto;max-height:calc(100vh - 230px);border:1px solid var(--line);border-radius:10px;background:#111}
 .stage{position:relative;margin:0 auto}
 .frame{position:absolute;inset:0}
@@ -38,8 +38,16 @@ input[type=range]{width:120px;accent-color:var(--accent)}
 .f .c i{font-style:normal;font-size:12px;color:var(--mute);width:52px}
 .f .same{font-size:11px;padding:0 6px}
 input[type=color]{width:44px;height:24px;padding:0;border:1px solid var(--line);border-radius:4px;background:none}
+.backs{margin:10px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.brow{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+.brow>span{width:130px;font-size:13px}
+.brow .list{display:flex;flex-wrap:wrap;gap:4px}
+.brow .list button{padding:0;border-radius:4px;width:30px;height:43px;overflow:hidden;border:2px solid transparent;background:#0003}
+.brow .list button img{width:100%;height:100%;object-fit:cover;display:block}
+.brow .list button.on{border-color:var(--accent)}
+.brow .list button.own{width:auto;padding:0 6px;font-size:11px}
 textarea{width:100%;min-height:160px;font:12px/1.35 ui-monospace,Menlo,monospace;border-radius:6px;border:1px solid var(--line);background:var(--card);color:inherit;padding:6px}
-@media (max-width:1000px){.wrap{grid-template-columns:1fr}.left{position:static}}
+@media (max-width:1000px){.wrap{grid-template-columns:1fr}.left{position:static;max-height:none}}
 </style>
 </head><body>
 <div class="wrap">
@@ -57,6 +65,13 @@ textarea{width:100%;min-height:160px;font:12px/1.35 ui-monospace,Menlo,monospace
    <button id="drawOpp">Взять карту</button></div>
   <div class="note">«Взять карту»: настоящая анимация игры (колода собирается заново с этим числом карт, ход переходит, игрок тянет карту).
    Пустая колода покажет усталость.</div>
+  <div class="backs" id="backs"><h2>Рубашки на столе</h2>
+   <div class="note">Только для подбора: в JSON не попадает, в игре у колоды рубашка игрока.</div>
+   <div class="brow" data-bs="own"><span>Моя колода</span><div class="list"></div>
+    <label class="file">Загрузить картинку…<input type="file" accept="image/png,image/jpeg,image/webp" hidden></label></div>
+   <div class="brow" data-bs="opp"><span>Колода соперника</span><div class="list"></div>
+    <label class="file">Загрузить картинку…<input type="file" accept="image/png,image/jpeg,image/webp" hidden></label></div>
+   <div class="note" id="backsNote">Рубашки появятся, когда загрузится демо.</div></div>
   <div class="row"><label><input type="checkbox" id="cmp"> Сравнить с оригиналом</label>
    <span class="note">прозрачность</span><input type="range" id="refOp" min="0" max="1" step="0.01">
    <span class="note">x</span><input type="number" id="refX" step="1"><span class="note">y</span><input type="number" id="refY" step="1">
@@ -87,16 +102,19 @@ const DEMO = location.protocol.startsWith('http') ? new URL('demo/index.html', l
 const KEY = 'classichs-deck-niche-3d';
 const SIDES = ['own', 'opp'];
 const clone = x => JSON.parse(JSON.stringify(x));
-const BASE = D.values;
+const BASE = D.values;  // the tool's own values: fitted to the original (reset goes back to them)
+const GAME = D.game;  // the game's (data/deck_pile.json): a file's or preset's missing keys come from them
 const FIELDS = D.groups.flatMap(g => g.fields);
+const SIG = JSON.stringify(BASE);
 let S = {values: clone(BASE), own: 30, opp: 30, zoom: 2, side: 'own', reduced: false, up: false,
   ref: {on: false, op: 0.5, x: 1162, y: 91, s: 0.9, src: ''}};
 try { const k = JSON.parse(localStorage.getItem(KEY) || 'null'); if (k) S = Object.assign(S, k, {ref: Object.assign(S.ref, k.ref || {})}); } catch(e) {}
+if (S.sig !== SIG) { S.values = clone(BASE); S.sig = SIG; }  // (the tool's values changed: start from the new ones)
 S.values = over(S.values);
 let draws = 0, who = 'own';
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
 // the game's rule for a values file: each deck the game's values with the file's over them (DeckPile._over)
-function over(x){ const v = {}; for (const s of SIDES) v[s] = Object.assign(clone(BASE[s]), clone(((x || {})[s]) || {})); return v; }
+function over(x){ const v = {}; for (const s of SIDES) v[s] = Object.assign(clone(GAME[s]), clone(((x || {})[s]) || {})); return v; }
 const get = k => S.values[S.side][k];
 const baseOf = k => BASE[S.side][k];
 function put(k, val){ S.values[S.side][k] = val; changed(); }
@@ -146,6 +164,53 @@ for (const side of SIDES) {
 $('drawOwn').onclick = () => { draws++; who = 'own'; push(); };
 $('drawOpp').onclick = () => { draws++; who = 'opp'; push(); };
 
+// --- the backs on the decks (a tuning aid: not in the JSON). The demo sends the backs it has; the page sends each
+// deck's pick (a back's name, "" the player's own, or a picture file as a data: URL, kept here per deck) ---
+let BACKS = [];
+S.backs = Object.assign({own: '', opp: ''}, S.backs || {});
+const upKey = side => KEY + '-picture-' + side;
+function upload(side){ try { return localStorage.getItem(upKey(side)) || ''; } catch(e) { return ''; } }
+function sendBack(side){
+  const f = live && $('frame').querySelector('iframe');
+  const back = S.backs[side] === 'upload' ? upload(side) : S.backs[side];
+  if (f && f.contentWindow) f.contentWindow.postMessage(JSON.stringify({deck_back: {side, back}}), '*');
+}
+function renderBacks(){
+  for (const side of SIDES) {
+    const list = document.querySelector(`[data-bs="${side}"] .list`); list.innerHTML = '';
+    const pick = (id, el) => { el.classList.toggle('on', S.backs[side] === id); el.onclick = () => { S.backs[side] = id; save(); renderBacks(); sendBack(side); }; list.append(el); };
+    pick('', Object.assign(document.createElement('button'), {className: 'own', textContent: 'Игрока', title: 'Рубашка игрока, как в игре'}));
+    for (const b of BACKS) {
+      const el = document.createElement('button'); el.title = b.label;
+      el.append(Object.assign(document.createElement('img'), {src: b.png, alt: b.label})); pick(b.id, el);
+    }
+    const pic = upload(side);
+    if (pic) { const el = document.createElement('button'); el.title = 'Загруженная картинка';
+      el.append(Object.assign(document.createElement('img'), {src: pic, alt: 'своя'})); pick('upload', el); }
+  }
+  $('backsNote').textContent = BACKS.length ? `Рубашек в игре: ${BACKS.length}. «Показать ориентацию рубашки» работает и с ними.` : 'Рубашки появятся, когда загрузится демо.';
+}
+addEventListener('message', e => {
+  let d; try { d = JSON.parse(e.data); } catch(err) { return; }
+  if (!d || !Array.isArray(d.deck_backs)) return;
+  BACKS = d.deck_backs; renderBacks(); SIDES.forEach(sendBack);  // (the demo is up: it takes the picks again)
+});
+// a picture file: made no bigger than 400x580 (it is kept in this browser), as png
+document.querySelectorAll('.brow').forEach(row => row.querySelector('input').onchange = e => {
+  const side = row.dataset.bs, f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 400 / img.width, 580 / img.height), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    try { localStorage.setItem(upKey(side), c.toDataURL('image/png')); } catch(err) { alert('Картинка не поместилась в хранилище браузера: ' + err.message); return; }
+    S.backs[side] = 'upload'; save(); renderBacks(); sendBack(side); URL.revokeObjectURL(img.src);
+  };
+  img.onerror = () => alert('Не картинка: ' + f.name);
+  img.src = URL.createObjectURL(f);
+});
+renderBacks();
+
 // --- the original's picture over it ---
 $('ref').onload = layout;
 $('ref').src = S.ref.src || D.reference || '';
@@ -175,7 +240,7 @@ function render(){
   const box = $('groups'); box.innerHTML = '';
   D.groups.forEach(g => {
     const el = document.createElement('div'); el.className = 'grp';
-    el.innerHTML = `<div class="hd"><h2></h2><button title="Вернуть значения группы из игры">Сбросить группу</button></div>`;
+    el.innerHTML = `<div class="hd"><h2></h2><button title="Вернуть значения группы к исходным (подобранным по оригиналу)">Сбросить группу</button></div>`;
     el.querySelector('h2').textContent = g.title;
     el.querySelector('button').onclick = () => resetGroup(g);
     g.fields.forEach(f => el.append(field(f)));
@@ -222,7 +287,7 @@ function changed(){ status(); push(); }
 function status(){
   let n = 0;
   for (const s of SIDES) for (const f of FIELDS) if (JSON.stringify(S.values[s][f.key]) !== JSON.stringify(BASE[s][f.key])) n++;
-  $('status').textContent = n ? 'изменено значений: ' + n : 'значения игры';
+  $('status').textContent = n ? 'изменено значений: ' + n : 'исходные значения (как в оригинале)';
   if (document.activeElement !== $('json')) $('json').value = text();
 }
 // the values as data/deck_pile.json has them: one key a line, short arrays on one line
@@ -238,7 +303,7 @@ for (const [name, x] of Object.entries(D.presets || {})) {
   b.onclick = () => { if (confirm(`Поставить заготовку «${name}» для обеих колод? Свои изменения пропадут (выгрузите их сначала).`)) load(x); };
   $('presets').append(b);
 }
-$('resetAll').onclick = () => { if (confirm('Вернуть все значения обеих колод из игры (data/deck_pile.json)?')) { S.values = clone(BASE); changed(); render(); } };
+$('resetAll').onclick = () => { if (confirm('Вернуть все значения обеих колод к исходным (подобранным по оригиналу)?')) { S.values = clone(BASE); changed(); render(); } };
 $('export').onclick = e => {
   const t = text(), btn = e.target, was = btn.textContent;
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], {type: 'application/json'})); a.download = 'deck_pile.json'; a.click();
