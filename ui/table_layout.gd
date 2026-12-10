@@ -1,7 +1,7 @@
 class_name TableLayout
 extends RefCounted
 ## Where things stand on the 1280x720 table: the hand fan, board slots (with a
-## gap where a dragged minion would go), heroes, powers and deck piles.
+## gap where a dragged minion would go), heroes and powers (the deck piles' places: DeckPile, data/deck_pile.json).
 
 const ENEMY_HERO := Vector2(575, 40)
 const OWN_HERO := Vector2(575, 466)
@@ -10,8 +10,6 @@ const OWN_BOARD_Y := 336.0
 const SLOT := 104.0
 const MINION := Vector2(96, 116)
 const CARD := Vector2(120, 170)
-const OWN_DECK := Vector2(1166, 400)  # below End Turn and the clock (in a niche of the frame, as the original)
-const ENEMY_DECK := Vector2(1166, 176)  # above End Turn
 const HAND_Y := 600.0
 const HOVER_LIFT := 150.0
 const HOVER_SCALE := 1.45

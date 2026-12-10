@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Колоды в нишах</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fffdf8;--ink:#2b2a27;--mute:#6f6a60;--line:#ddd6c8;--accent:#8a6a2e}
+@media (prefers-color-scheme: dark){:root{--bg:#1c1b19;--card:#262421;--ink:#ece7dc;--mute:#a39c8e;--line:#3d3a34;--accent:#d2ad62}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 460px;gap:16px;max-width:1600px;margin:0 auto;padding:12px 16px 40px}
+h1{font-size:18px;margin:0 0 8px;font-weight:600}
+h2{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin:0;font-weight:600}
+.left{position:sticky;top:12px;align-self:start}
+.view{overflow:auto;max-height:calc(100vh - 230px);border:1px solid var(--line);border-radius:10px;background:#111}
+.stage{position:relative;margin:0 auto}
+.frame{position:absolute;inset:0}
+.frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.frame .off{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#ddd;text-align:center;padding:12px;font-size:13px}
+.frame .off code{color:#f2d48a;font-size:12px}
+.ref{position:absolute;left:0;top:0;cursor:move;user-select:none;-webkit-user-drag:none;touch-action:none;display:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button,.file{font:inherit;font-size:13px;padding:4px 12px;border-radius:14px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+button.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+input[type=number]{font:inherit;font-size:13px;width:70px;padding:2px 4px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:inherit}
+input[type=range]{width:120px;accent-color:var(--accent)}
+.note{font-size:12px;color:var(--mute)}
+.side{min-width:0}
+.top{position:sticky;top:0;background:var(--bg);padding:4px 0 8px;z-index:2;border-bottom:1px solid var(--line)}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:10px}
+.grp .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.grp .hd button{font-size:12px;padding:1px 8px}
+.f{padding:5px 0;border-top:1px dashed var(--line)}
+.f:first-of-type{border-top:0}
+.f .l{font-size:13px;display:flex;justify-content:space-between;gap:6px}
+.f .l code{font-size:11px;color:var(--mute)}
+.f.chg .l span:first-child{color:var(--accent);font-weight:600}
+.f.ovr{box-shadow:inset 3px 0 0 var(--accent);padding-left:6px}
+.f .c{display:flex;align-items:center;gap:6px;margin-top:2px}
+.f .c i{font-style:normal;font-size:12px;color:var(--mute);width:52px}
+.f .same{font-size:11px;padding:0 6px}
+input[type=color]{width:44px;height:24px;padding:0;border:1px solid var(--line);border-radius:4px;background:none}
+textarea{width:100%;min-height:160px;font:12px/1.35 ui-monospace,Menlo,monospace;border-radius:6px;border:1px solid var(--line);background:var(--card);color:inherit;padding:6px}
+@media (max-width:1000px){.wrap{grid-template-columns:1fr}.left{position:static}}
+</style>
+</head><body>
+<div class="wrap">
+ <section class="left">
+  <h1>Колоды в нишах</h1>
+  <div class="row" id="zoom"><span class="note">Масштаб:</span><button data-z="1">1×</button><button data-z="2">2×</button>
+   <button data-z="3">3×</button><button data-z="0">Весь стол</button>
+   <label class="note"><input type="checkbox" id="reduced"> уменьшенные эффекты</label></div>
+  <div class="view" id="view"><div class="stage" id="stage"><div class="frame" id="frame"><div class="off" id="off">Загрузка…</div></div>
+   <img class="ref" id="ref" alt="оригинал" draggable="false"></div></div>
+  <div class="row"><span style="width:130px">Моя колода</span><input type="range" id="own" min="0" max="30" step="1"><input type="number" id="ownN" min="0" max="60">
+   <button id="drawOwn">Взять карту</button></div>
+  <div class="row"><span style="width:130px">Колода соперника</span><input type="range" id="opp" min="0" max="30" step="1"><input type="number" id="oppN" min="0" max="60">
+   <button id="drawOpp">Взять карту</button></div>
+  <div class="note">«Взять карту»: настоящая анимация игры (колода собирается заново с этим числом карт, ход переходит, игрок тянет карту).
+   Пустая колода покажет усталость.</div>
+  <div class="row"><label><input type="checkbox" id="cmp"> Сравнить с оригиналом</label>
+   <span class="note">прозрачность</span><input type="range" id="refOp" min="0" max="1" step="0.01">
+   <span class="note">x</span><input type="number" id="refX" step="1"><span class="note">y</span><input type="number" id="refY" step="1">
+   <span class="note">масштаб</span><input type="range" id="refS" min="0.2" max="3" step="0.005"><input type="number" id="refSN" step="0.005">
+   <label class="file">Другая картинка<input type="file" id="refFile" accept="image/*" hidden></label></div>
+  <div class="note" id="refNote">Картинку оригинала можно двигать мышью; x и y в точках стола 1280×720.</div>
+ </section>
+ <section class="side">
+  <div class="top">
+   <div class="row"><span class="note">Правлю:</span><button data-side="own">Мою колоду</button><button data-side="opp">Колоду соперника</button></div>
+   <div class="row"><button id="resetAll">Сбросить</button><button id="export">Выгрузить</button>
+    <label class="file">Загрузить<input type="file" id="import" accept=".json,application/json" hidden></label>
+    <span class="note" id="status"></span></div>
+   <div class="note" id="sideNote"></div>
+  </div>
+  <div id="groups"></div>
+  <details class="grp"><summary>JSON (можно вставить свой и нажать «Применить»)</summary>
+   <textarea id="json" spellcheck="false"></textarea><div class="row"><button id="applyJson">Применить</button><span class="note" id="jsonNote"></span></div></details>
+ </section>
+</div>
+<script>
+const D = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const DEMO = `http://127.0.0.1:${D.port}/${D.demo}`;
+const KEY = 'classichs-deck-niche';
+const clone = x => JSON.parse(JSON.stringify(x));
+const BASE = D.values;
+const FIELDS = D.groups.flatMap(g => g.fields);
+let S = {values: clone(BASE), own: 30, opp: 30, zoom: 2, side: 'own', reduced: false,
+  ref: {on: false, op: 0.5, x: 1150, y: 120, s: 0.9, src: ''}};
+try { const k = JSON.parse(localStorage.getItem(KEY) || 'null'); if (k) S = Object.assign(S, k, {ref: Object.assign(S.ref, k.ref || {})}); } catch(e) {}
+S.values = over(S.values);
+let draws = 0, who = 'own';
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
+// the game's rule for a values file: the game's values with the file's over them, the opponent's place kept (DeckPile._over)
+function over(x){ const v = Object.assign(clone(BASE), clone(x || {})); v.opp = Object.assign(clone(BASE.opp || {}), (x || {}).opp || {}); return v; }
+// a field the opponent's deck may have its own of (not its place, not the player's own place or mirror)
+const sided = k => !k.includes('.') && k !== 'pos' && k !== 'mirror';
+function get(k, side){
+  const v = S.values;
+  if (k.startsWith('opp.')) { const n = k.slice(4); return n in v.opp ? v.opp[n] : v[n]; }
+  if (side === 'opp' && sided(k) && k in v.opp) return v.opp[k];
+  return v[k];
+}
+function baseOf(k){ if (k.startsWith('opp.')) { const n = k.slice(4); return BASE.opp && n in BASE.opp ? BASE.opp[n] : BASE[n]; } return BASE[k]; }
+function put(k, val){
+  if (k.startsWith('opp.')) S.values.opp[k.slice(4)] = val;
+  else if (S.side === 'opp' && sided(k)) S.values.opp[k] = val;
+  else S.values[k] = val;
+  changed();
+}
+
+// --- the demo ---
+let live = false, pending = 0;
+function area(){ return S.zoom ? D.area : [0, 0, 1280, 720]; }
+function scale(){ return S.zoom || Math.max(0.3, ($('view').clientWidth - 2) / 1280); }
+function url(){
+  return DEMO + '#' + new URLSearchParams({mode: 'deck', own: S.own, opp: S.opp, area: area().join(','), reduced: S.reduced ? 1 : 0,
+    draw: draws, who, v: JSON.stringify(S.values)});
+}
+function push(){  // (one update a frame, however fast the sliders move)
+  if (pending) return;
+  pending = requestAnimationFrame(() => { pending = 0; save(); if (live) $('frame').querySelector('iframe').src = url(); });
+}
+function layout(){
+  const a = area(), k = scale();
+  $('stage').style.width = a[2] * k + 'px'; $('stage').style.height = a[3] * k + 'px';
+  document.querySelectorAll('#zoom button').forEach(b => b.classList.toggle('on', +b.dataset.z === S.zoom));
+  const r = $('ref'), img = r.naturalWidth;
+  r.style.display = S.ref.on && img ? 'block' : 'none';
+  r.style.opacity = S.ref.op;
+  r.style.left = (S.ref.x - a[0]) * k + 'px'; r.style.top = (S.ref.y - a[1]) * k + 'px';
+  r.style.width = img * S.ref.s * k + 'px';
+  $('refOp').value = S.ref.op; $('refX').value = Math.round(S.ref.x * 10) / 10; $('refY').value = Math.round(S.ref.y * 10) / 10;
+  $('refS').value = S.ref.s; $('refSN').value = S.ref.s;
+}
+function start(){  // the demo needs http: is the server up?
+  fetch(DEMO, {mode: 'no-cors'}).then(() => {
+    live = true; $('frame').innerHTML = '<iframe title="демо"></iframe>'; $('frame').querySelector('iframe').src = url();
+  }, () => {
+    $('off').innerHTML = 'Демо работает через локальный сервер. Запустите в папке репозитория:<br><code>python3 tools/pages.py serve</code><br>и обновите страницу.';
+    setTimeout(start, 4000);
+  });
+}
+document.querySelectorAll('#zoom button').forEach(b => b.onclick = () => { S.zoom = +b.dataset.z; layout(); push(); });
+addEventListener('resize', () => { if (!S.zoom) layout(); });
+$('reduced').checked = S.reduced; $('reduced').onchange = () => { S.reduced = $('reduced').checked; push(); };
+for (const side of ['own', 'opp']) {
+  const r = $(side), n = $(side + 'N');
+  r.value = n.value = S[side];
+  r.oninput = () => { n.value = S[side] = +r.value; push(); };
+  n.onchange = () => { S[side] = Math.max(0, Math.round(+n.value || 0)); r.value = S[side]; push(); };
+}
+$('drawOwn').onclick = () => { draws++; who = 'own'; push(); };
+$('drawOpp').onclick = () => { draws++; who = 'opp'; push(); };
+
+// --- the original's picture over it ---
+$('ref').onload = layout;
+$('ref').src = S.ref.src || D.reference || '';
+if (!D.reference && !S.ref.src) $('refNote').textContent = 'Картинки оригинала нет (~/ClassicHS-local/0.80/deck-reference.png): выберите свою.';
+$('cmp').checked = S.ref.on; $('cmp').onchange = () => { S.ref.on = $('cmp').checked; layout(); save(); };
+$('refOp').oninput = () => { S.ref.op = +$('refOp').value; layout(); save(); };
+$('refX').onchange = () => { S.ref.x = +$('refX').value; layout(); save(); };
+$('refY').onchange = () => { S.ref.y = +$('refY').value; layout(); save(); };
+$('refS').oninput = () => { S.ref.s = +$('refS').value; layout(); save(); };
+$('refSN').onchange = () => { S.ref.s = +$('refSN').value || 1; layout(); save(); };
+$('refFile').onchange = e => { const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader(); rd.onload = () => { S.ref.src = rd.result; S.ref.on = $('cmp').checked = true; $('ref').src = rd.result; save(); }; rd.readAsDataURL(f); };
+let drag = null;
+$('ref').onpointerdown = e => { drag = {x: e.clientX, y: e.clientY, rx: S.ref.x, ry: S.ref.y}; $('ref').setPointerCapture(e.pointerId); e.preventDefault(); };
+$('ref').onpointermove = e => { if (!drag) return; const k = scale();
+  S.ref.x = drag.rx + (e.clientX - drag.x) / k; S.ref.y = drag.ry + (e.clientY - drag.y) / k; layout(); };
+$('ref').onpointerup = () => { drag = null; save(); };
+
+// --- the values ---
+const PARTS = {pt: ['x', 'y'], size: ['ширина', 'высота'], rect: ['x', 'y', 'ширина', 'высота']};
+const lim = (f, i, w) => Array.isArray(f[w]) ? f[w][i] : f[w];
+function hex2(a){ return Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0'); }
+function render(){
+  document.querySelectorAll('[data-side]').forEach(b => b.classList.toggle('on', b.dataset.side === S.side));
+  $('sideNote').textContent = S.side === 'opp' ? 'Колода соперника: изменённое здесь станет её собственным значением (полоска слева); «как у моей» его убирает.' :
+    'Колода соперника берёт эти значения, кроме места и своих (переключатель выше).';
+  const box = $('groups'); box.innerHTML = '';
+  D.groups.forEach((g, gi) => {
+    const el = document.createElement('div'); el.className = 'grp';
+    el.innerHTML = `<div class="hd"><h2></h2><button title="Вернуть значения группы из игры">Сбросить группу</button></div>`;
+    el.querySelector('h2').textContent = g.title;
+    el.querySelector('button').onclick = () => resetGroup(g);
+    g.fields.forEach(f => el.append(field(f)));
+    box.append(el);
+  });
+  status();
+}
+function field(f){
+  const d = document.createElement('div'); d.className = 'f'; d.dataset.k = f.key;
+  const val = get(f.key, S.side);
+  d.innerHTML = '<div class="l"><span></span><code></code></div>';
+  d.querySelector('span').textContent = f.label; d.querySelector('code').textContent = f.key;
+  mark(d, f);
+  const row = (label) => { const c = document.createElement('div'); c.className = 'c'; if (label) c.innerHTML = '<i></i>', c.querySelector('i').textContent = label; d.append(c); return c; };
+  if (f.kind === 'bool') {
+    const c = row(''), cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!val;
+    cb.onchange = () => { put(f.key, cb.checked); mark(d, f); }; c.append(cb, document.createTextNode(' да'));
+  } else if (f.kind === 'color') {
+    const c = row(''), pick = document.createElement('input'); pick.type = 'color';
+    const s = String(val).replace('#', ''); pick.value = '#' + s.slice(0, 6);
+    const a = s.length >= 8 ? parseInt(s.slice(6, 8), 16) / 255 : 1;
+    const ar = slider(0, 1, 0.01, a), an = num(0.01, a);
+    const set = () => { put(f.key, pick.value + hex2(+an.value)); mark(d, f); };
+    pick.oninput = set; link(ar, an, set);
+    c.append(pick, Object.assign(document.createElement('i'), {textContent: 'прозрачн.'}), ar, an);
+  } else {
+    const parts = f.kind === 'num' ? [''] : (f.kind === 'pt' && (f.key === 'size' || f.key === 'card') ? PARTS.size : PARTS[f.kind]);
+    parts.forEach((p, i) => {
+      const c = row(p), cur = f.kind === 'num' ? +val : +val[i];
+      const r = slider(lim(f, i, 'min'), lim(f, i, 'max'), f.step, cur), n = num(f.step, cur);
+      link(r, n, () => { if (f.kind === 'num') put(f.key, +n.value); else { const v = clone(get(f.key, S.side)); v[i] = +n.value; put(f.key, v); } mark(d, f); });
+      c.append(r, n);
+    });
+  }
+  return d;
+}
+function slider(min, max, step, v){ const r = document.createElement('input'); Object.assign(r, {type: 'range', min, max, step}); r.value = v; return r; }
+function num(step, v){ const n = document.createElement('input'); Object.assign(n, {type: 'number', step}); n.value = Math.round(v * 1000) / 1000; return n; }
+function link(r, n, set){ r.oninput = () => { n.value = r.value; set(); }; n.oninput = () => { if (n.value !== '' && !isNaN(+n.value)) { r.value = n.value; set(); } }; }
+// a field changed from the game's value: its label in the accent; the opponent's own value: a bar and "как у моей"
+function mark(d, f){
+  const own = S.side === 'opp' && sided(f.key) && f.key in S.values.opp;
+  d.classList.toggle('chg', JSON.stringify(get(f.key, S.side)) !== JSON.stringify(baseOf(f.key)) || own);
+  d.classList.toggle('ovr', own);
+  if (own && !d.querySelector('.same')) {
+    const b = document.createElement('button'); b.className = 'same'; b.textContent = 'как у моей';
+    b.onclick = () => { delete S.values.opp[f.key]; changed(); render(); }; d.querySelector('.l').append(b);
+  }
+}
+function resetGroup(g){
+  for (const f of g.fields) {
+    if (f.key.startsWith('opp.')) { const n = f.key.slice(4); if (BASE.opp && n in BASE.opp) S.values.opp[n] = clone(BASE.opp[n]); else delete S.values.opp[n]; }
+    else if (S.side === 'opp' && sided(f.key)) delete S.values.opp[f.key];
+    else S.values[f.key] = clone(BASE[f.key]);
+  }
+  changed(); render();
+}
+function changed(){ status(); push(); }
+function status(){
+  let n = 0;
+  for (const f of FIELDS) if (JSON.stringify(get(f.key, 'own')) !== JSON.stringify(baseOf(f.key))) n++;
+  n += Object.keys(S.values.opp).filter(k => sided(k)).length;
+  $('status').textContent = n ? 'изменено значений: ' + n : 'значения игры';
+  if (document.activeElement !== $('json')) $('json').value = text();
+}
+// the values as data/deck_pile.json has them: one key a line, short arrays on one line
+function text(){
+  return JSON.stringify(S.values, null, 1).replace(/\[\s+([^\[\]{}]*?)\s+\]/g, (m, a) => '[' + a.split(/,\s+/).join(', ') + ']') + '\n';
+}
+function load(x){ if (!x || typeof x !== 'object' || Array.isArray(x)) throw new Error('не объект JSON'); S.values = over(x); changed(); render(); }
+document.querySelectorAll('[data-side]').forEach(b => b.onclick = () => { S.side = b.dataset.side; save(); render(); });
+$('resetAll').onclick = () => { if (confirm('Вернуть все значения из игры (data/deck_pile.json)?')) { S.values = clone(BASE); S.values.opp = clone(BASE.opp || {}); changed(); render(); } };
+$('export').onclick = e => {
+  const t = text(), btn = e.target, was = btn.textContent;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], {type: 'application/json'})); a.download = 'deck_pile.json'; a.click();
+  const done = () => { btn.textContent = 'Скопировано и сохранено'; setTimeout(() => btn.textContent = was, 1800); };
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, () => {}); else done();
+};
+$('import').onchange = e => { const f = e.target.files[0]; if (!f) return;
+  f.text().then(t => { try { load(JSON.parse(t)); $('status').textContent += ' · загружено: ' + f.name; } catch(err) { alert('Не JSON значений: ' + err.message); } });
+  e.target.value = ''; };
+$('applyJson').onclick = () => { try { load(JSON.parse($('json').value)); $('jsonNote').textContent = 'применено'; } catch(err) { $('jsonNote').textContent = 'ошибка: ' + err.message; } };
+render(); layout(); start();
+</script></body></html>

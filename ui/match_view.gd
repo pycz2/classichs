@@ -267,7 +267,7 @@ func _ready() -> void:
 		add_child(rk)
 		var pile := DeckPile.new()
 		pile.name = "Deck%d" % i
-		pile.position = TableLayout.OWN_DECK if i == 0 else TableLayout.ENEMY_DECK
+		pile.own = i == 0  # (its place: data/deck_pile.json)
 		_piles.append(pile)
 		add_child(pile)
 	_build_menu()
@@ -1584,8 +1584,9 @@ func _reconcile(want: Dictionary) -> void:
 				start = from.get(id, _moved.get(id)) - v.size / 2.0
 				s0 = 0.9
 			elif spec.kind == "hand":  # drawn from the deck: the deck's top card (its foot on the deck's), it lifts off
-				start = (_piles[0] if spec.own else _piles[1]).mouth() - v.pivot_offset
-				s0 = DeckPile.CARD.x / CardView.SIZE.x
+				var pile: DeckPile = _piles[0] if spec.own else _piles[1]
+				start = pile.mouth() - v.pivot_offset
+				s0 = pile.card.x / CardView.SIZE.x
 				rise = true
 			else:
 				s0 = 0.3

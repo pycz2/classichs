@@ -57,20 +57,14 @@ static func card_material(size: Vector2) -> ShaderMaterial:
 	return _cards[size]
 
 
-static var _deck: ShaderMaterial
-
-
-## The standing deck's back takes the lamp's glint as a card does (DeckPile; both decks share it). Null with reduced
-## effects.
+## The standing deck's back takes the lamp's glint as a card does (DeckPile sets its size, place, gloss and shade:
+## data/deck_pile.json; each deck its own). Null with reduced effects.
 static func deck_material() -> ShaderMaterial:
 	if not fx():
 		return null
-	if _deck == null:
-		_deck = ShaderMaterial.new()
-		_deck.shader = CARD_SHADER
-		_deck.set_shader_parameter("size", DeckPile.SIZE)
-		_deck.set_shader_parameter("place", 0.62)
-	return _deck
+	var m := ShaderMaterial.new()
+	m.shader = CARD_SHADER
+	return m
 
 
 ## A card's own material while it turns towards the cursor (the shared one cannot tilt it alone).

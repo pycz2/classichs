@@ -59,5 +59,36 @@ func test_a_loop_starts_again_once() -> void:
 
 func test_the_hash_words() -> void:
 	var r: Dictionary = load("res://showcase/showcase.gd").parse("#effect=spell_fire&card=VAN_CS2_029&reduced=1&loop=0&n=3")
-	eq(r, {"effect": "spell_fire", "card": "VAN_CS2_029", "reduced": true, "loop": false, "n": "3"}, "parsed")
+	for k in ["effect", "card", "reduced", "loop", "n"]:
+		eq(r[k], {"effect": "spell_fire", "card": "VAN_CS2_029", "reduced": true, "loop": false, "n": "3"}[k], "parsed: " + k)
 	eq(load("res://showcase/showcase.gd").parse("").effect, "", "nothing asked: the first effect")
+
+
+## mode=deck (the deck-niche page): the real table with decks of the asked counts, cropped to the niches, the decks'
+## look from the page's values (live, no new table), a card drawn from a deck by the game's own end of turn.
+func test_the_deck_niches() -> void:
+	var s := _showcase()
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var look := JSON.stringify({"back_w": 50, "opp": {"pos": [1150, 170]}}).uri_encode()
+	var words := "#mode=deck&own=12&opp=5&area=1040,120,240,480&v=" + look
+	s.show_request(s.parse(words))
+	eq(s.error, "", "a table")
+	var view: MatchView = s.view
+	eq([view._piles[0].count, view._piles[1].count], [12, 5], "the asked counts")
+	eq(root.content_scale_size, Vector2i(240, 480), "the window shows the niches only")
+	eq(s.position, Vector2(-1040, -120), "the table moved under it")
+	eq(view._piles[0].back_w, 50.0, "the page's values")
+	eq(view._piles[1].position, Vector2(1150, 170), "the opponent's own place")
+	s.show_request(s.parse(words.replace(look, JSON.stringify({"back_w": 40}).uri_encode())))
+	check(s.view == view, "new values: the same table")
+	eq(view._piles[0].back_w, 40.0, "redrawn with them")
+	s.show_request(s.parse(words + "&draw=1&who=opp"))
+	check(s.view != view and s.plan.size() == 1, "a draw: the table again, its end of turn to come")
+	for p in s.plan.duplicate():
+		p[1].call()
+	eq(s.m.game.players[1].deck_count, 4, "the opponent drew")
+	eq(s.m.game.players[1].hand.size(), 1, "into the hand")
+	s.start({"effect": "divine_shield", "card": "", "reduced": false, "loop": false, "n": ""})
+	eq(root.content_scale_size, Vector2i(1280, 720), "an effect: the whole table again")
+	eq(DeckPile.V.back_w, DeckPile._load().back_w, "the game's own look")
+	s.free()
