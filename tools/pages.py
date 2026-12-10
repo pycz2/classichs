@@ -6,6 +6,7 @@ Register (or refresh) a page; the hub and the README are rebuilt at once:
   python3 tools/pages.py register <id> --path <rel>/index.html --title "…" --description "…" \
       [--group review|tools|concepts|reports] [--make "<command that rebuilds it>"] [--storage <localStorage prefix> …]
   python3 tools/pages.py hub            rebuild index.html and README.md only
+  python3 tools/pages.py serve          serve the folder at http://127.0.0.1:8743/ (the effects page's web demo)
 From Python: `import pages; pages.register("sounds", path="sounds/index.html", title=…, description=…)`.
 CLASSICHS_PAGES moves the folder (tests).
 
@@ -22,6 +23,7 @@ import os
 from pathlib import Path
 
 FORMAT = "classichs-pages/1"
+SERVE_PORT = 8743  # `serve`: the effects page's web demo (a Godot export) needs http, not file://
 GROUPS = {"review": "Проверка и замечания", "tools": "Инструменты", "concepts": "Концепты",
           "reports": "Отчёты"}
 
@@ -289,7 +291,17 @@ def main():
     r.add_argument("--group", choices=list(GROUPS))
     r.add_argument("--storage", nargs="*")
     sub.add_parser("hub")
+    s = sub.add_parser("serve", help="serve the folder on 127.0.0.1 (the effects page's web demo needs http)")
+    s.add_argument("--port", type=int, default=SERVE_PORT)
     a = ap.parse_args()
+    if a.cmd == "serve":
+        import functools
+        import http.server
+        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root()))
+        handler.extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm",
+                                  ".pck": "application/octet-stream"}
+        print(f"http://127.0.0.1:{a.port}/  (Ctrl+C stops it)")
+        http.server.ThreadingHTTPServer(("127.0.0.1", a.port), handler).serve_forever()
     if a.cmd == "register":
         e = register(a.id, path=a.path, title=a.title, description=a.description, make=a.make, group=a.group,
                      storage=a.storage)

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Эффекты и анимации</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fffdf8;--ink:#2b2a27;--mute:#6f6a60;--line:#ddd6c8;--accent:#8a6a2e}
+@media (prefers-color-scheme: dark){:root{--bg:#1c1b19;--card:#262421;--ink:#ece7dc;--mute:#a39c8e;--line:#3d3a34;--accent:#d2ad62}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;max-width:1500px;margin:0 auto;padding:12px 16px 60px}
+.demo{position:sticky;top:12px;align-self:start}
+h1{font-size:18px;margin:0 0 8px;font-weight:600}
+.frame{position:relative;width:100%;aspect-ratio:16/9;background:#111;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.frame .off{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#ddd;text-align:center;padding:20px}
+.frame .off code{color:#f2d48a;font-size:13px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.ctl select,.ctl input[type=text],.side input[type=search]{font:inherit;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:inherit;max-width:100%}
+.ctl button,.tabs button{font:inherit;padding:4px 12px;border-radius:14px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+.tabs button.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.now h2{font-size:16px;margin:6px 0 2px}.now p{margin:0;color:var(--mute)}
+.note{font-size:12px;color:var(--mute)}
+.side .tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;align-items:center}
+h3{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin:16px 0 6px;font-weight:600}
+.ef{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+.ef.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.ef .t{font-weight:600;cursor:pointer}.ef .t:hover{color:var(--accent)}
+.ef .a{font-size:13px;color:var(--mute)}
+.ef details{font-size:12px;margin-top:4px}.ef details span{display:inline-block;margin:2px 6px 0 0;cursor:pointer;color:var(--accent)}
+.cd{display:grid;grid-template-columns:56px 1fr;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:6px}
+.cd img,.cd .ni{width:56px;height:56px;border-radius:8px;object-fit:cover;background:var(--line)}
+.cd .chips span{display:inline-block;font-size:12px;padding:1px 8px;margin:3px 4px 0 0;border-radius:10px;border:1px solid var(--line);cursor:pointer}
+.cd .chips span:hover{border-color:var(--accent);color:var(--accent)}
+.gen textarea{width:100%;min-height:40px;font:inherit;border-radius:6px;border:1px solid var(--line);background:var(--card);color:inherit;padding:6px}
+@media (max-width:900px){.wrap{grid-template-columns:1fr}.demo{position:static}}
+</style>
+/*KIT*/
+</head><body>
+<div class="wrap">
+ <section class="demo">
+  <h1>Эффекты и анимации</h1>
+  <div class="frame" id="frame"><div class="off" id="off">Загрузка…</div></div>
+  <div class="now" id="now"></div>
+  <div class="ctl">
+   <label>Карта <select id="card"></select></label>
+   <input type="text" id="cardid" placeholder="или id карты" size="14">
+   <label><input type="checkbox" id="reduced"> уменьшенные эффекты</label>
+   <label><input type="checkbox" id="loop" checked> по кругу</label>
+   <button id="again">Сначала</button>
+  </div>
+  <div class="note">Демо: настоящий код игры (веб-сборка сцены showcase/showcase.gd), стол собирается из сценария, ходы делаются по правилам.</div>
+  <div class="ctl" id="rmbar"></div>
+  <div class="gen"><textarea id="general" placeholder="Общий комментарий ко всей странице"></textarea></div>
+ </section>
+ <section class="side">
+  <div class="tabs"><button data-t="effects">Эффекты</button><button data-t="cards">Карты</button>
+   <input type="search" id="q" placeholder="Поиск: имя, id"><span class="note" id="count"></span></div>
+  <div id="list"></div><div class="note" id="more"></div>
+ </section>
+</div>
+<script>
+const D = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const DEMO = `http://127.0.0.1:${D.port}/effects/demo/index.html`;
+const EF = Object.fromEntries(D.effects.map(e => [e.id, e]));
+const CD = Object.fromEntries(D.cards.map(c => [c.id, c]));
+let UI = {}; try { UI = JSON.parse(localStorage.getItem('classichs-effects-ui') || '{}'); } catch(e) {}
+const S = {effect: EF[UI.effect] ? UI.effect : D.effects[0].id, card: '', reduced: !!UI.reduced, loop: UI.loop !== false, tab: UI.tab || 'effects', q: '', n: 0};
+function keep(){ try { localStorage.setItem('classichs-effects-ui', JSON.stringify({effect: S.effect, reduced: S.reduced, loop: S.loop, tab: S.tab})); } catch(e) {} }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]); }
+const nm = id => CD[id] ? (CD[id].n.ru || CD[id].n.en || id) : id;
+
+// --- the demo ---
+let live = false;
+function url(){ return DEMO + '#' + new URLSearchParams({effect: S.effect, card: S.card, reduced: S.reduced ? 1 : 0, loop: S.loop ? 1 : 0, n: S.n}); }
+function play(effect, card){
+  if (effect) S.effect = effect;
+  S.card = card === undefined ? S.card : card; S.n++; keep();
+  const e = EF[S.effect], c = S.card && CD[S.card];
+  const fits = !S.card || (c && e.accepts.includes(c.t));
+  $('now').innerHTML = `<h2>${esc(e.title)}</h2><p>${esc(e.about)}${S.card && !fits ? ' · ' + esc(nm(S.card)) + ': эффект берёт другие карты, показана своя' : ''}</p>`;
+  const own = [e.subject].concat(e.cards.filter(x => x !== e.subject && CD[x] && e.accepts.includes(CD[x].t)).slice(0, 300));
+  $('card').innerHTML = e.node ? '<option value="">(без карты)</option>' :
+    own.map((x, i) => `<option value="${esc(x)}">${esc(nm(x))}${i ? '' : ' (своя)'} · ${esc(x)}</option>`).join('');
+  $('card').value = own.includes(S.card) ? S.card : e.subject || '';
+  document.querySelectorAll('.ef').forEach(x => x.classList.toggle('on', x.dataset.id === S.effect));
+  if (live) $('frame').querySelector('iframe').src = url();
+}
+function start(){  // the demo needs http: is the server up?
+  fetch(DEMO, {mode: 'no-cors'}).then(() => {
+    live = true; $('frame').innerHTML = '<iframe allow="autoplay" title="демо"></iframe>'; $('frame').querySelector('iframe').src = url();
+  }, () => {
+    $('off').innerHTML = 'Демо работает через локальный сервер. Запустите в папке репозитория:<br><code>python3 tools/pages.py serve</code><br>и обновите страницу.';
+    setTimeout(start, 4000);
+  });
+}
+$('card').onchange = () => play(null, $('card').value);
+$('cardid').onchange = () => play(null, $('cardid').value.trim());
+$('reduced').checked = S.reduced; $('reduced').onchange = () => { S.reduced = $('reduced').checked; play(); };
+$('loop').checked = S.loop; $('loop').onchange = () => { S.loop = $('loop').checked; play(); };
+$('again').onclick = () => play();
+
+// --- the lists ---
+let rows = [], shown = 0;
+function effectHtml(e){
+  const cs = e.cards.slice(0, 400).map(x => `<span data-c="${esc(x)}">${esc(nm(x))}</span>`).join('');
+  return `<div class="ef" data-id="${e.id}"><div class="t" data-play="${e.id}">${esc(e.title)} <span class="note">${esc(e.id)}</span></div>` +
+    `<div class="a">${esc(e.about)}</div>` + (e.cards.length ? `<details><summary>Карт с этим эффектом: ${e.cards.length}</summary>${cs}${e.cards.length > 400 ? ' …' : ''}</details>` : '') +
+    `<div class="rmc" data-k="effect:${e.id}" data-l="${esc(e.title)} (${e.id})"></div></div>`;
+}
+function cardHtml(c){
+  return `<div class="cd">${c.art ? `<img loading="lazy" src="${esc(c.art)}" alt="">` : '<div class="ni"></div>'}<div>` +
+    `<b>${esc(nm(c.id))}</b> <span class="note">${esc(c.id)} · ${esc(c.t)}</span><div class="chips">` +
+    c.fx.map(f => `<span data-play="${f}" data-card="${esc(c.id)}">${esc(EF[f].title)}</span>`).join('') +
+    (c.fx.length ? '' : '<span class="note">нет эффектов из списка</span>') + `</div><div class="rmc" data-k="card:${esc(c.id)}" data-l="${esc(nm(c.id))} (${esc(c.id)})"></div></div></div>`;
+}
+function render(){
+  keep();
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
+  const q = S.q.trim().toLowerCase(), list = $('list');
+  list.innerHTML = ''; shown = 0;
+  if (S.tab === 'effects') {
+    rows = D.effects.filter(e => !q || (e.title + ' ' + e.id + ' ' + e.about).toLowerCase().includes(q));
+    let group = '';
+    list.innerHTML = rows.map(e => (e.group !== group ? `<h3>${esc(group = e.group)}</h3>` : '') + effectHtml(e)).join('');
+    shown = rows.length;
+    $('count').textContent = rows.length + ' эффектов';
+  } else {
+    rows = D.cards.filter(c => !q || (c.id + ' ' + c.n.ru + ' ' + c.n.en).toLowerCase().includes(q));
+    $('count').textContent = rows.length + ' карт';
+    more();
+  }
+  boxes();
+  document.querySelectorAll('.ef').forEach(x => x.classList.toggle('on', x.dataset.id === S.effect));
+}
+function more(){
+  if (S.tab !== 'cards') return;
+  $('list').insertAdjacentHTML('beforeend', rows.slice(shown, shown + 50).map(cardHtml).join(''));
+  shown = Math.min(rows.length, shown + 50); boxes();
+  $('more').textContent = shown < rows.length ? 'ещё ' + (rows.length - shown) + '…' : '';
+}
+function boxes(){ document.querySelectorAll('.rmc:empty').forEach(e => e.append(rmBox(e.dataset.k, e.dataset.l))); }
+new IntersectionObserver(es => { if (es[0].isIntersecting && shown < rows.length) more(); }, {rootMargin: '600px'}).observe($('more'));
+$('list').addEventListener('click', ev => {
+  const p = ev.target.closest('[data-play]');
+  if (p) { play(p.dataset.play, p.dataset.card || ''); window.scrollTo({top: 0, behavior: 'smooth'}); return; }
+  const c = ev.target.closest('[data-c]');
+  if (c) play(c.closest('.ef').dataset.id, c.dataset.c);
+});
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; render(); });
+let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { S.q = $('q').value; render(); }, 200); };
+rmBar($('rmbar'), 'эффекты и анимации'); rmGeneral($('general'));
+render(); play(); start();
+</script></body></html>
