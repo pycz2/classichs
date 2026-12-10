@@ -4,6 +4,38 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Wersjonowanie:
 
 ## [Unreleased]
 
+## [0.79.0] - 2026-12-10
+
+### Dodano
+- Kody talii z dzisiejszych stron dają się teraz zaimportować: gra rozpoznaje stare karty także po numerach ich późniejszych wznowień (zestaw Core z 2021 roku i inne). Jeśli karty nie ma w wybranej wersji gry, komunikat podaje jej nazwę.
+- Eksport talii kopiuje razem z kodem listę kart w języku gry, jak w oryginale: nazwę talii, klasę, format, wersję i po wierszu na kartę. Import rozumie taki tekst.
+- W treningu możesz wybrać talię bota: podstawową, losową gotową talię jego klasy albo dowolnej klasy, albo konkretną gotową talię. W formacie Standardowym bot bierze tylko talie standardowe, a wybór jest zapamiętywany.
+- Twój rewers jest teraz zapisany na serwerze, jeden na konto; bez serwera obowiązuje rewers z ustawień urządzenia. W meczu przeciwnik i widzowie widzą twoje karty z twoim rewersem, a karty przeciwnika z jego własnym. Ustawienia pokazują rewers jako obrazek z nazwą w podpowiedzi, a kliknięcie otwiera okno ze wszystkimi rewersami tej wersji.
+- Talia może mieć własny rewers i własny portret bohatera, ustawiane przyciskiem obok nazwy talii. Portrety (Medivh, Magni i inne) wybiera się dla każdej klasy, gdy gra ma ich obrazki. Talia bez własnych ustawień bierze twoje zwykłe.
+- Gra ma własny kursor, ciemną strzałkę w złotej oprawie. Nad przyciskiem i kartą w ręce robi się bursztynowy, przy wyborze celu zmienia się w złoty pierścień, a nad tym, czego nie można wybrać, w czerwone przekreślone kółko. Przełącznik „Kursor systemowy” w Ustawieniach przywraca zwykły kursor.
+- Każde trafienie pokazuje plamę z liczbą na rannym stronniku lub bohaterze. Wszystkie trafienia jednego kroku widać jednocześnie, cios w Boską tarczę pokazuje 0, a bohater z pancerzem pokazuje jedną liczbę na cały cios. Leczenie widać jako zielony błysk z „+N”.
+- Muzyka legendarnego stronnika gra także wtedy, gdy wychodzi on z talii (Kaprawe Oczko po innym piracie, stronnicy z Rekrutacją). Kopie i żetony jej nie włączają.
+- Pakiet mediów może się różnić między wersjami gry, więc każda wersja brzmi jak w swoim czasie: dawna kwestia Kaprawego Oczka sprzed osłabienia, Pani Bólu i Sukkub sprzed przeróbki z 2019 roku, dawne i nowe kwestie Wiedziciela Czo i Powierniczki tajemnic. Rangi nowicjuszy 50–26, rangi 25–1 i Legenda pokazują prawdziwe medale, jeśli pakiet mediów je ma.
+
+### Zmieniono
+- Talie stoją przy prawej krawędzi stołu, we wnękach ramy, jak w oryginale: talia przeciwnika nad „Koniec tury”, twoja pod nim. Karta jest widoczna w całości, rewersem do ciebie, a pasek grubości z prawej chudnie z każdym dobraniem.
+- Stronnik z Okrzykiem bojowym, którego kładziesz na stół i kierujesz na cel, od początku stoi na swoim miejscu, i stamtąd wychodzi Okrzyk bojowy. Wcześniej cofał się w stronę ręki, póki działał Okrzyk bojowy.
+- Na telefonie talie w „Moich taliach” nie mają już małych przycisków. Dotknięcie talii otwiera pod nią duże przyciski „Edytuj”, „Kopiuj”, „Eksportuj kod” i „Usuń”.
+- Bot nie poddaje się już, gdy widzi, że przegra w następnej turze. Rozgrywa turę do końca: Prowokacja, leczenie, pancerz, usuwanie zagrożeń i własne ataki, i wybiera wariant, w którym najdłużej się utrzyma. Tak grają wszystkie poziomy.
+- W grze sieciowej obaj gracze widzą ten sam stół, a także widzowie i zapis gry.
+- Gry towarzyskie działają w obrębie wersji gry: jeśli znajomy jest w innej wersji, gra zaproponuje przejście do niej. Zapraszający wybiera tryb (Standardowy albo Dziki), a talie wybiera się pod ten tryb.
+- Ikony są ostre na każdym ekranie: na Retinie, w dużym oknie, na 4K i w przeglądarce. Wcześniej były rozciągane i wyglądały na rozmyte.
+- Gra sama dobiera rozmiar nazwy, tekstu i rasy na każdej karcie do jej wielkości na ekranie: w ręce, w kolekcji, w powiększeniu. Czcionka jest większa we wszystkich językach, wiersze mają mniej więcej równą długość, a tekst nie wchodzi na klejnoty.
+- Kadr obrazka karty ustawia się teraz osobno dla historii meczów, list talii, okrągłego obrazka gracza i Tabeli wyników. Wybór okna w Studiu ma te okna.
+
+### Naprawiono
+- Jeden efekt najpierw zadaje wszystkie swoje obrażenia, a dopiero potem coś ginie. Wcześniej w wersjach gry sprzed czerwca 2015 roku Zamaszysty cios zabijał Golema zbożowego, a potem trafiał Uszkodzonego golema, który z niego wychodził; teraz ten golem przeżywa. Tak samo działają Wybuchowy strzał w tych wersjach, Oprawca z Czarnorytnych i Niszczycielskie żywioły.
+- Gdy na stole jest Krysztalista Kangor, tekst zaklęć i mocy bohatera pokazuje już podwojone leczenie.
+- Cienie stronników, bohaterów, mocy bohatera i broni leżą bliżej nich, a atak na karcie nie rozjeżdża się już z mieczem za nim, gdy karta się przechyla. Krawędzie podpowiedzi o słowach kluczowych nie są już ucięte. Karty zagrywane przy dobraniu i karty wzięte z talii bez dobierania zmniejszają talię we właściwym momencie.
+- Portrety bohaterów na liście talii nie znikają już po długim kartkowaniu kolekcji.
+- Turnieje w każdej wersji gry poza domyślną widzą teraz talie tej wersji, zamiast pisać „brak talii”. Gry botów w turniejach dzielą miejsca po równo, więc mały turniej nie czeka już, aż duży zajmie wszystkie miejsca.
+- Wysyłanie zgłoszenia problemu z wiadomością głosową nie zawiesza już gry: nagranie przygotowuje się w tle, a pasek postępu pokazuje przygotowanie i wysyłanie. Wersja przeglądarkowa znów nagrywa wiadomość głosową.
+
 ## [0.78.1] - 2026-12-03
 
 ### Dodano

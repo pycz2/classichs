@@ -4,6 +4,38 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
+## [0.79.0] - 2026-12-10
+
+### Added
+- Deck codes from today's sites now import: the game also knows old cards by the numbers of their later reprints (the 2021 Core set and others). A card that is not in the chosen game version is named in the message.
+- Exporting a deck copies the deck list along with the code, in the game's language, as the original game does: the deck's name, class, format, version and a line per card. Import reads such text.
+- Training lets you choose the bot's deck: the basic one, a random ready deck of its class or of any class, or a particular ready deck. In Standard the bot takes only Standard decks, and the choice is remembered.
+- Your card back is now kept on the server, one per account, and games without a server keep the back from the device's settings. In a match the opponent and spectators see your cards with your back, and the opponent's cards with theirs. Settings show the card back as a picture with its name on hover, and a click opens a window with every back of this version.
+- A deck can have its own card back and hero portrait, set with the button next to the deck's name. Portraits (Medivh, Magni and others) can be chosen per class when the game has their pictures. A deck without them uses your usual ones.
+- The game has its own cursor, a dark pointer in a gold rim. It turns amber over a button or a card in your hand, becomes a gold ring when you choose a target, and a red ring struck through over something you can't target. The "System cursor" switch in Settings brings the usual one back.
+- Every hit shows a splat with the number on the damaged minion or hero. All hits of one step show together, a hit on a Divine Shield shows 0, and a hero with armor shows one number for the whole blow. Healing shows a green burst with "+N".
+- A legendary's music also plays when it comes out of the deck (Patches the Pirate after a Pirate, Recruit minions). Copies and tokens don't play it.
+- A media pack can differ between game versions, so each version sounds as it did at the time: Patches' old line before his nerf, Mistress of Pain and the Succubus before the 2019 rework, the old and new lines of Lorewalker Cho and Secretkeeper. The new-player ranks 50–26, ranks 25–1 and Legend show their real medals when the media pack has them.
+
+### Changed
+- The decks stand at the board's right edge in niches of its frame, as in the original: the opponent's above End Turn, yours below it. The whole card shows, its back to you, with a strip of thickness on its right that thins as cards are drawn.
+- A Battlecry minion you put down and then aim stands in its slot from the start, and its Battlecry comes from there. Before, it went back towards your hand while the Battlecry played.
+- On a phone, the decks in My Decks no longer have small buttons. Tapping a deck opens big Edit, Copy, Export Code and Delete buttons under it.
+- The bot no longer gives up when it sees it will lose next turn. It plays its turn out with Taunts, healing, Armor, removal and its own attacks, and picks the line that holds out longest. Every level plays this way.
+- In a network game both players see the same board, and so do spectators and the game's replay.
+- Friendly games work inside game versions: if your friend is in another version, the game offers to switch to it. The challenger picks the mode (Standard or Wild), and decks are chosen for it.
+- Icons are sharp on any screen: Retina, a big window, 4K and the browser. Before, they were stretched and looked blurry.
+- The game now sizes each card's name, text and tribe for the size the card has on screen: in the hand, in the Collection, when enlarged. The lettering is larger in every language, lines come out about even, and the text stays clear of the gems.
+- A card's picture can now be framed separately for the match history, deck lists, a player's round picture and the Scoreboard. The Studio's window picker has these windows.
+
+### Fixed
+- One effect now deals all its damage before anything dies. In game versions before June 2015, Swipe used to kill a Harvest Golem and then hit the Damaged Golem it left behind; now that Golem survives. Explosive Shot in those versions, Dark Iron Skulker and Elemental Destruction work the same way.
+- With Crystalsmith Kangor on the board, spell and Hero Power texts show the doubled healing.
+- The shadows of minions, heroes, the Hero Power and the weapon sit closer to them, and a card's Attack gem no longer drifts apart from the sword behind it as the card tilts. The edges of keyword tooltips are no longer cut. Cards cast when drawn, and cards put into your hand from the deck without a draw, take the deck count down at their own moment.
+- Hero portraits in the deck list no longer vanish after long paging through the Collection.
+- Tournaments in any version other than the default one now see that version's decks instead of saying "no decks". Bot games in tournaments share the slots fairly, so a small tournament no longer waits while a big one takes every slot.
+- Sending a problem report with a voice message no longer freezes the game: the recording is prepared in the background, and a progress bar shows it being prepared and sent. The web version records the voice message again.
+
 ## [0.78.1] - 2026-12-03
 
 ### Added

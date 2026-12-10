@@ -4,6 +4,38 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
+## [0.79.0] - 2026-12-10
+
+### Ajouté
+- Les codes de deck des sites actuels s’importent maintenant : le jeu reconnaît aussi les anciennes cartes par les numéros de leurs rééditions plus tardives (l’ensemble Core de 2021 et d’autres). Si une carte n’existe pas dans la version du jeu choisie, le message la nomme.
+- L’export d’un deck copie avec le code la liste du deck dans la langue du jeu, comme dans l’original : nom du deck, classe, format, version et une ligne par carte. L’import lit ce texte.
+- L’entraînement permet de choisir le deck du bot : le deck de base, un deck prêt au hasard de sa classe ou de n’importe quelle classe, ou un deck prêt précis. En Standard, le bot ne prend que des decks Standard, et le choix est retenu.
+- Votre dos de carte est maintenant gardé sur le serveur, un par compte ; sans serveur, le jeu garde celui des paramètres de l’appareil. En partie, l’adversaire et les spectateurs voient vos cartes avec votre dos, et celles de l’adversaire avec le sien. Les paramètres montrent le dos de carte en image, avec son nom au survol, et un clic ouvre une fenêtre avec tous les dos de cette version.
+- Un deck peut avoir son propre dos de carte et son propre portrait de héros, réglés par le bouton à côté du nom du deck. Les portraits (Medivh, Magni et d’autres) se choisissent par classe quand le jeu a leurs images. Un deck sans réglage prend vos choix habituels.
+- Le jeu a son propre curseur, une flèche sombre cerclée d’or. Il devient ambre au-dessus d’un bouton ou d’une carte en main, un anneau doré quand vous choisissez une cible et un cercle rouge barré au-dessus de ce qui ne peut pas être ciblé. L’interrupteur « Curseur du système » des paramètres ramène le curseur habituel.
+- Chaque coup affiche une tache avec le nombre sur le serviteur ou le héros blessé. Tous les coups d’une même étape s’affichent ensemble, un coup sur un Bouclier divin montre 0, et un héros avec de l’armure montre un seul nombre pour tout le coup. Les soins s’affichent en éclat vert avec « +N ».
+- La musique d’un légendaire joue aussi quand il sort du deck (Neunœil le pirate après un pirate, les serviteurs avec Appel). Les copies et les jetons ne la jouent pas.
+- Un paquet de médias peut différer selon la version du jeu, et chaque version sonne comme à son époque : l’ancienne réplique de Neunœil le pirate avant son affaiblissement, Maîtresse de Douleur et la Succube avant la refonte de 2019, les anciennes et nouvelles répliques de Chroniqueur Cho et de Gardienne des secrets. Les rangs débutants 50–26, les rangs 25–1 et Légende montrent leurs vraies médailles quand le paquet de médias les a.
+
+### Modifié
+- Les decks se tiennent au bord droit du plateau, dans des niches du cadre, comme dans l’original : celui de l’adversaire au-dessus de « Fin du tour », le vôtre en dessous. La carte se voit en entier, dos vers vous, avec à droite une bande d’épaisseur qui s’amincit au fil des pioches.
+- Un serviteur avec Cri de guerre que vous posez puis dirigez vers une cible reste à sa place dès le début, et son Cri de guerre part de là. Avant, il revenait vers la main pendant le Cri de guerre.
+- Sur téléphone, les decks de « Mes decks » n’ont plus de petits boutons. Toucher un deck ouvre en dessous de grands boutons « Modifier », « Copier », « Exporter le code » et « Supprimer ».
+- Le bot n’abandonne plus quand il voit qu’il perdra au tour suivant. Il joue son tour jusqu’au bout avec des Provocations, des soins, de l’armure, l’élimination des menaces et ses propres attaques, et choisit la ligne qui tient le plus longtemps. Tous les niveaux jouent ainsi.
+- En partie en réseau, les deux joueurs voient le même plateau, tout comme les spectateurs et le replay de la partie.
+- Les parties amicales se jouent à l’intérieur des versions du jeu : si votre ami est dans une autre version, le jeu propose d’y passer. Celui qui invite choisit le mode (Standard ou Libre), et les decks sont choisis pour ce mode.
+- Les icônes sont nettes sur tout écran : Retina, grande fenêtre, 4K et navigateur. Avant, elles étaient étirées et floues.
+- Le jeu ajuste le nom, le texte et la race de chaque carte à la taille qu’elle a à l’écran : en main, dans la Collection, en grand. Les lettres sont plus grandes dans toutes les langues, les lignes ont à peu près la même longueur, et le texte ne déborde plus sur les gemmes.
+- L’image d’une carte se cadre maintenant séparément pour l’historique des parties, les listes de deck, l’image ronde d’un joueur et le Classement. Le choix de fenêtre du Studio contient ces fenêtres.
+
+### Corrigé
+- Un effet inflige maintenant tous ses dégâts avant que quoi que ce soit meure. Dans les versions du jeu d’avant juin 2015, Balayage tuait un Golem des moissons puis frappait le Golem endommagé qu’il laissait ; maintenant ce golem survit. Tir explosif dans ces versions, Furtif sombrefer et Destruction élémentaire fonctionnent de la même façon.
+- Avec Forgecristal Kangor sur le plateau, le texte des sorts et du pouvoir héroïque montre les soins doublés.
+- Les ombres des serviteurs, des héros, du pouvoir héroïque et de l’arme sont plus proches d’eux, et l’attaque d’une carte ne se décale plus de l’épée derrière elle quand la carte s’incline. Les bords des infobulles des mots-clés ne sont plus coupés. Les cartes lancées à la pioche et les cartes mises en main depuis le deck sans pioche baissent le compte du deck à leur propre moment.
+- Les portraits des héros dans la liste des decks ne disparaissent plus après un long feuilletage de la Collection.
+- Les tournois d’une version autre que celle par défaut voient maintenant les decks de cette version au lieu d’afficher « aucun deck ». Les parties de bots des tournois se partagent les places équitablement : un petit tournoi n’attend plus qu’un grand prenne toutes les places.
+- Envoyer un signalement de problème avec un message vocal ne fige plus le jeu : l’enregistrement se prépare en arrière-plan, avec une barre de progression pendant la préparation et l’envoi. La version web enregistre de nouveau le message vocal.
+
 ## [0.78.1] - 2026-12-03
 
 ### Ajouté

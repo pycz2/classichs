@@ -4,6 +4,38 @@ Formato: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
+## [0.79.0] - 2026-12-10
+
+### Aggiunto
+- I codici dei mazzi dei siti di oggi ora si importano: il gioco riconosce le vecchie carte anche dai numeri delle loro ristampe successive (il set Core del 2021 e altri). Se una carta non c'è nella versione del gioco scelta, il messaggio la nomina.
+- L'esportazione di un mazzo copia insieme al codice la lista del mazzo nella lingua del gioco, come nell'originale: nome del mazzo, classe, formato, versione e una riga per carta. L'importazione legge questo testo.
+- Nell'allenamento puoi scegliere il mazzo del bot: quello base, un mazzo pronto a caso della sua classe o di qualsiasi classe, oppure un mazzo pronto preciso. In Standard il bot usa solo mazzi Standard, e la scelta viene ricordata.
+- Il tuo dorso ora è salvato sul server, uno per account; senza server vale quello delle impostazioni del dispositivo. In partita l'avversario e gli spettatori vedono le tue carte con il tuo dorso, e quelle dell'avversario con il suo. Le impostazioni mostrano il dorso come immagine, con il nome al passaggio del puntatore, e un clic apre una finestra con tutti i dorsi di questa versione.
+- Un mazzo può avere un suo dorso e un suo ritratto dell'eroe, con il pulsante accanto al nome del mazzo. I ritratti (Medivh, Magni e altri) si scelgono per classe quando il gioco ha le loro immagini. Un mazzo senza questa scelta usa i tuoi soliti.
+- Il gioco ha un suo cursore, una freccia scura con un bordo dorato. Diventa ambra sopra un pulsante o una carta in mano, un anello dorato quando scegli un bersaglio e un cerchio rosso barrato sopra ciò che non si può scegliere. L'interruttore «Cursore di sistema» nelle Impostazioni riporta il cursore solito.
+- Ogni colpo mostra una macchia con il numero sul servitore o sull'eroe ferito. Tutti i colpi di uno stesso passo si vedono insieme, un colpo su uno Scudo Divino mostra 0, e un eroe con armatura mostra un solo numero per tutto il colpo. La cura si vede come un lampo verde con «+N».
+- La musica di un leggendario suona anche quando esce dal mazzo (Sghigno il Pirata dopo un pirata, i servitori con Reclutare). Le copie e le pedine non la suonano.
+- Un pacchetto multimediale può cambiare secondo la versione del gioco, e ogni versione suona come ai suoi tempi: la vecchia battuta di Sghigno il Pirata prima dell'indebolimento, Signora del Dolore e Succube prima della revisione del 2019, le battute vecchie e nuove di Ramingo Cho e Custode dei Segreti. I gradi da principiante 50–26, i gradi 25–1 e Leggenda mostrano le loro vere medaglie quando il pacchetto multimediale le ha.
+
+### Modificato
+- I mazzi stanno sul bordo destro del tavolo, in nicchie della cornice, come nell'originale: quello dell'avversario sopra «Fine turno», il tuo sotto. La carta si vede intera, con il dorso verso di te, e a destra una striscia di spessore che si assottiglia a ogni pescata.
+- Un servitore con Grido di Battaglia che metti sul tavolo e poi punti su un bersaglio sta al suo posto fin dall'inizio, e il Grido di Battaglia parte da lì. Prima tornava verso la mano mentre il Grido di Battaglia si risolveva.
+- Sul telefono i mazzi in «I miei mazzi» non hanno più pulsanti piccoli. Toccando un mazzo si aprono sotto di esso grandi pulsanti «Modifica», «Copia», «Esporta codice» ed «Elimina».
+- Il bot non si arrende più quando vede che perderà al turno successivo. Gioca il turno fino in fondo con Provocazione, cure, armatura, rimozione delle minacce e i propri attacchi, e sceglie la giocata con cui resiste più a lungo. Così giocano tutti i livelli.
+- In una partita in rete entrambi i giocatori vedono lo stesso tavolo, e così gli spettatori e il replay della partita.
+- Le partite amichevoli funzionano dentro le versioni del gioco: se il tuo amico è in un'altra versione, il gioco propone di passarci. Chi invita sceglie la modalità (Standard o Selvaggio), e i mazzi si scelgono per quella.
+- Le icone sono nitide su ogni schermo: Retina, una finestra grande, 4K e il browser. Prima venivano stirate e apparivano sfocate.
+- Il gioco adatta nome, testo e tribù di ogni carta alla dimensione che la carta ha sullo schermo: in mano, nella Collezione, ingrandita. Le scritte sono più grandi in tutte le lingue, le righe vengono di lunghezza simile e il testo non finisce più sulle gemme.
+- L'immagine di una carta ora si inquadra separatamente per la cronologia delle partite, le liste dei mazzi, l'immagine rotonda di un giocatore e la Classifica. La scelta della finestra nello Studio ha queste finestre.
+
+### Corretto
+- Un effetto ora infligge tutti i suoi danni prima che qualcosa muoia. Nelle versioni del gioco precedenti a giugno 2015, Spazzata uccideva un Golem Mietitore e poi colpiva il Golem Danneggiato che lasciava; ora quel golem sopravvive. Tiro Esplosivo in quelle versioni, Ferroscuro Furtivo e Scarica Elementale funzionano allo stesso modo.
+- Con Forgiacristalli Kangor sul tavolo, il testo delle magie e del Potere Eroe mostra la cura raddoppiata.
+- Le ombre di servitori, eroi, Potere Eroe e arma stanno più vicine a loro, e l'attacco di una carta non si stacca più dalla spada dietro di esso quando la carta si inclina. I bordi dei suggerimenti delle parole chiave non sono più tagliati. Le carte lanciate quando vengono pescate e le carte che passano dal mazzo alla mano senza pescata riducono il mazzo nel loro momento.
+- I ritratti degli eroi nella lista dei mazzi non spariscono più dopo aver sfogliato a lungo la Collezione.
+- I tornei in qualsiasi versione diversa da quella predefinita ora vedono i mazzi di quella versione invece di dire «nessun mazzo». Le partite dei bot nei tornei si dividono i posti in modo equo, e un torneo piccolo non aspetta più mentre uno grande occupa tutti i posti.
+- Inviare una segnalazione di un problema con un messaggio vocale non blocca più il gioco: la registrazione si prepara in background, con una barra di avanzamento durante la preparazione e l'invio. La versione web registra di nuovo il messaggio vocale.
+
 ## [0.78.1] - 2026-12-03
 
 ### Aggiunto

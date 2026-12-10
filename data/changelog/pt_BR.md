@@ -4,6 +4,38 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões: 
 
 ## [Unreleased]
 
+## [0.79.0] - 2026-12-10
+
+### Adicionado
+- Códigos de baralho dos sites atuais agora são importados: o jogo também reconhece cards antigos pelos números das reedições posteriores (o conjunto Núcleo de 2021 e outros). Se um card não existe na versão do jogo escolhida, a mensagem diz o nome dele.
+- Exportar um baralho copia, junto com o código, a lista do baralho no idioma do jogo, como no original: nome do baralho, classe, formato, versão e uma linha por card. A importação entende esse texto.
+- No Treino você escolhe o baralho do bot: o básico, um baralho pronto aleatório da classe dele ou de qualquer classe, ou um baralho pronto específico. No Padrão o bot só usa baralhos Padrão, e a escolha fica salva.
+- O seu verso da carta agora fica no servidor, um por conta; sem servidor, vale o das configurações do aparelho. Na partida, o oponente e os espectadores veem os seus cards com o seu verso, e os do oponente com o dele. As configurações mostram o verso da carta como imagem, com o nome ao passar o ponteiro, e um clique abre uma janela com todos os versos desta versão.
+- Um baralho pode ter o próprio verso da carta e o próprio retrato do herói, pelo botão ao lado do nome do baralho. Os retratos (Medivh, Magni e outros) são escolhidos por classe quando o jogo tem as imagens deles. Um baralho sem eles usa os seus de sempre.
+- O jogo tem o próprio cursor, uma seta escura com aro dourado. Ele fica âmbar sobre um botão ou um card na mão, vira um anel dourado ao escolher um alvo e um círculo vermelho riscado sobre o que não pode ser alvo. A chave "Cursor do sistema" nas Configurações traz o cursor de sempre de volta.
+- Cada golpe mostra uma mancha com o número no lacaio ou herói ferido. Todos os golpes de um mesmo passo aparecem juntos, um golpe num Escudo Divino mostra 0, e um herói com armadura mostra um só número para o golpe inteiro. A cura aparece como um brilho verde com "+N".
+- A música de um lendário também toca quando ele sai do baralho (Remendo, o Pirata depois de um pirata, lacaios com Recrutar). Cópias e fichas não a tocam.
+- Um pacote de mídia pode mudar conforme a versão do jogo, e cada versão soa como na sua época: a fala antiga do Remendo, o Pirata antes do enfraquecimento, Senhora da Dor e Súcubo antes da reformulação de 2019, as falas antigas e novas de Andarilho das Lendas Cho e Guardiã de Segredos. Os ranks de iniciante 50–26, os ranks 25–1 e Lenda mostram as medalhas de verdade quando o pacote de mídia as tem.
+
+### Alterado
+- Os baralhos ficam na borda direita do tabuleiro, em nichos da moldura, como no original: o do oponente acima de "Finalizar Turno", o seu abaixo. O card aparece inteiro, de costas para você, com uma faixa de espessura à direita que afina conforme você compra.
+- Um lacaio com Grito de Guerra que você coloca e depois mira já fica no lugar dele desde o início, e o Grito de Guerra sai dali. Antes ele voltava em direção à mão enquanto o Grito de Guerra acontecia.
+- No celular, os baralhos em "Meus Baralhos" não têm mais botões pequenos. Tocar num baralho abre embaixo botões grandes "Editar", "Copiar", "Exportar Código" e "Excluir".
+- O bot não desiste mais quando vê que vai perder no próximo turno. Ele joga o turno até o fim com Provocar, cura, armadura, remoção de ameaças e os próprios ataques, e escolhe a jogada com que resiste por mais tempo. Todos os níveis jogam assim.
+- Numa partida em rede, os dois jogadores veem o mesmo tabuleiro, e os espectadores e o replay da partida também.
+- As partidas amistosas funcionam dentro das versões do jogo: se o seu amigo está em outra versão, o jogo oferece mudar para ela. Quem convida escolhe o modo (Padrão ou Livre), e os baralhos são escolhidos para esse modo.
+- Os ícones ficam nítidos em qualquer tela: Retina, janela grande, 4K e navegador. Antes eles eram esticados e ficavam borrados.
+- O jogo ajusta o nome, o texto e a raça de cada card ao tamanho que ele tem na tela: na mão, na Coleção, ampliado. A letra ficou maior em todos os idiomas, as linhas saem com tamanho parecido, e o texto não invade mais as gemas.
+- A imagem de um card agora pode ser enquadrada separadamente para o histórico de partidas, as listas de baralho, a imagem redonda de um jogador e a Classificação. O seletor de janelas do Studio tem essas janelas.
+
+### Corrigido
+- Um efeito agora causa todo o dano antes que algo morra. Nas versões do jogo anteriores a junho de 2015, Patada matava um Golem Colheiteiro e depois acertava o Golem Danificado que ele deixava; agora esse golem sobrevive. Tiro Explosivo nessas versões, Ferro Negro Bisbilhoteiro e Destruição Elemental funcionam do mesmo jeito.
+- Com Cristaleiro Kangor no tabuleiro, o texto dos feitiços e do Poder Heroico mostra a cura dobrada.
+- As sombras de lacaios, heróis, Poder Heroico e arma ficam mais perto deles, e o ataque de um card não se separa mais da espada atrás dele quando o card se inclina. As bordas das dicas de palavras-chave não são mais cortadas. Cards lançados ao serem comprados e cards que vão do baralho para a mão sem compra diminuem o baralho no momento certo.
+- Os retratos dos heróis na lista de baralhos não somem mais depois de folhear a Coleção por muito tempo.
+- Torneios em qualquer versão que não seja a padrão agora veem os baralhos dessa versão, em vez de dizer "nenhum baralho". As partidas de bots nos torneios dividem as vagas por igual, e um torneio pequeno não espera mais enquanto um grande ocupa todas as vagas.
+- Enviar um relato de problema com mensagem de voz não trava mais o jogo: a gravação é preparada em segundo plano, com uma barra de progresso durante a preparação e o envio. A versão web volta a gravar a mensagem de voz.
+
 ## [0.78.1] - 2026-12-03
 
 ### Adicionado
