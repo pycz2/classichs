@@ -4,7 +4,8 @@ board (Classic hs-eras, version 25252 The Witchwood: gil's ui/board) as the back
 it with a slider (tools/board_markup_shots.gd: full hands, empty decks and board, every button), and drawing tools
 (rectangle, polygon, Bézier curve, select / move / delete, undo, colours, labels, layers) in the board's 1280x720
 pixels; PNG (on the board or alone) and JSON out, JSON in, autosave in the browser. Works from file://: the board is
-in the page (a canvas export needs it so), the screenshots are files next to it.
+in the page (a canvas export needs it so), the screenshots are files next to it. Other boards to pick instead:
+board-<name>.jpg (or .png) next to the page.
 
 Usage: python3 tools/board_markup_page.py [--capture] [--out <folder>]
 --capture (or no pictures yet): takes the pictures first (a Godot window opens and closes, 1x and 2x); CHS_PACKS
@@ -41,6 +42,10 @@ def data(out):
     d["board2x"] = "board@2x.png" if has("board@2x.png") else ""
     d["refs"] = [{"id": rid, "title": title, "src": rid + ".png", "src2x": rid + "@2x.png" if has(rid + "@2x.png") else ""}
                  for rid, title in REFS if has(rid + ".png")]
+    # other boards to try (board-<name>.jpg / .png next to the page, e.g. a new generated one), in the page too
+    d["boards"] = [{"id": f.stem, "title": f.stem.removeprefix("board-"), "src2x": "",
+                    "src": f"data:image/{'png' if f.suffix == '.png' else 'jpeg'};base64," + base64.b64encode(f.read_bytes()).decode()}
+                   for f in sorted(out.glob("board-*")) if f.suffix in (".jpg", ".png") and "@" not in f.name]
     return d
 
 

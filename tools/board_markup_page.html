@@ -76,7 +76,7 @@ input[type=color]{width:40px;height:24px;padding:0;border:1px solid var(--line);
    <div class="row"><label><input type="checkbox" id="refOn" checked> показать</label>
     <select id="refPick"></select></div>
    <div class="row"><label for="refOp">Прозрачность</label><input type="range" id="refOp" min="0" max="100" value="50"><span id="refOpN" class="note">50 %</span></div>
-   <div class="row"><label><input type="checkbox" id="boardOn" checked> пустой стол</label></div>
+   <div class="row"><label><input type="checkbox" id="boardOn" checked> пустой стол</label><select id="boardPick"></select></div>
   </div>
   <div class="box"><h2 id="styleHd">Новая фигура</h2>
    <div class="row"><label>Заливка</label><input type="color" id="fill"><span id="presets"></span></div>
@@ -114,8 +114,8 @@ let hover = null;  // the cursor in board coordinates
 
 // --- pictures ---------------------------------------------------------------------------------
 $("meta").textContent = `${DATA.title} · ${W}×${H}`;
-$("board").src = DATA.board;
-if (DATA.board2x) $("board").srcset = `${DATA.board} 1x, ${DATA.board2x} 2x`;
+const BOARDS = [{id: DATA.board_id, title: DATA.board_id, src: DATA.board, src2x: DATA.board2x}, ...(DATA.boards || [])];
+for (const b of BOARDS) $("boardPick").append(new Option(b.title, b.id));
 for (const r of DATA.refs) $("refPick").append(new Option(r.title, r.id));
 function showRef() {
   const r = DATA.refs.find(x => x.id === $("refPick").value) || DATA.refs[0];
@@ -124,10 +124,12 @@ function showRef() {
   $("ref").style.display = $("refOn").checked ? "" : "none";
   $("ref").style.opacity = $("refOp").value / 100;
   $("refOpN").textContent = $("refOp").value + " %";
+  const b = BOARDS.find(x => x.id === $("boardPick").value) || BOARDS[0];
+  if ($("board").getAttribute("src") !== b.src) { $("board").src = b.src; $("board").srcset = b.src2x ? `${b.src} 1x, ${b.src2x} 2x` : ""; }
   $("board").style.display = $("boardOn").checked ? "" : "none";
   saveView();
 }
-for (const id of ["refOn", "refPick", "refOp", "boardOn"]) $(id).addEventListener("input", showRef);
+for (const id of ["refOn", "refPick", "refOp", "boardOn", "boardPick"]) $(id).addEventListener("input", showRef);
 
 // --- zoom -------------------------------------------------------------------------------------
 function applyZoom() {
@@ -579,7 +581,7 @@ async function png(withBoard) {
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
   const g = c.getContext("2d");
-  if (withBoard) g.drawImage(await loadImg(DATA.board), 0, 0, W, H);
+  if (withBoard) g.drawImage(await loadImg($("board").getAttribute("src")), 0, 0, W, H);
   g.drawImage(await loadImg("data:image/svg+xml;charset=utf-8," + encodeURIComponent(markupSvg())), 0, 0);
   c.toBlob(b => download(withBoard ? "board-markup.png" : "board-markup-alone.png", b), "image/png");
 }
@@ -625,7 +627,7 @@ function save() {
 function saveView() {
   try {
     localStorage.setItem(KEY + ":view", JSON.stringify({zoom, style, ref: $("refPick").value, refOn: $("refOn").checked,
-      refOp: $("refOp").value, boardOn: $("boardOn").checked}));
+      refOp: $("refOp").value, boardOn: $("boardOn").checked, board: $("boardPick").value}));
   } catch (e) {}
 }
 try {
@@ -639,6 +641,7 @@ try {
     $("refOn").checked = v.refOn !== false;
     $("refOp").value = v.refOp ?? 50;
     $("boardOn").checked = v.boardOn !== false;
+    if (BOARDS.some(b => b.id === v.board)) $("boardPick").value = v.board;
   }
 } catch (e) {}
 showRef();
