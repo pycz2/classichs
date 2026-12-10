@@ -268,6 +268,22 @@ func test_a_match_board_comes_from_its_era_or_an_earlier_one() -> void:
 	Packs.set_active(Packs.all().filter(func(p): return p.id() == Packs.CLASSIC)[0])
 
 
+## A version's own look in a media extension (looks.<version id>, over its era's; "": that version has none): the
+## voice of its time (Patches' old line before 23180, no Succubus line from 31761 on).
+func test_a_version_has_the_voice_of_its_time() -> void:
+	var eras := _eras()
+	var e := _ext({"voice/en/CFM_637_play.opus": _wav(), "voice/en/CFM_637_play.v-22611.opus": _wav().slice(0, 100),
+			"voice/en/VAN_EX1_306_play.opus": _wav().slice(0, 200)},
+		{"looks": {"22611": {"voice/en/CFM_637_play.opus": "voice/en/CFM_637_play.v-22611.opus"},
+			"31761": {"voice/en/VAN_EX1_306_play.opus": ""}}}, eras)
+	var at := func(vid: String, file: String) -> int: return eras.version_view(vid).read(file).size()
+	eq(at.call("22611", "voice/en/CFM_637_play.opus"), 100, "Patches with Charge: his old line")
+	eq(at.call("23180", "voice/en/CFM_637_play.opus"), _wav().size(), "after the nerf: the new one")
+	eq(at.call("31268", "voice/en/VAN_EX1_306_play.opus"), 200, "the Succubus speaks")
+	check(not eras.version_view("31761").has("voice/en/VAN_EX1_306_play.opus"), "the Felstalker has no line")
+	_detach(e)
+
+
 ## A match's music: the battle tracks of its era and every earlier era (the media extensions' looks), one after
 ## another in a circle, never the same twice in a row.
 func test_a_matchs_music_comes_from_its_era_and_every_earlier_one() -> void:

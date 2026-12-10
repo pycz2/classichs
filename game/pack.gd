@@ -280,17 +280,18 @@ func media() -> Array:
 	return _media
 
 
-## Where a file of this pack is: [pack, its path there] ([] when nowhere): a version's era look from the first
-## extension that has it, else the pack's own file, else the first extension's (docs/packs/format.md §14; the same
-## as tools/pack.py with_media).
+## Where a file of this pack is: [pack, its path there] ([] when nowhere): a version's own look or its era's from the
+## first extension that has it ("": the version has none), else the pack's own file, else the first extension's
+## (docs/packs/format.md §14; the same as tools/pack.py with_media).
 func _from(file: String) -> Array:
 	var exts := media()
 	if _era != "":
 		for e: Pack in exts:
-			var look = e.manifest.get("looks", {})
-			look = look.get(_era) if look is Dictionary else null
-			if look is Dictionary and look.has(file) and e._files.has(str(look[file])):
-				return [e, str(look[file])]
+			var looks = e.manifest.get("looks", {})
+			for key in [version_id, _era]:
+				var look = looks.get(key) if looks is Dictionary else null
+				if look is Dictionary and look.has(file) and (str(look[file]) == "" or e._files.has(str(look[file]))):
+					return [e, str(look[file])] if str(look[file]) != "" else []
 	if _files.has(file):
 		return [self, file]
 	for e: Pack in exts:
