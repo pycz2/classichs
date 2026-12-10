@@ -79,11 +79,21 @@ func test_a_finger_on_a_deck_shows_its_count() -> void:
 	var own := v.find_child("Deck0", true, false) as DeckPile
 	var tip := own.position.y + own.back_quad()[0].y
 	check(tip >= clock.position.y + clock.size.y, "the deck stays below the clock (its turn line too): %s" % tip)
-	check(own.mouth().y - own.position.y < DeckPile.FRONT.y - 40.0, "sunk to half its height: the slot is half way up")
+	var q := own.back_quad()
+	eq(q[3].y - q[0].y, DeckPile.CARD.y, "it stands whole, as the original's: the back a whole card tall")
+	var niche := own.niche()
+	for p in q + own.side_quad():
+		check(niche.has_point(p), "in its niche in the table's right edge: %s in %s" % [p, niche])
+	var end_turn := v.find_child("EndTurn", true, false) as Control
+	if end_turn:
+		var enemy := v.find_child("Deck1", true, false) as DeckPile
+		check(enemy.position.y + enemy.niche().end.y <= end_turn.position.y, "the opponent's deck above End Turn")
+		check(own.position.y + niche.position.y >= end_turn.position.y + end_turn.size.y, "the player's below it")
 	v.free()
 
 
-## A drawn card comes up out of the slot: its foot at the slot's mouth, it grows upwards before it goes to the hand.
+## A drawn card comes off the deck in its niche: it starts as the deck's top card (its foot at the deck's foot, as
+## big), lifts out and goes to the hand.
 func test_a_drawn_card_comes_up_out_of_the_slot() -> void:
 	var v := _view({"hero": "HERO_08", "deck": ["VAN_CS2_120", "VAN_CS2_120"]})
 	Anim.instant = false
@@ -92,8 +102,8 @@ func test_a_drawn_card_comes_up_out_of_the_slot() -> void:
 	v.g._ents[999] = card
 	v._reconcile({999: {"kind": "hand", "pos": Vector2(500, 600), "scale": 1.0, "rot": 0.0, "own": true}})
 	var cv: CardView = v._views[card.id]
-	check(cv.position.distance_to(v._piles[0].mouth() - cv.pivot_offset) < 1.0, "its foot at the slot's mouth: %s" % [cv.position + cv.pivot_offset])
-	check(cv.scale.y < 0.2, "only its top out yet: %s" % cv.scale)
+	check(cv.position.distance_to(v._piles[0].mouth() - cv.pivot_offset) < 1.0, "its foot at the deck's foot: %s" % [cv.position + cv.pivot_offset])
+	check(absf(cv.scale.y - cv.scale.x) < 0.01 and absf(cv.size.x * cv.scale.x - DeckPile.CARD.x) < 2.0, "as big as the deck's card: %s" % cv.scale)
 	Anim.instant = true
 	v.free()
 
