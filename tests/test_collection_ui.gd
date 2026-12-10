@@ -145,7 +145,7 @@ func test_deck_list_new_import_export_delete_persist() -> void:
 		d.add(id)
 	v.close_deck()
 	var code := v.export_code(0)
-	eq(code, DeckCode.encode(d), "export")
+	eq(code, DeckCode.text(d), "export: the code with the deck list")
 	eq(v.import_code(code), "", "import ok")
 	eq(v.decks.size(), 2, "imported")
 	check(v.import_code("garbage") != "", "bad code rejected")
@@ -349,6 +349,24 @@ func test_one_screen_shows_cards_and_decks() -> void:
 	_store_restore()
 
 
+## Hero pictures in the list of decks never vanish: paging far through the Collection loads more pictures than the
+## cache keeps (Art.TEXTURES_KEPT), and a row keeps the pictures it drew, so they are not freed under its drawing.
+func test_deck_rows_keep_their_hero_pictures_while_paging() -> void:
+	var v := _two_decks()
+	await root().get_tree().process_frame
+	await root().get_tree().process_frame
+	var drawn: WeakRef = weakref(Art.texture("HERO_08"))
+	check(drawn.get_ref() != null, "the Mage deck's hero has a picture")
+	var ids := CardDb.collectible()
+	check(ids.size() > Art.TEXTURES_KEPT, "more cards than the cache keeps")
+	for i in 2:
+		for id in ids:  # (as paging through every card does)
+			Art.texture(id)
+	check(drawn.get_ref() != null, "the row still has the picture it drew")
+	v.free()
+	_store_restore()
+
+
 func test_open_deck_in_right_panel_add_remove_saves() -> void:
 	var v := _two_decks()
 	(v.find_child("Deck1", true, false) as Button).pressed.emit()
@@ -382,7 +400,7 @@ func test_inline_delete_copy_export() -> void:
 	eq(DeckStore.load_all().size(), 3, "the copy is saved")
 	(v.find_child("Deck0", true, false).find_child("Export", true, false) as Button).pressed.emit()
 	var out := v.find_child("CodeOutput", true, false) as TextEdit
-	check(out != null and out.text == DeckCode.encode(v.decks[0]), "the code in a popup")
+	check(out != null and out.text == DeckCode.text(v.decks[0]), "the code in a popup")
 	v._close()
 	(v.find_child("Deck1", true, false).find_child("Export", true, false) as Button).pressed.emit()
 	check(v.find_child("CodeOutput", true, false) == null, "no code for an unfinished deck")

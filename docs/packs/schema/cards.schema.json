@@ -30,6 +30,7 @@
       "power": {"$ref": "#/$defs/id"},
       "code_id": {"type": "integer", "minimum": 1, "maximum": 2147483647},
       "legacy_code_id": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+      "code_aliases": {"type": "array", "maxItems": 16, "uniqueItems": true, "items": {"type": "integer", "minimum": 1, "maximum": 2147483647}},
       "script": {"type": "string", "pattern": "^scripts/[A-Za-z0-9_][A-Za-z0-9_./-]*\\.lua#[A-Za-z0-9_]{1,64}$"},
       "fx": {
         "type": "object",

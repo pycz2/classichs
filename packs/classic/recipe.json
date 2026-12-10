@@ -3,7 +3,7 @@
   "root": "../..",
   "bundle_in_client": false,
   "steps": [
-    {"do": "hsjson", "from": "data/cards.json", "patch": "cards.patch.json",
+    {"do": "hsjson", "from": "data/cards.json", "patch": "cards.patch.json", "aliases": "data/code_aliases.json",
      "locales": {"en": "enUS", "ru": "ruRU", "de": "deDE", "fr": "frFR", "es": "esES", "pt_BR": "ptBR", "it": "itIT", "pl": "plPL"},
      "rename": {"HERO": "CHAMPION", "HERO_POWER": "POWER"}},
     {"do": "keywords", "from": "data/keywords.json"},

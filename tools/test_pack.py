@@ -451,6 +451,27 @@ class Classic(unittest.TestCase):
         self.assertEqual(by_id["VAN_EX1_560"]["turn_seconds"], 15)
         self.assertEqual(en["cards"]["VAN_EX1_306"]["name"], "Succubus")
         self.assertEqual(json.loads(files["locales/ru.json"])["cards"]["VAN_EX1_306"]["name"], "Суккуб")
+        # the numbers deck sites give the card's later reprints (the 2021 Core set), for deck codes
+        self.assertEqual(by_id["VAN_CS2_188"]["code_aliases"], [242, 69649])
+
+
+class CodeAliases(unittest.TestCase):
+    def test_a_cards_reprints_by_their_ids(self):
+        latest = [{"id": "CS2_188", "dbfId": 242, "collectible": True},
+                  {"id": "CORE_CS2_188", "dbfId": 69649, "collectible": True},
+                  {"id": "VAN_CS2_188", "dbfId": 69761, "collectible": True},
+                  {"id": "ICC_038", "dbfId": 42467, "collectible": True},
+                  {"id": "CORE_ICC_038", "dbfId": 69705, "collectible": True},
+                  {"id": "BG_ICC_038", "dbfId": 5, "collectible": False},  # (not in any deck)
+                  {"id": "XICC_038", "dbfId": 6, "collectible": True}]  # (not a reprint: no "_" before the id)
+        self.assertEqual(pack.code_aliases(latest, ["VAN_CS2_188", "ICC_038", "NEW_1"]),
+                         {"VAN_CS2_188": [242, 69649], "ICC_038": [69705]})
+
+    def test_the_repo_file_is_sorted_and_names_known_cards(self):
+        aliases = json.loads((pack.REPO / "data/code_aliases.json").read_bytes())
+        self.assertEqual(list(aliases), sorted(aliases))
+        self.assertEqual(aliases["ICC_038"], [69705])
+        self.assertGreater(len(aliases), 400)
 
 
 class Chain(unittest.TestCase):
@@ -1498,6 +1519,11 @@ class Eras(unittest.TestCase):
             self.assertEqual(sorted(v["name"]), sorted(self.man["locales"]), v["id"])
             self.assertEqual(v["rules_hash"], pack.rules_hash(pack.version_view(self.files, v["id"])))
         self.assertTrue(pack.bundle_in_client(pack.REPO / "packs/eras"))  # the client's Classic
+
+    def test_cards_carry_their_reprints_numbers(self):
+        """A deck code from a site today names Righteous Protector by its Core reprint (69705): 22611 knows it."""
+        self.assertEqual(self.card("22611", "ICC_038")[0]["code_aliases"], [69705])
+        self.assertEqual(self.card("22611", "VAN_CS2_188")[0]["code_aliases"], [242, 69649])
 
     def test_each_version_looks_like_its_expansion(self):
         """A version's view has its base pack's ui/ (menu, library, board, result screens, theme, set marks); each

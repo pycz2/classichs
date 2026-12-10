@@ -372,7 +372,7 @@ func export_code(i: int) -> String:
 	if why != "":
 		message.text = why
 		return ""
-	return DeckCode.encode(decks[i])
+	return DeckCode.text(decks[i])  # (the code with the deck list as "#" lines, as the original game copies a deck)
 
 
 # --- a game played through a server: the server's decks (server/README.md, "Decks") ----------
@@ -720,8 +720,7 @@ func show_export(i: int) -> void:
 	ed.editable = false
 	ed.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	ed.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY  # (a code has no spaces: it breaks anywhere)
-	ed.scroll_fit_content_height = true
-	ed.custom_minimum_size = Vector2(700, 40)
+	ed.custom_minimum_size = Vector2(700, 420)
 	box.add_child(ed)
 	var close := Palette.button(tr("Close"), "Close")
 	close.pressed.connect(_close)

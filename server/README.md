@@ -728,12 +728,14 @@ The client's (Collection → Export Code / Import Code, `game/deck_code.gd`) and
 `0, 1, format, 1, hero, n1, single cards…, n2, double cards…, n3, (card, count)…`; the server and the
 client write format 3 (Classic) and read 1–3 (Wild, Standard). A card's number is its `code_id`
 (Classic and Naxxramas: Hearthstone's dbfId, so codes from Hearthstone and deck sites import;
-`legacy_code_id` where no card has that number), else — a pack without code numbers, such as
+`legacy_code_id`, then its later reprints' numbers `code_aliases` (the 2021 Core set…: codes from today's deck
+sites), where no card has that number), else — a pack without code numbers, such as
 Neonfall — the Godot `String.hash()` of its id (djb2 over the code points, 32 bits), as the client's
 CardDb gives it. A code names no game: it is read in the game it is imported into (an unknown number:
 "The deck has a card this game does not have"). A hero that is no class champion (a Hearthstone skin)
 becomes the champion of the cards' class. Hearthstone's copied text works too ("### Name" gives the
-name, `#` lines are skipped). `server/tests/all/admin_players.rs` and the client's `test_deck_model.gd`
+name, `#` lines are skipped; the client's export is such a text, the deck list in the player's language).
+`server/tests/all/admin_players.rs` and the client's `test_deck_model.gd`
 check the same Neonfall code.
 
 ### Game settings
