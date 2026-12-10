@@ -44,6 +44,45 @@ func test_cards_tilt_little_and_their_shadows_stay_close() -> void:
 	check(token.offset.length() <= 18.0, "an attacking minion's shadow stays close %s" % token.offset)
 
 
+## Tokens' shadows (minions, heroes, the hero power, the weapon) hang ~30 % closer than 0.78's (offset 5,9, blur 12);
+## a lifted (attacking) one keeps its larger shadow relative to that.
+func test_token_shadows_hang_closer() -> void:
+	var rest := Tactile.token_shadow(0.0)
+	var lifted := Tactile.token_shadow(1.0)
+	check(absf(rest.offset.length() / Vector2(5, 9).length() - 0.7) < 0.05, "offset ~30 %% closer: %s" % rest.offset)
+	check(absf(rest.blur / 12.0 - 0.7) < 0.05, "spread ~30 %% smaller: %s" % rest.blur)
+	check(lifted.offset.length() > rest.offset.length() * 1.5 and lifted.blur > rest.blur, "lifted: still larger")
+
+
+## The shadow under a panel's rim (its tray) fades out at both ends: no square pieces cut off at the sides (keyword
+## tips, item 14).
+func test_a_panels_tray_shadow_fades_at_its_ends() -> void:
+	var r := Rect2(10, 20, 200, 60)
+	var band := Tactile.tray_band(r, 12.0, 8.0)
+	var pts: PackedVector2Array = band[0]
+	var cols: PackedColorArray = band[1]
+	var xs := Array(pts).map(func(p: Vector2): return p.x)
+	eq([xs.min(), xs.max()], [r.position.x, r.end.x], "as wide as the tray")
+	for i in pts.size():
+		if is_equal_approx(pts[i].x, r.position.x) or is_equal_approx(pts[i].x, r.end.x):
+			eq(cols[i].a, 0.0, "clear at its ends: %s" % pts[i])
+	check(Array(cols).any(func(c: Color): return c.a > 0.2), "dark in the middle")
+
+
+## A turned sprite (the sword behind the attack gem) is drawn in the card's own frame, its corners turned round its
+## centre: no transform of its own, which the tilt's shader would read as another place (the badge moved apart from
+## its gem when the card tilted, item 26.1) and which dropped the card's own sway and bump for what came after it.
+func test_a_turned_sprite_is_drawn_in_the_cards_own_frame() -> void:
+	var q := Sprites.corners(Vector2(30, 40), Vector2(20, 10), PI / 2.0)
+	for p in [Vector2(35, 30), Vector2(35, 50), Vector2(25, 50), Vector2(25, 30)]:
+		check(Array(q).any(func(v: Vector2): return v.distance_to(p) < 0.01), "a corner at %s: %s" % [p, q])
+	var unturned := Sprites.corners(Vector2(30, 40), Vector2(20, 10), 0.0)
+	eq(unturned[0], Vector2(20, 35), "top left first")
+	eq(unturned[2], Vector2(40, 45), "bottom right third")
+	var src := FileAccess.get_file_as_string("res://ui/sprites.gd")
+	check(not src.contains("draw_set_transform"), "no transform of its own")
+
+
 func test_a_card_turns_towards_the_cursor_and_back() -> void:
 	var a := CardView.make("VAN_CS2_029")
 	var b := CardView.make("VAN_CS2_024")

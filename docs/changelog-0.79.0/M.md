@@ -1,0 +1,11 @@
+# M. Match visuals
+
+ru: Колоды стоят у правого края стола в нишах рамки, как в оригинале: колода соперника над кнопкой конца хода, ваша под ней. Карта видна целиком, рубашкой к вам, справа полоса толщины, которая тает по мере добора. Взятая карта снимается с верха колоды.
+ru: Попадание отмечается кляксой с числом на каждом раненом существе и герое. Клякса появляется сразу и быстро гаснет, удары одного шага видны одновременно, на атакующем клякса уезжает вместе с ним. Удар по божественному щиту показывает 0, и щит лопается в тот же миг. У героя с броней одно число на весь удар, броня и здоровье убывают вместе. Лечение отмечается зелёной вспышкой с «+N».
+ru: Существо с боевым кличем, которое вы опустили на стол и навели на цель, сразу стоит на своём месте, и клич идёт оттуда. Раньше оно возвращалось к руке, пока срабатывал клич.
+ru: Тени существ, героев, силы героя и оружия лежат ближе к ним. Атака на карте больше не расходится с мечом за ней, когда карта наклоняется. Края подсказок о ключевых словах больше не обрезаны. Карты, разыгранные при взятии, и карты, взятые из колоды без добора, уменьшают колоду в свой момент.
+
+en: The decks stand at the board's right edge in niches of its frame, as in the original: the opponent's above End Turn, yours below it. The whole card shows, its back to you, with a strip of thickness on its right that thins as cards are drawn. A drawn card lifts off the top of the deck.
+en: Every damaged minion and hero shows a splat with the number. It pops up at once and fades quickly; all hits of one step show together, and an attacker carries its splat back to its place. A hit on a Divine Shield shows 0 as the shield pops. A hero with armor shows one number for the whole blow, and armor and health go down together. Healing shows a green burst with "+N".
+en: A Battlecry minion you put down and then aim stands in its slot from the start, and its Battlecry comes from there. Before, it went back towards your hand while the Battlecry played.
+en: The shadows of minions, heroes, the hero power and the weapon sit closer to them. A card's Attack gem no longer drifts apart from the sword behind it as the card tilts. The edges of keyword tooltips are no longer cut. Cards cast when drawn, and cards put into your hand from the deck without a draw, take the deck count down at their own moment.

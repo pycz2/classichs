@@ -1254,6 +1254,7 @@ func _act(a: Dictionary) -> void:
 		return
 	if minion:
 		_placed[e.id] = a.pos  # it stays where it was put while the game plays it
+		_drag_home = []  # (put down: not back to the hand, also when its Battlecry's target came after the drop)
 	if not controller.submit(a).get("ok", true):
 		_placed.erase(a.get("entity", -1))
 	_apply_glows()  # (an order sent can't be taken back: what acted stops glowing now, not when its animation or state comes)
@@ -1582,15 +1583,15 @@ func _reconcile(want: Dictionary) -> void:
 			elif from.has(id) or _moved.has(id):  # a card that became a minion, a bounced or transformed one
 				start = from.get(id, _moved.get(id)) - v.size / 2.0
 				s0 = 0.9
-			elif spec.kind == "hand":  # drawn from the deck: it comes up out of the slot (its foot there, growing upwards)
+			elif spec.kind == "hand":  # drawn from the deck: the deck's top card (its foot on the deck's), it lifts off
 				start = (_piles[0] if spec.own else _piles[1]).mouth() - v.pivot_offset
-				s0 = 0.6
+				s0 = DeckPile.CARD.x / CardView.SIZE.x
 				rise = true
 			else:
 				s0 = 0.3
 				start = spec.pos + v.size * 0.35
 			v.position = start
-			v.scale = Vector2(s0, 0.02 if rise else s0)
+			v.scale = Vector2(s0, s0)
 			if not _stage.is_empty():
 				_rewind(v)
 		elif v is MinionView or v is HeroView or v is PowerView:
@@ -1613,7 +1614,7 @@ func _reconcile(want: Dictionary) -> void:
 		if rise and not Anim.instant and is_inside_tree():
 			v.set_meta("home", pos + v.size * sc / 2.0)  # (where it goes: _home_of)
 			var up := v.create_tween()
-			up.tween_property(v, "scale:y", v.scale.x, Anim.d(0.2)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			up.tween_property(v, "scale", v.scale * 1.12, Anim.d(0.16)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)  # (off the deck, towards the player)
 			up.tween_callback(_glide.bind(v, pos, sc, spec.get("rot", 0.0)))
 			v.set_meta("tw", up)
 			continue
@@ -2156,7 +2157,7 @@ static func steps(events: Array, aimed := -1) -> Array:
 			"death":
 				k = "death"
 				j = _run(events, i, func(e): return e.type == "death")
-			"draw", "add_to_hand":
+			"draw", "add_to_hand", "to_hand":  # (to_hand: from the deck without a draw, Ancient Harbinger)
 				k = "" if bounced.has(ev.entity) else "card"
 			"add_to_deck", "to_deck":  # cards shuffled into a deck (one after another, from where each comes)
 				k = "shuffle"
@@ -2520,8 +2521,10 @@ func _step_apply(st: Dictionary) -> Dictionary:
 					if _stage.weapon[p] == ev.entity:
 						_stage.weapon[p] = -1
 				moved = true
-			"draw", "add_to_hand":
-				if ev.type == "draw":
+			"cast_when_drawn":  # (its draw is no step of its own: it leaves the deck here)
+				_deck_less(ev.player)
+			"draw", "add_to_hand", "to_hand":
+				if ev.type != "add_to_hand":
 					_deck_less(ev.player)
 				var hand: Array = _stage.hand[ev.player]
 				if not hand.has(ev.entity):  # (a Twinspell copy: where its spell was)
@@ -2638,13 +2641,10 @@ static func _change(s: GameView.Ent, ev: Dictionary, sign: int) -> void:
 	match ev.type:
 		"armor_lost":  # a blow the armor took whole (no damage event)
 			s.tags["ARMOR"] = maxi(0, int(s.tags.get("ARMOR", 0)) - int(ev.amount) * sign)
-		"damage":
-			var hit: int = ev.amount
+		"damage":  # (on a hero with armor: the engine says what reached its health; the armor took its all first)
 			if sign > 0 and s.is_hero():
-				var armor := int(s.tags.get("ARMOR", 0))
-				s.tags["ARMOR"] = maxi(0, armor - hit)
-				hit = maxi(0, hit - armor)
-			s.damage += hit * sign
+				s.tags["ARMOR"] = 0
+			s.damage += int(ev.amount) * sign
 		"heal":
 			s.damage = maxi(0, s.damage - int(ev.amount) * sign)
 		"buff":
@@ -2754,24 +2754,27 @@ func _step_fx(st: Dictionary, before: Dictionary) -> void:
 		elif hit != "" and not kinds.is_empty() and not kinds.has(hit):
 			kinds.append(hit)
 		for k in kinds:
+			if (k == "hurt" or k == "heal") and hit == "":
+				continue  # (the splat shows it; a card's own hit effect stays)
 			TableFx.spawn(_fx, k, _center_of(id), col_of.get(id, Color.TRANSPARENT) if k == "hurt" else Color.TRANSPARENT)
 	var big := false
 	var hero_hit := 0  # 1: a hero took damage, 2: more than 5
 	for ev in st.evs:
 		match ev.type:
-			"damage":
+			"damage", "armor_lost":
 				var on_hero := g.ent(ev.target) != null and g.ent(ev.target).is_hero()
-				var heavy: bool = on_hero and ev.amount > 5
-				_float_text(ev.target, "-%d" % ev.amount, Palette.HEALTH, {}, 58 if heavy else (44 if on_hero else 30))
+				var blow := _blow(ev, before.get(ev.target))
+				var heavy: bool = on_hero and blow > 5
+				_splat(ev.target, "-%d" % blow, false, {}, 1.5 if heavy else (1.25 if on_hero else 1.0))
 				if on_hero:
 					hero_hit = maxi(hero_hit, 2 if heavy else 1)
 				big = big or ev.amount >= 5
 			"heal":
-				_float_text(ev.target, "+%d" % ev.amount, Palette.BUFFED, {})
+				_splat(ev.target, "+%d" % ev.amount, true, {})
 			"armor":
 				_float_text(g.players[ev.player].hero.id, "+%d" % ev.amount, Palette.ARMOR, {})
-			"divine_shield_lost":
-				_float_text(ev.target, tr("Shield!"), Palette.ATTACK, {})
+			"divine_shield_lost":  # the blow the shield took: a 0, as its shield pops
+				_splat(ev.target, "0", false, {})
 	var went_off := {}  # minions whose own trigger or poison acted: their mark pops, with a chime
 	for ev in st.evs:
 		var src: int = ev.get("by_id", -1)
@@ -4104,6 +4107,10 @@ func _effects_now(events: Array) -> void:
 		if not pair.is_empty() and _views.has(pair[0]):
 			_moved[pair[1]] = _center_of(pair[0])
 			_quiet[pair[0]] = true
+	var was := {}  # (the heroes' armor before: a blow's whole number)
+	for id in _views:
+		if _views[id] is HeroView:
+			was[id] = (_views[id] as HeroView).s.copy()
 	refresh()
 	var big := false
 	var hero_hit := 0  # 1: a hero took damage, 2: more than 5
@@ -4120,20 +4127,22 @@ func _effects_now(events: Array) -> void:
 		elif not line.is_empty():
 			Sound.say(line[0], line[1])
 		match ev.type:
-			"damage":
+			"damage", "armor_lost":
 				var on_hero := g.ent(ev.target) != null and g.ent(ev.target).is_hero()
-				var heavy: bool = on_hero and ev.amount > 5
+				var blow := _blow(ev, was.get(ev.target))
+				was.erase(ev.target)  # (its next blow finds no armor)
+				var heavy: bool = on_hero and blow > 5
 				# a hero's damage shows bigger; a blow of more than 5 hits harder
-				_float_text(ev.target, "-%d" % ev.amount, Palette.HEALTH, old, 58 if heavy else (44 if on_hero else 30))
+				_splat(ev.target, "-%d" % blow, false, old, 1.5 if heavy else (1.25 if on_hero else 1.0))
 				if on_hero:
 					hero_hit = maxi(hero_hit, 2 if heavy else 1)
 				big = big or ev.amount >= 5
 			"heal":
-				_float_text(ev.target, "+%d" % ev.amount, Palette.BUFFED, old)
+				_splat(ev.target, "+%d" % ev.amount, true, old)
 			"armor":
 				_float_text(g.players[ev.player].hero.id, "+%d" % ev.amount, Palette.ARMOR, old)
 			"divine_shield_lost":
-				_float_text(ev.target, tr("Shield!"), Palette.ATTACK, old)
+				_splat(ev.target, "0", false, old)
 			"secret_revealed":
 				show_hint(tr("Secret: %s") % CardText.name(ev.card), 2.5)
 			"quest_done":
@@ -4142,6 +4151,23 @@ func _effects_now(events: Array) -> void:
 		Sound.play("hit_big")
 	if Match.shake_enabled and (big or hero_hit > 0):
 		_shake(2.0 if hero_hit == 2 else 1.0)
+
+
+## A blow's whole number: a hero's armor (as `was` had it) takes it first, the engine's damage event says the rest
+## (when the armor took it all: armor_lost).
+static func _blow(ev: Dictionary, was: GameView.Ent) -> int:
+	if ev.type == "damage" and was != null and was.is_hero():
+		return int(ev.amount) + int(was.tags.get("ARMOR", 0))
+	return int(ev.amount)
+
+
+## A damage (or heal) splat with its number on a minion or hero (TableFx.splat), k its size; old: where views that
+## are gone stood.
+func _splat(id: int, text: String, heal: bool, old: Dictionary, k := 1.0) -> void:
+	if _views.has(id):
+		TableFx.splat(_fx, _center_of(id), text, heal, k, _views[id])
+	elif old.has(id):
+		TableFx.splat(_fx, old[id], text, heal, k)
 
 
 func _float_text(id: int, text: String, color: Color, old: Dictionary, font_size := 30) -> void:

@@ -79,11 +79,21 @@ func test_a_finger_on_a_deck_shows_its_count() -> void:
 	var own := v.find_child("Deck0", true, false) as DeckPile
 	var tip := own.position.y + own.back_quad()[0].y
 	check(tip >= clock.position.y + clock.size.y, "the deck stays below the clock (its turn line too): %s" % tip)
-	check(own.mouth().y - own.position.y < DeckPile.FRONT.y - 40.0, "sunk to half its height: the slot is half way up")
+	var q := own.back_quad()
+	eq(q[3].y - q[0].y, DeckPile.CARD.y, "it stands whole, as the original's: the back a whole card tall")
+	var niche := own.niche()
+	for p in q + own.side_quad():
+		check(niche.has_point(p), "in its niche in the table's right edge: %s in %s" % [p, niche])
+	var end_turn := v.find_child("EndTurn", true, false) as Control
+	if end_turn:
+		var enemy := v.find_child("Deck1", true, false) as DeckPile
+		check(enemy.position.y + enemy.niche().end.y <= end_turn.position.y, "the opponent's deck above End Turn")
+		check(own.position.y + niche.position.y >= end_turn.position.y + end_turn.size.y, "the player's below it")
 	v.free()
 
 
-## A drawn card comes up out of the slot: its foot at the slot's mouth, it grows upwards before it goes to the hand.
+## A drawn card comes off the deck in its niche: it starts as the deck's top card (its foot at the deck's foot, as
+## big), lifts out and goes to the hand.
 func test_a_drawn_card_comes_up_out_of_the_slot() -> void:
 	var v := _view({"hero": "HERO_08", "deck": ["VAN_CS2_120", "VAN_CS2_120"]})
 	Anim.instant = false
@@ -92,8 +102,8 @@ func test_a_drawn_card_comes_up_out_of_the_slot() -> void:
 	v.g._ents[999] = card
 	v._reconcile({999: {"kind": "hand", "pos": Vector2(500, 600), "scale": 1.0, "rot": 0.0, "own": true}})
 	var cv: CardView = v._views[card.id]
-	check(cv.position.distance_to(v._piles[0].mouth() - cv.pivot_offset) < 1.0, "its foot at the slot's mouth: %s" % [cv.position + cv.pivot_offset])
-	check(cv.scale.y < 0.2, "only its top out yet: %s" % cv.scale)
+	check(cv.position.distance_to(v._piles[0].mouth() - cv.pivot_offset) < 1.0, "its foot at the deck's foot: %s" % [cv.position + cv.pivot_offset])
+	check(absf(cv.scale.y - cv.scale.x) < 0.01 and absf(cv.size.x * cv.scale.x - DeckPile.CARD.x) < 2.0, "as big as the deck's card: %s" % cv.scale)
 	Anim.instant = true
 	v.free()
 
@@ -649,4 +659,142 @@ func test_the_deck_shrinks_with_each_card_drawn() -> void:
 	eq(pile.count, 6, "still the batch's count while it plays")
 	v._end_batch()
 	eq(counts, [9, 8, 7, 6], "one less with each card (Sprint: four)")
+	v.free()
+
+
+
+## Plays an action's steps through the view (each step's change and its effects); the splats of the step `k`.
+func _splats_of(v: MatchView, a: Dictionary, k: String) -> Array:
+	var r := v.controller._apply(a)
+	var item := {"events": r.events, "snap": v.controller.game.snapshot, "hist": v.controller.game.history.size()}
+	v._begin_batch(item)
+	var out := []
+	for st in MatchView.steps(item.events):
+		var had := v._fx.get_children().size()
+		v._step_fx(st, v._step_apply(st))
+		if st.k == k and out.is_empty():
+			out = v._fx.get_children().slice(had).filter(func(n): return n is TableFx.Splat)
+	v._end_batch()
+	return out
+
+
+func _splat_on(v: MatchView, splats: Array, id: int) -> TableFx.Splat:
+	for s: TableFx.Splat in splats:
+		if (s.position + s.size / 2.0).distance_to(v._center_of(id)) < 2.0:
+			return s
+	return null
+
+
+## Item 28: two minions fighting: a damage splat with its number on each, in the same step (at the same moment).
+func test_a_fight_shows_a_damage_splat_on_both_at_once() -> void:
+	var v := _view({"hero": "HERO_08", "board": [{"card": "VAN_CS2_182"}]}, [false, false], {"hero": "HERO_01", "board": [{"card": "VAN_CS2_179"}]})
+	var me: int = v.g.players[0].board[0].id
+	var foe: int = v.g.players[1].board[0].id
+	var splats := _splats_of(v, {"type": "attack", "player": 0, "attacker": me, "defender": foe}, "attack")
+	eq(splats.size(), 2, "two splats in the blow's step")
+	eq(_splat_on(v, splats, foe).text, "-4", "the defender's: the attacker's 4")
+	eq(_splat_on(v, splats, me).text, "-3", "the attacker's: the defender's 3")
+	check(not _splat_on(v, splats, me).heal, "a damage splat")
+	v.free()
+
+
+## A shielded minion hit: a "0" splat on it in the same step as its shield pops; the other one's real damage with it.
+func test_a_hit_into_a_divine_shield_shows_a_zero_splat() -> void:
+	var v := _view({"hero": "HERO_08", "board": [{"card": "VAN_EX1_032"}]}, [false, false], {"hero": "HERO_01", "board": [{"card": "VAN_CS2_182"}]})
+	var me: int = v.g.players[0].board[0].id
+	var foe: int = v.g.players[1].board[0].id
+	var splats := _splats_of(v, {"type": "attack", "player": 0, "attacker": me, "defender": foe}, "attack")
+	eq(splats.size(), 2, "both at once")
+	eq(_splat_on(v, splats, me).text, "0", "a 0 on the shielded one")
+	check(not (v._views[me] as MinionView).s.has("DIVINE_SHIELD"), "its shield popped in that step")
+	eq(_splat_on(v, splats, foe).text, "-4", "the real damage on the other")
+	v.free()
+
+
+## Every damage of one spell's step shows its splat together (Flamestrike: a shield's 0 too).
+func test_an_area_spell_splats_every_minion_at_once() -> void:
+	var v := _view({"hero": "HERO_08", "hand": ["VAN_CS2_032"]}, [false, false],
+		{"hero": "HERO_01", "board": [{"card": "VAN_EX1_032"}, {"card": "VAN_CS2_182"}, {"card": "VAN_CS2_200"}]})
+	var splats := _splats_of(v, {"type": "play", "player": 0, "entity": v.g.players[0].hand[0].id, "target": -1, "pos": -1, "choice": -1}, "hit")
+	eq(splats.map(func(s): return s.text), ["0", "-4", "-4"], "one splat on each, in one step")
+	v.free()
+
+
+## A hero with armor takes a blow: one splat with the whole damage; armor and health go down in that same step.
+func test_an_armored_hero_shows_one_number_and_changes_at_once() -> void:
+	var v := _view({"hero": "HERO_08", "board": [{"card": "VAN_CS2_182"}]}, [false, false], {"hero": "HERO_01", "armor": 3})
+	var me: int = v.g.players[0].board[0].id
+	var hero: int = v.g.players[1].hero.id
+	var splats := _splats_of(v, {"type": "attack", "player": 0, "attacker": me, "defender": hero}, "attack")
+	eq(splats.map(func(s): return s.text), ["-4"], "one number: the whole blow")
+	var s: GameView.Ent = (v._views[hero] as HeroView).s
+	eq([int(s.tags.get("ARMOR", 0)), s.health()], [0, 29], "armor to 0 and health down by the rest, together")
+	v.free()
+	v = _view({"hero": "HERO_08", "board": [{"card": "VAN_CS2_182"}]}, [false, false], {"hero": "HERO_01", "armor": 6})
+	hero = v.g.players[1].hero.id
+	splats = _splats_of(v, {"type": "attack", "player": 0, "attacker": v.g.players[0].board[0].id, "defender": hero}, "attack")
+	eq(splats.map(func(x): return x.text), ["-4"], "the armor took it all: its number too")
+	s = (v._views[hero] as HeroView).s
+	eq([int(s.tags.get("ARMOR", 0)), s.health()], [2, 30], "armor 6 to 2, health whole")
+	v.free()
+
+
+## Healing shows its own green splat with "+N"; with Reduced effects a splat stands still (no pop, no fade).
+func test_a_heal_splat_and_a_still_one() -> void:
+	var v := _view({"hero": "HERO_08", "damage": 6, "hand": ["VAN_CS2_007"]}, [false, false])
+	var hero: int = v.g.players[0].hero.id
+	var splats := _splats_of(v, {"type": "play", "player": 0, "entity": v.g.players[0].hand[0].id, "target": hero, "pos": -1, "choice": -1}, "hit")
+	eq(splats.map(func(s): return [s.text, s.heal]), [["+6", true]], "a green +6 (Healing Touch heals 8: the hero missed 6)")
+	Settings.data.reduced_fx = true
+	var still := TableFx.splat(v._fx, Vector2(100, 100), "-2", false)
+	still._process(0.1)
+	eq([still.scale, still.modulate.a], [Vector2.ONE, 1.0], "Reduced effects: drawn still")
+	Settings.data.reduced_fx = false
+	var live := TableFx.splat(v._fx, Vector2(100, 100), "-2", false)
+	live._process(0.01)
+	check(live.scale.x != 1.0, "it pops up: %s" % live.scale)
+	v.free()
+
+
+
+## A card cast when drawn (Spider Ambush!) and one put into the hand from the deck without a draw (to_hand: Ancient
+## Harbinger) leave the deck at their own steps: its count goes down then, not at the batch's end.
+func test_cast_when_drawn_and_to_hand_lower_the_deck_at_their_step() -> void:
+	var v := _view({"hero": "HERO_08", "deck": [H.WISP, H.WISP, H.WISP]}, [false, false])
+	var pile := v.find_child("Deck0", true, false) as DeckPile
+	var deck: Array = v.g._ents.values().filter(func(e): return e.zone == "DECK" and e.controller == 0).map(func(e): return e.id)
+	var evs := [{"type": "draw", "player": 0, "entity": deck[0], "card": H.WISP},
+		{"type": "cast_when_drawn", "player": 0, "entity": deck[0], "card": H.WISP},
+		{"type": "to_hand", "player": 0, "entity": deck[1], "card": H.WISP}]
+	v._begin_batch({"events": evs, "snap": v.controller.game.snapshot, "hist": v.controller.game.history.size()})
+	var counts := []
+	for st in MatchView.steps(evs):
+		v._step_apply(st)
+		counts.append([st.k, pile.count])
+	eq(counts, [["topdeck", 2], ["card", 1]], "one less at each one's step")
+	v._end_batch()
+	v.free()
+
+
+
+## Item 29: a Battlecry minion the player put down (dropped high, over the opponent's half) and aimed stands in its
+## board slot from the start: when the target is chosen it goes nowhere else (not back to the hand) through its play
+## and summon, up to its aim.
+func test_a_placed_battlecry_minion_stands_in_its_slot_before_its_battlecry() -> void:
+	var v := _view({"hero": "HERO_08", "board": [{"card": "VAN_NEW1_019"}], "hand": ["VAN_CS2_189", H.WISP]}, [false, false],
+		{"hero": "HERO_01", "board": [{"card": "VAN_CS2_179"}]})
+	var archer: int = v.g.players[0].hand[0].id
+	var foe: int = v.g.players[1].board[0].id
+	var slot := Vector2(TableLayout.board_x(1, 2), TableLayout.OWN_BOARD_Y) + TableLayout.MINION / 2.0
+	var a := {"type": "play", "player": 0, "entity": archer, "target": foe, "pos": 1, "choice": -1}
+	v._sel = {"id": archer, "actions": [a], "pos": 1, "stage": "target"}  # dropped in slot 1, waiting for its target
+	v._drag_home = [archer, Vector2(560, 560), 1.0, 0.0]  # (where the drag took it from: its place in the hand)
+	v._refresh()
+	check(v._home_of(archer).distance_to(slot) < 2.0, "waiting in its slot: %s" % v._home_of(archer))
+	Anim.instant = false
+	v._sel.target = foe
+	v._advance()  # the target clicked: the batch plays (up to its first pause)
+	v._refresh()
+	check(v._home_of(archer).distance_to(slot) < 2.0, "still in its slot as its Battlecry comes: %s (the slot %s)" % [v._home_of(archer), slot])
+	Anim.instant = true
 	v.free()
