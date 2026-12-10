@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Потасовки</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fffdf8;--ink:#2b2a27;--mute:#6f6a60;--line:#ddd6c8;--accent:#8a6a2e;--bad:#a63d3d;--ok:#2f7d4f}
+@media (prefers-color-scheme: dark){:root{--bg:#1c1b19;--card:#262421;--ink:#ece7dc;--mute:#a39c8e;--line:#3d3a34;--accent:#d2ad62;--bad:#e08080;--ok:#6fc28f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+h1{font-size:18px;margin:0;font-weight:600;display:inline}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+select,input[type=search]{font:inherit;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:inherit;max-width:100%}
+main{max-width:1100px;margin:0 auto;padding:12px 16px 80px}
+.note{font-size:12px;color:var(--mute)}
+.gen textarea{width:100%;min-height:40px;font:inherit;border-radius:6px;border:1px solid var(--line);background:var(--card);color:inherit;padding:6px}
+article{display:grid;grid-template-columns:150px minmax(0,1fr) 250px;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
+article .poster{width:150px;border-radius:8px;background:var(--line);min-height:90px;object-fit:cover}
+h2{font-size:17px;margin:0;font-weight:600}h2 small{font-weight:400;color:var(--mute);font-size:13px;margin-left:6px}
+.tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:10px;border:1px solid var(--line);margin:4px 4px 0 0;color:var(--mute)}
+.tag.full{color:var(--ok);border-color:var(--ok)}.tag.sparse{color:var(--bad);border-color:var(--bad)}
+h3{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin:10px 0 3px;font-weight:600}
+p{margin:4px 0}ul{margin:2px 0;padding-left:18px}
+table.runs{border-collapse:collapse;font-size:12px}table.runs td{padding:1px 10px 1px 0;vertical-align:top}
+dl{margin:0;font-size:13px}dt{color:var(--mute);float:left;clear:left;width:130px}dd{margin:0 0 3px 136px}
+.cards{display:flex;flex-wrap:wrap;gap:8px}
+.c{width:96px;font-size:11px;text-align:center}.c img,.c .ni{width:96px;height:96px;border-radius:8px;object-fit:cover;background:var(--line);display:block}
+.pl{font:inherit;font-size:10px;width:22px;height:22px;border-radius:11px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;margin:2px 1px}
+.pl.on{background:var(--accent);color:var(--bg)}
+details summary{cursor:pointer;color:var(--accent);font-size:13px}
+.src a{font-size:12px;margin-right:8px}
+.more{text-align:center;color:var(--mute);padding:20px}
+@media (max-width:820px){article{grid-template-columns:1fr}article .poster{width:100%;max-height:220px}}
+</style>
+/*KIT*/
+</head><body>
+<header>
+ <h1>Потасовки</h1> <span class="note" id="sum"></span>
+ <div class="bar">
+  <input type="search" id="q" placeholder="Название, id, карта, правило">
+  <select id="kind"><option value="">все</option><option value="weekly">еженедельные</option><option value="fireside">потасовки у очага</option></select>
+  <select id="doc"><option value="">любая полнота</option><option value="full">полностью</option><option value="partial">частично</option><option value="sparse">мало данных</option></select>
+  <select id="year"><option value="">все годы</option></select>
+  <span class="note" id="count"></span>
+ </div>
+ <div class="bar" id="rmbar"></div>
+</header>
+<main>
+ <p class="note">Только сбор, ничего не реализовано. Данные: ~/ClassicHS-local/brawls/ (README.md там же). Источник у каждого факта; ссылки внизу каждой потасовки.</p>
+ <div class="gen"><textarea id="general" placeholder="Общий комментарий ко всей странице"></textarea></div>
+ <div id="list"></div><div class="more" id="more"></div>
+</main>
+<script>
+const D = /*DATA*/null;
+const $ = id => document.getElementById(id);
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]); }
+const str = v => v == null ? '' : typeof v === 'string' ? v : Array.isArray(v) ? v.map(str).join('; ') : typeof v === 'object' ? Object.entries(v).map(([k, x]) => k + ': ' + str(x)).join('; ') : String(v);
+const tr = v => v && typeof v === 'object' && !Array.isArray(v) ? (v.ru || v.en || str(v)) : str(v);
+const DOC = {full: 'полностью', partial: 'частично', sparse: 'мало данных'};
+const RULES = {deck: 'Колода', deck_details: 'Подробно о колоде', hero: 'Герой', start: 'Начало', each_turn: 'Каждый ход', win: 'Победа', reward: 'Награда', other: 'Прочее'};
+const years = b => [...new Set((b.runs || []).map(r => String(r.start || '').slice(0, 4)).filter(Boolean))];
+const cn = id => D.cards[id] ? (D.cards[id].n.ru || D.cards[id].n.en || id) : id;
+
+let audio = null, playing = null;
+document.addEventListener('click', e => {
+  const b = e.target.closest('.pl'); if (!b) return;
+  if (audio) { audio.pause(); playing && playing.classList.remove('on'); }
+  if (playing === b) { playing = null; return; }
+  audio = new Audio(b.dataset.u); playing = b; b.classList.add('on'); audio.onended = () => { b.classList.remove('on'); playing = null; }; audio.play();
+});
+function cardHtml(id){
+  const c = D.cards[id];
+  if (!c) return `<div class="c"><div class="ni"></div>${esc(id)}</div>`;
+  const snd = c.snd.slice(0, 12).map((u, i) => `<button class="pl" data-u="${esc(u)}" title="${esc(u.split('/').pop())}">${i + 1}</button>`).join('');
+  return `<div class="c" title="${esc(c.x.ru || c.x.en)}">${c.art ? `<img loading="lazy" src="${esc(c.art)}" alt="">` : '<div class="ni"></div>'}${esc(cn(id))}<br><span class="note">${esc(id)}</span><br>${snd}</div>`;
+}
+function srcHtml(b){
+  const ids = [...new Set(Object.values(b.fact_sources || {}).flat())];
+  return ids.map(s => { const x = D.sources[s]; return x ? `<a href="${esc(x.url)}" title="${esc(x.title)}">${esc(s)}</a>` : `<span class="note">${esc(s)}</span>`; }).join('');
+}
+function brawlHtml(b){
+  const runs = (b.runs || []).map(r => `<tr><td>${r.number != null ? '#' + esc(r.number) : ''}</td><td>${esc(r.start)} – ${esc(r.end)}</td><td>${r.reprise ? 'повтор' : 'первый'}</td>` +
+    `<td>${esc(r.patch ? (r.patch.version || '') + (r.patch.build ? ' · ' + r.patch.build : '') : '')}</td><td class="note">${esc(r.note || '')}</td></tr>`).join('');
+  const rules = Object.entries(b.rules || {}).filter(([, v]) => str(v)).map(([k, v]) => `<dt>${esc(RULES[k] || k)}</dt><dd>${esc(str(v))}</dd>`).join('');
+  const list = (t, xs) => xs && xs.length ? `<h3>${t}</h3><ul>${xs.map(x => `<li>${esc(str(x))}</li>`).join('')}</ul>` : '';
+  const ids = [...new Set((b.heroes || []).concat(b.cards || []))];
+  const decks = (b.premade_decks || []).map(d => `<details><summary>${esc(d.name)} · ${esc(d.class || '')} · ${(d.cards || []).length} карт</summary><p class="note">${(d.cards || []).map(x => esc(cn(x)) + ' <span class="note">' + esc(x) + '</span>').join(', ')}</p></details>`).join('');
+  const rel = [b.repeat_of && 'повтор: ' + b.repeat_of, b.variant_of && 'вариант: ' + b.variant_of, b.same_as_weekly && 'как еженедельная: ' + str(b.same_as_weekly)].filter(Boolean);
+  return `<article><div>${b.poster ? `<img class="poster" loading="lazy" src="${esc(b.poster)}" alt="">` : '<div class="poster"></div>'}</div><div>` +
+    `<h2>${esc(b.name && b.name.ru || b.name && b.name.en || b.id)}<small>${esc(b.name && b.name.ru ? b.name.en : '')}</small></h2>` +
+    `<span class="tag">${b.kind === 'fireside' ? 'у очага' : 'еженедельная'}</span><span class="tag ${esc(b.documented)}">${esc(DOC[b.documented] || b.documented)}</span>` +
+    (b.type ? `<span class="tag">${esc(b.type)}</span>` : '') + rel.map(x => `<span class="tag">${esc(x)}</span>`).join('') +
+    `<p>${esc(tr(b.description))}</p>` + (runs ? `<h3>Запуски</h3><table class="runs">${runs}</table>` : '') +
+    ((b.later_runs || []).length ? `<p class="note">После нашего патча: ${b.later_runs.map(r => esc(r.start)).join(', ')}</p>` : '') +
+    (rules ? `<h3>Правила</h3><dl>${rules}</dl>` : '') +
+    (b.how_it_worked ? `<details><summary>Как это работало</summary><p>${esc(str(b.how_it_worked))}</p></details>` : '') +
+    list('Подводные камни', b.pitfalls) + list('Чего не хватает', b.missing) +
+    (b.changes_between_runs && str(b.changes_between_runs) ? `<h3>Изменения между запусками</h3><p>${esc(str(b.changes_between_runs))}</p>` : '') +
+    (ids.length ? `<h3>Карты и герои (${ids.length})</h3><details><summary>показать</summary><div class="cards">${ids.map(cardHtml).join('')}</div></details>` : '') +
+    (decks ? `<h3>Готовые колоды</h3>${decks}` : '') + `<h3>Источники</h3><div class="src">${srcHtml(b)}</div>` +
+    `</div><div class="rmc" data-k="brawl:${esc(b.id)}" data-l="${esc(b.name && (b.name.ru || b.name.en) || b.id)}"></div></article>`;
+}
+let rows = [], shown = 0;
+function render(){
+  const q = $('q').value.trim().toLowerCase(), k = $('kind').value, d = $('doc').value, y = $('year').value;
+  rows = D.brawls.filter(b => (!k || b.kind === k) && (!d || b.documented === d) && (!y || years(b).includes(y)) &&
+    (!q || JSON.stringify([b.id, b.name, b.rules, b.description, b.cards, b.heroes, (b.cards || []).map(cn)]).toLowerCase().includes(q)));
+  $('list').innerHTML = ''; shown = 0; more();
+  $('count').textContent = rows.length + ' из ' + D.brawls.length;
+}
+function more(){
+  $('list').insertAdjacentHTML('beforeend', rows.slice(shown, shown + 15).map(brawlHtml).join(''));
+  shown = Math.min(rows.length, shown + 15);
+  document.querySelectorAll('.rmc:empty').forEach(e => e.append(rmBox(e.dataset.k, e.dataset.l)));
+  $('more').textContent = shown < rows.length ? 'ещё ' + (rows.length - shown) + '…' : '';
+}
+new IntersectionObserver(es => { if (es[0].isIntersecting && shown < rows.length) more(); }, {rootMargin: '800px'}).observe($('more'));
+const all = D.brawls, wk = all.filter(b => b.kind === 'weekly');
+const runs = wk.reduce((n, b) => n + (b.runs || []).length, 0), rep = wk.filter(b => (b.runs || []).length > 1).length;
+$('sum').textContent = `${wk.length} еженедельных (${runs} запусков, повторялись ${rep}), ${all.length - wk.length} у очага; до сборки ${D.last_patch.build || ''} (${D.last_patch.date || ''})`;
+$('year').innerHTML += [...new Set(all.flatMap(years))].sort().map(y => `<option>${y}</option>`).join('');
+for (const id of ['kind', 'doc', 'year']) $(id).onchange = render;
+let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(render, 250); };
+rmBar($('rmbar'), 'потасовки'); rmGeneral($('general'));
+render();
+</script></body></html>
