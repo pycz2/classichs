@@ -1523,5 +1523,8 @@
 "%d d ago": "il y a %d j",
 "Offline: they will read it when they log in": "Hors ligne : le message sera lu à la prochaine connexion",
 "Change picture": "Changer d'image",
-"Your picture": "Votre image"
+"Your picture": "Votre image",
+"System cursor": "Curseur du système",
+"List of decks": "Liste des decks",
+"Player's picture": "Image du joueur"
 }
