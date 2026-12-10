@@ -1662,7 +1662,7 @@ def check_media_base(files, man, base, r):
         if p.split("/")[-1] == "cards.json":
             cards |= {c.get("id") for c in load_json(d, p) if isinstance(c, dict)}
     for s in man.get("art_sets", []):
-        stems = {p.split("/")[2].rsplit(".", 1)[0] for p in files if p.startswith(f"art/{s['id']}/") and p.lower().endswith(IMAGES)}
+        stems = {p.split("/")[2].split(".")[0] for p in files if p.startswith(f"art/{s['id']}/") and p.lower().endswith(IMAGES)}
         unknown = sorted(stems - cards)
         if unknown:
             r.warn(f"art/{s['id']}/: {len(unknown)} pictures of no card of {bm.get('id')} ({', '.join(unknown[:5])})")
