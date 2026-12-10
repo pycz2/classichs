@@ -62,7 +62,7 @@ static func text(deck: Deck) -> String:
 	out.append("#")
 	for pair in deck.sorted_counts():
 		out.append("# %dx (%d) %s" % [pair[1], int(CardDb.card(pair[0]).get("cost", 0)), CardText.name(pair[0])])
-	out += ["#", encode(deck), "#", "# " + _t("To use this deck, copy it and import it in Classic HS (My Decks → Import Code).")]
+	out += ["#", encode(deck), "#", "# " + _t("To use this deck, copy it, then in Classic HS open My Decks and press Import Code.")]
 	return "\n".join(out) + "\n"
 
 
