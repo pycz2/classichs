@@ -20,6 +20,7 @@ const LIMITS := {"pack": 1024 * MIB, "unpacked": 2048 * MIB, "files": 50000, "fi
 const IMAGES := ["png", "jpg", "jpeg", "webp"]
 const AUDIO := ["opus", "ogg", "wav", "mp3"]
 ## Folder -> [extensions, depth below it: 1 = files right in it, 2 = in a sub-folder (a set), 0 = any].
+## (layout/: an old pack's hand-tuned text layout, read by nothing since 0.80.)
 const DIRS := {"scripts": [["lua", "md"], 0], "locales": [["json"], 1], "layout": [["json"], 1],
 	"decks": [["json"], 1], "missions": [["json"], 1], "ui": [["png", "jpg", "jpeg", "webp", "json"], 1],
 	"art": [["png", "jpg", "jpeg", "webp", "md", "json"], 2], "sounds": [["opus", "ogg", "wav", "mp3", "md"], 2],
@@ -694,13 +695,6 @@ func check() -> void:
 				var engine = rules.mechanics.get(k, {}).get("engine")
 				if kinds.get(engine) in ["keyword", "hook"] and not loc.get("mechanics", {}).has(k):
 					_item(WARNING, _t("mechanic %s has no name or tip", [k]), p)
-	for p: String in texts:
-		if p.begins_with("layout/"):
-			var lay = _json(p, "layout.schema.json")
-			if lay is Dictionary:
-				var stray: Array = lay.keys().filter(func(cid): return not cards.has(cid))
-				if not stray.is_empty():
-					_at(WARNING, _t("layout of %d unknown cards", [stray.size()]), p, stray[0])
 
 	# decks and missions
 	var paths := files.keys()

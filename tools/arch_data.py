@@ -1065,8 +1065,8 @@ COMPS.append(dict(
           "кэш, скачивание и передача. Поэтому два пакета с одними правилами и разным артом играют одну игру. Как сделать свой: [Своя игра](packs.html)."),
     parts=[
         P("source", ("Pack source", "Исходник пакета"), 0, 0, sub="packs/classic · packs/neon",
-          text=("A folder; Classic's `recipe.json` also pulls cards, texts, layouts, art and sound from `data/`, `art/`, `audio/`.",
-                "Папка; `recipe.json` Classic ещё берёт карты, тексты, раскладки, арт и звук из `data/`, `art/`, `audio/`."),
+          text=("A folder; Classic's `recipe.json` also pulls cards, texts, art and sound from `data/`, `art/`, `audio/`.",
+                "Папка; `recipe.json` Classic ещё берёт карты, тексты, арт и звук из `data/`, `art/`, `audio/`."),
           files=["packs/classic/recipe.json", "packs/neon/manifest.json"]),
         P("packpy", "tools/pack.py", 1, 0, sub="build · check · info · hash",
           text=("Runs the recipe, checks schemas and every cross reference, writes the hashes and a deterministic zip — or refuses.",
@@ -1085,9 +1085,9 @@ COMPS.append(dict(
           text=("Limits, start, fatigue, timers, classes and champions, mechanics, modes, the ranked ladder; the cards; their Lua; tutorial missions.",
                 "Пределы, начало партии, усталость, таймеры, классы и чемпионы, механики, режимы, лестница рангов; карты; их Lua; миссии обучения."),
           files=["docs/packs/rules.md", "docs/packs/cards.md"]),
-        P("texts", ("Texts", "Тексты"), 1, 1, sub="locales/ · layout/",
-          text=("Names, card texts, mechanics, classes, decks and tutorial texts per language; Classic's hand-made card layouts.",
-                "Имена, тексты карт, механики, классы, колоды и тексты обучения по языкам; ручные раскладки карт Classic."),
+        P("texts", ("Texts", "Тексты"), 1, 1, sub="locales/",
+          text=("Names, card texts, mechanics, classes, decks and tutorial texts per language.",
+                "Имена, тексты карт, механики, классы, колоды и тексты обучения по языкам."),
           files=["packs/neon/locales/en.json"]),
         P("look", ("Look", "Оформление"), 2, 1, sub="ui/ · ui/theme.json · fonts",
           text=("Menu, board, collection and result pictures, the logo and card back, colours, fonts, menu shade and particles.",
@@ -1796,9 +1796,9 @@ FLOWS.append(dict(
 
 COMPS.append(dict(
     id="tools", name=("Tools and tests", "Инструменты и тесты"), sub="tools/ · tests/", layer="ops", x=40, y=20,
-    short=("Python, GDScript and shell outside the game: building and checking packs, generating art and sound, layout and scene checks, "
+    short=("Python, GDScript and shell outside the game: building and checking packs, generating art and sound, scene checks, "
            "the test suites of the client, the engine, the Lua interpreter and the server.",
-           "Python, GDScript и shell вне игры: сборка и проверка пакетов, генерация арта и звука, проверки раскладок и сцен, наборы тестов клиента, "
+           "Python, GDScript и shell вне игры: сборка и проверка пакетов, генерация арта и звука, проверки сцен, наборы тестов клиента, "
            "движка, интерпретатора Lua и сервера."),
     text=("The GDScript tools are `extends SceneTree` scripts run with `godot --path . --script res://tools/….gd`; some need a window "
           "(make_splash, screenshots, card_sheets, site_cards). They use the game's own classes, so pictures for the site look exactly like the game.",
@@ -1813,10 +1813,10 @@ COMPS.append(dict(
           text=("Cards from HearthstoneJSON, card art through Codex, synthesized sounds and music, UI sprites; run once, the results are in the repository.",
                 "Карты из HearthstoneJSON, арт карт через Codex, синтезированные звуки и музыка, спрайты интерфейса; запускаются один раз, результат лежит в репозитории."),
           files=["tools/extract_cards.py", "tools/neon_art.py", "tools/gen_audio.py"]),
-        P("checks", ("Checks", "Проверки"), 2, 0, sub="card_layout · check_card_tests · server_e2e · web_update_check",
-          text=("Card text layouts in every language, every card's test scene, a live server played by two clients, the web update in headless Chrome.",
-                "Раскладки текста карт на всех языках, тестовая сцена каждой карты, живой сервер с двумя клиентами, обновление веб-версии в headless Chrome."),
-          files=["tools/card_layout.gd", "tools/check_card_tests.gd", "tools/server_e2e.gd", "tools/web_update_check.sh"]),
+        P("checks", ("Checks", "Проверки"), 2, 0, sub="check_card_tests · server_e2e · web_update_check",
+          text=("Every card's test scene, a live server played by two clients, the web update in headless Chrome.",
+                "Тестовая сцена каждой карты, живой сервер с двумя клиентами, обновление веб-версии в headless Chrome."),
+          files=["tools/check_card_tests.gd", "tools/server_e2e.gd", "tools/web_update_check.sh"]),
         P("gdtests", ("Godot tests", "Тесты Godot"), 1, 1, sub="run_tests.sh · tests/",
           text=("About 435 tests in 57 files: screens and flows, the table, network sessions, pack transfer, packs and themes, servers, the tutorial, the migration, translations and fonts.",
                 "Около 435 тестов в 57 файлах: экраны и потоки, стол, сетевые сессии, передача пакета, пакеты и темы, серверы, обучение, миграция, переводы и шрифты."),

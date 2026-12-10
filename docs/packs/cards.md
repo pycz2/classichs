@@ -1,4 +1,4 @@
-# Cards: `cards.json`, card texts and layout
+# Cards: `cards.json` and card texts
 
 Schema: [schema/cards.schema.json](schema/cards.schema.json). `cards.json` is an
 array of card objects, one per card (tokens, champions and powers included).
@@ -71,13 +71,12 @@ Card text markup (what the client understands today, `game/card_text.gd`):
 
 Missing text falls back to `default_locale`, then to the id.
 
-## 3. Layout (`layout/<lang>.json`, optional)
+## 3. Layout
 
-Card id → `{name, text, lines?, valign?, dy?}`: font sizes of the name and the
-text, the text already split into rich lines (`[b]bold[/b]`, `[lb]` for `[`),
-`valign: "top"` (else centred) and a vertical shift in pixels. The Classic pack
-ships the layouts tuned for its 8 languages (`data/card_layout`). Without a
-layout the client measures and wraps the text itself.
+The client fits every card's name, text and tribe itself, at the size the card
+is drawn (`game/card_layout.gd`). A pack carries no layout. An older pack may
+still have a `layout/` folder (hand-tuned layouts, up to 0.79): it is allowed
+and ignored.
 
 ## 4. Classic: where the data comes from
 

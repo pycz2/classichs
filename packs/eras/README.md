@@ -59,8 +59,7 @@ builds it (`tools/build_packs.sh` does it with the other packs). This README is 
      `power`, … docs/packs/cards.md). `null`, `false` or `[]` takes a field away. `name` and `text` are
      `{HearthstoneJSON locale: text}` and must have all 8 languages (`enUS ruRU deDE frFR esES ptBR itIT plPL`):
      take them from that build with
-     `python3 tools/extract_cards.py --version-texts <build> <card id> …` (it prints them as JSON). A card whose
-     text changes loses its hand-tuned layout (`layout/`).
+     `python3 tools/extract_cards.py --version-texts <build> <card id> …` (it prints them as JSON).
    - `add`: whole new cards as HearthstoneJSON objects (`id`, `type`, `cardClass`, …, `name`, `text` in the 8
      languages); give them pack fields (a `script`, `fx`) through `cards`.
    - `remove`: card ids the version does not have.

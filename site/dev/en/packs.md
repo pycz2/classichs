@@ -226,7 +226,7 @@ Then *Games → Import a game file* in {name}, choose `tiny.cardpack`, *Play thi
 | `cards.json` | Every card: champions, powers, minions, spells, weapons, tokens | yes |
 | `scripts/*.lua` | Card logic, any folders below `scripts/`; `scripts/lib.lua` is shared helpers | for cards with special text |
 | `locales/<lang>.json` | Every text a player sees, one file per language | one per language in the manifest |
-| `layout/<lang>.json` | Hand-tuned card text layout | no |
+| `layout/<lang>.json` | Ignored: the hand-tuned card text layout of packs up to 0.79 (the game fits card text itself) | no |
 | `art/<set>/<card id>.jpg\|png\|webp` | Card pictures, one folder per art set (512 px is plenty) | no: cards without art get a drawn picture |
 | `sounds/<set>/<name>.opus\|ogg\|wav\|mp3` | Event sounds, one folder per sound set | no |
 | `music/<set>/<name>.opus\|ogg\|wav\|mp3` | `menu`, `battle_1` … `battle_N` | no |

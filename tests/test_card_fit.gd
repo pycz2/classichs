@@ -1,32 +1,23 @@
 extends TestCase
-## The Classic pack's hand-set layouts (data/card_layout/<lang>.json, used with CardLayout.auto off): each card
-## face has its lines written out, they say what the card says, and nothing sticks out of its box or runs into the
-## gems. (The fitted layouts: test_card_text_auto.gd.)
+## Card faces: the layout checks (CardLayout.problems) and the card lab, bold keywords and their boxes. (Every card
+## face fitted without problems: test_card_text_auto.gd.)
 
 
-func test_every_card_face_is_laid_out_without_problems() -> void:
-	CardLayout.auto = false
-	var bad := []
-	for id in CardDb.all_ids():
-		for lang in CardLayout.LANGS:
-			var pr := CardLayout.problems(id, lang).filter(func(x): return x != "hits the rarity gem")  # (set before it counted)
-			if not pr.is_empty():
-				bad.append("%s %s %s" % [id, lang, pr])
-	CardLayout.auto = true
-	eq(bad.slice(0, 10), [], "%d card faces with problems" % bad.size())
-
-
+## The checks find what is wrong with a card's lines: a fitted entry spoiled on purpose (at() gives the kept one).
 func test_problems_are_found() -> void:
-	CardLayout.auto = false
-	var was := CardLayout.of("VAN_CS2_029", "en").duplicate(true)  # Fireball
-	CardLayout.store("VAN_CS2_029", "en", {"text": 11, "name": 12, "lines": ["Deal 6 damage. Deal 6 damage. Deal 6 damage."]})
+	var e := CardLayout.at("VAN_CS2_029", "en")  # Fireball
+	eq(CardLayout.problems("VAN_CS2_029", "en"), [], "fitted: no problems")
+	var spoil := func(text: int, name: int, lines: Array) -> void:
+		e.text = text
+		e.name = name
+		e.lines = lines
+		e.p = CardLayout._drawn(lines, text, CardLayout.LEADING_CUT)
+	spoil.call(11, 12, ["Deal 6 damage. Deal 6 damage. Deal 6 damage."])
 	eq(CardLayout.problems("VAN_CS2_029", "en"), ["text differs", "line too wide"], "a wrong text in one long line")
-	CardLayout.store("VAN_CS2_029", "en", {"text": 11, "name": 60, "lines": ["De", "al", "[b]6[/b]", "dam", "age."]})
+	spoil.call(11, 60, ["De", "al", "[b]6[/b]", "dam", "age."])
 	eq(CardLayout.problems("VAN_CS2_029", "en"), ["name too long", "text too tall", "text too low"], "a big name, too many lines")
-	CardLayout.store("VAN_CS2_029", "en", {"text": 11, "name": 12, "lines": ["Deal 6 damage."], "dy": -30})
-	eq(CardLayout.problems("VAN_CS2_029", "en"), ["text too high", "hits the rarity gem"], "moved up into the name and its rarity gem")
-	CardLayout.store("VAN_CS2_029", "en", was)
-	CardLayout.auto = true
+	CardLayout.reset()  # (fitted anew)
+	eq(CardLayout.problems("VAN_CS2_029", "en"), [], "fitted again")
 
 
 func test_keywords_become_bold() -> void:
@@ -37,24 +28,19 @@ func test_keywords_become_bold() -> void:
 	eq(spans[0], ["Боевой клич:", true], "the keyword span is bold")
 
 
-func test_card_lab_shows_every_language_and_changes_a_layout() -> void:
+func test_card_lab_shows_every_language_fitted() -> void:
 	var lab := CardLab.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(lab)
 	lab.find("VAN_CS2_029")  # Fireball
 	eq(lab.ids[lab.index], "VAN_CS2_029", "found by id")
 	for lang in CardLayout.LANGS:
-		check(lab.find_child("Lang_" + lang, true, false) != null, "a panel for " + lang)
-	var was := CardLayout.of("VAN_CS2_029", "ru").duplicate(true)
-	lab.change("VAN_CS2_029", "ru", "text", -1)
-	eq(int(CardLayout.of("VAN_CS2_029", "ru").text), int(was.text) - 1, "smaller text")
-	lab.set_lines("VAN_CS2_029", "ru", "Наносит 6 ед.\nурона.")
-	eq(CardLayout.of("VAN_CS2_029", "ru").lines, ["Наносит 6 ед.", "урона."], "lines as typed")
-	CardLayout.store("VAN_CS2_029", "ru", was)
-	var hand := lab.find_child("Hand", true, false) as CheckButton
-	hand.button_pressed = true
-	check(not CardLayout.auto, "Hand-set: the hand-set layouts")
+		var panel := lab.find_child("Lang_" + lang, true, false)
+		check(panel != null, "a panel for " + lang)
+		check((panel.find_child("Status", true, false) as Label).text.ends_with("OK"), "%s: no problems" % lang)
+		var e := CardLayout.at("VAN_CS2_029", lang, CardLab.K)
+		check((panel.find_child("Sizes", true, false) as Label).text.begins_with("text %d  name %d" % [e.text, e.name]), "%s: the fitted sizes" % lang)
+	check(lab.find_child("Save", true, false) == null and lab.find_child("Hand", true, false) == null, "nothing to set by hand")
 	lab.free()
-	check(CardLayout.auto, "the fitting again after the lab")
 
 
 func test_keywords_come_from_bold_text_too() -> void:
@@ -73,7 +59,7 @@ func test_elusive_has_a_keyword_box() -> void:
 	tips.free()
 
 
-## A fitted text (a pack without written layouts) may join its lines into one paragraph, but a line of keywords
+## A fitted text may join its lines into one paragraph, but a line of keywords
 ## alone keeps its own line, as on the game's cards; a keyword that leads into its text ("Deathrattle:") joins it.
 func test_a_keyword_line_keeps_its_own_line_when_fitted() -> void:
 	var e := CardLayout.fit_text("[b]Taunt[/b]\n[b]Deathrattle:[/b] If you're holding a Dragon, deal 3 damage to all minions.", CardLayout.GEMS)

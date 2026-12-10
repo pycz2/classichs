@@ -992,7 +992,6 @@
 "hint %s has no rule in tutorial.json hints": "il suggerimento %s non ha regola in hints di tutorial.json",
 "hints.%s: keyword %s is not in rules.json mechanics": "hints.%s: la parola chiave %s non è in mechanics di rules.json",
 "illegal deck: %s": "mazzo non valido: %s",
-"layout of %d unknown cards": "layout di %d carte sconosciute",
 "mechanic %s has no name or tip": "la meccanica %s non ha nome né suggerimento",
 "mechanic %s maps to %s, not an engine keyword (docs/packs/schema/keywords.json)": "la meccanica %s punta a %s, che non è una parola chiave del motore (docs/packs/schema/keywords.json)",
 "missions/ without tutorial.json: the game shows no tutorial": "missions/ senza tutorial.json: il gioco non mostra il tutorial",

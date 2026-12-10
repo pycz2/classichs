@@ -53,7 +53,7 @@ TOP_FILES = {"manifest.json", "rules.json", "cards.json", "tutorial.json", "READ
 DIRS = {  # dir -> (extensions, depth below dir: 1 = files right in it, 2 = in a sub-folder (a set / a language))
     "scripts": ((".lua", ".md"), None),
     "locales": ((".json",), 1),
-    "layout": ((".json",), 1),
+    "layout": ((".json",), 1),  # hand-tuned text layout of old packs: allowed, read by nothing (0.80)
     "decks": ((".json",), 1),
     "missions": ((".json",), 1),
     "ui": (IMAGES + (".json",), 1),  # pictures and theme.json; fonts in ui/fonts/ (FONT_FILES)
@@ -133,7 +133,7 @@ def is_rules_file(path):
 
 def is_version_file(path):
     """A file each version of a pack with versions has of its own (versions/<id>/…, format.md §13): its rules files,
-    texts, text layout, decks and tutorial. Everything else (pictures, sounds, music, voice, ui/) is shared."""
+    texts, decks and tutorial. Everything else (pictures, sounds, music, voice, ui/) is shared."""
     return path in ("rules.json", "cards.json", "tutorial.json") or path.startswith(VERSION_DIRS)
 
 
@@ -749,12 +749,6 @@ def check_version(files):
                 engine = rules["mechanics"].get(k, {}).get("engine")
                 if kinds.get(engine) in ("keyword", "hook") and k not in loc.get("mechanics", {}):
                     r.warn(f"{p}: mechanic {k} has no name or tip")
-    for p in sorted(x for x in files if x.startswith("layout/")):
-        lay = _json(files, p, r, "layout.schema.json")
-        if lay is not None:
-            stray = [cid for cid in lay if cid not in cards]
-            if stray:
-                r.warn(f"{p}: layout of {len(stray)} unknown cards")
 
     # decks and missions
     for p in sorted(x for x in files if x.startswith("decks/")):
@@ -1145,8 +1139,8 @@ def _abs_hsjson(s, root, src):
 def recipe_steps(src, _seen=()):
     """(steps, bases) of the pack source src: the steps to run as [(root, step)] and the source folders of the packs
     it is built on, the nearest first. A recipe with `base` (the base pack's folder, relative to this one) runs the
-    base's steps (all of them, recursively), but `skip` (globs) leaves out the base's `copy` steps whose `to` matches
-    (`layout`); its own `hsjson` step adds to the base's one (`from`, `patch`, `texts` appended in order:
+    base's steps (all of them, recursively), but `skip` (globs) leaves out the base's `copy` steps whose `to` matches;
+    its own `hsjson` step adds to the base's one (`from`, `patch`, `texts` appended in order:
     a later patch wins) and its other steps come after (a step the base already has is not run twice)."""
     src = Path(src).resolve()
     if src in _seen:
@@ -1350,14 +1344,13 @@ def _version_patch(src, vid):
 
 
 def apply_version_patch(vf, patch, where):
-    """A base pack's rules files, texts, layout and decks (vf: path -> bytes) changed by a version patch: card fields
+    """A base pack's rules files, texts and decks (vf: path -> bytes) changed by a version patch: card fields
     (HearthstoneJSON's names or the pack's; null, false or [] takes a field away), names and texts in every language
     of the pack (HearthstoneJSON locales), cards added (HearthstoneJSON objects) and removed, rules.json `behaviour`
     flags, `sets` the version adds (to rules.json `sets` and constructed decks: a card given before its set came out),
-    `deck_recipes` (card id -> its decks, null takes them away). A card whose text changes loses its hand-tuned layout."""
+    `deck_recipes` (card id -> its decks, null takes them away)."""
     cards = {c["id"]: c for c in load_json(vf["cards.json"], "cards.json")}
     locs = {p[len("locales/"):-5]: load_json(d, p) for p, d in vf.items() if p.startswith("locales/")}
-    lays = {p: load_json(d, p) for p, d in vf.items() if p.startswith("layout/")}
 
     def texts(cid, c):
         for field in ("name", "text"):
@@ -1368,17 +1361,12 @@ def apply_version_patch(vf, patch, where):
                 raise PackError(f"{where}: {cid} {field} has no {', '.join(missing)} (every language of the pack)")
             for lang, loc in locs.items():
                 loc.setdefault("cards", {}).setdefault(cid, {})[field] = c[field][HS_LOCALES[lang]]
-        if "text" in c:
-            for lay in lays.values():
-                lay.pop(cid, None)
 
     for cid in patch.get("remove", []):
         if cards.pop(cid, None) is None:
             raise PackError(f"{where}: remove: no card {cid} in the base")
         for loc in locs.values():
             loc.get("cards", {}).pop(cid, None)
-        for lay in lays.values():
-            lay.pop(cid, None)
     for c in patch.get("add", []):
         if c["id"] in cards:
             raise PackError(f"{where}: add: {c['id']} is in the base already (change it in cards)")
@@ -1422,8 +1410,6 @@ def apply_version_patch(vf, patch, where):
         vf["cards.json"] = pretty([cards[k] for k in sorted(cards)])
         for lang, loc in locs.items():
             vf[f"locales/{lang}.json"] = pretty(loc)
-        for p, lay in lays.items():
-            vf[p] = pretty(lay)
     return vf
 
 
@@ -1528,7 +1514,7 @@ def add_version_decks(vf, folder, where):
 
 def build_versions(src):
     """(files, manifest) of a pack with versions (format.md §13) from its recipe (packs/eras/recipe.json): each
-    version is its base pack's rules files, texts, layout and decks (packs/<base>, built as that pack is) changed by its
+    version is its base pack's rules files, texts and decks (packs/<base>, built as that pack is) changed by its
     patch (versions/<id>/patch.json), with its own scripts (versions/<id>/scripts/*.lua -> scripts/version/: they load
     after the others and replace what they define again); the shared files are every base pack's pictures, sounds,
     music, voice and ui/ (the default version's base first, then in the recipe's order: a file of an earlier one

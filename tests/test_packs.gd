@@ -112,10 +112,6 @@ func test_classic_cards_are_the_cards_the_game_always_had() -> void:
 		if JSON.stringify(have, "", true) != JSON.stringify(w, "", true):
 			bad.append(id)
 	eq(bad, [], "cards that differ from data/cards.json")
-	for lang in CardLayout.LANGS:
-		var l := JSON.new()
-		l.parse(FileAccess.get_file_as_string("res://data/card_layout/%s.json" % lang))
-		eq(JSON.stringify(CardLayout._lang(lang), "", true), JSON.stringify(l.data, "", true), "layout " + lang)
 
 
 func test_install_find_and_remove_a_pack() -> void:
