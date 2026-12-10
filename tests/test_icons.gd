@@ -105,14 +105,14 @@ func test_an_icon_stays_in_the_middle_of_a_button_placed_by_hand() -> void:
 
 ## 0.78.1: the rank stars are raised (the lamp up and a little left, Tactile.LIGHT): each ray a lit and a shaded half,
 ## a glow in a full star's middle; an empty one is a socket sunk into the plate (darker in the middle, its far wall
-## lit); both still read at 14 px.
+## lit); both still read at 14 px. (Drawn in code: the fallback of the pictures; the pictures are checked at 14 and 16.)
 func test_the_rank_stars_have_light_and_depth() -> void:
 	var lum := func(img: Image, at: Vector2) -> float:
 		var c := img.get_pixelv(Vector2i(at))
 		return c.get_luminance() * c.a
 	var n := 64.0
-	var full := Icons.texture("star_full", 64).get_image()
-	var empty := Icons.texture("star_empty", 64).get_image()
+	var full := Icons._raster("star_full", 64)
+	var empty := Icons._raster("star_empty", 64)
 	var c := Vector2(0.5, 0.53) * n
 	var up_left := c + Vector2(-0.05, -0.24) * n  # the top ray's left half (facing the lamp) and right half
 	var up_right := c + Vector2(0.05, -0.24) * n
@@ -136,9 +136,10 @@ func test_the_rank_stars_have_light_and_depth() -> void:
 
 
 ## 0.78.1: every interface icon is raised under the lamp: the edge towards the lamp lighter than the one away, a soft
-## shadow down and to the right; the tournament's own icons too.
+## shadow down and to the right; the tournament's own icons too. (0.80: the fallback drawn in code; the pictures have it
+## in them.)
 func test_icons_are_raised() -> void:
-	var img := Icons.texture("pause", 64).get_image()
+	var img := Icons._raster("pause", 64)
 	var at := func(u: float, v: float) -> Color: return img.get_pixel(roundi((0.03 + 0.92 * u) * 64), roundi((0.02 + 0.92 * v) * 64))
 	var top: Color = at.call(0.36, 0.23)
 	var bottom: Color = at.call(0.36, 0.77)
@@ -146,7 +147,7 @@ func test_icons_are_raised() -> void:
 	check(top.get_luminance() > bottom.get_luminance() + 0.05, "lit at the top, shaded at the bottom: %.2f %.2f" % [top.get_luminance(), bottom.get_luminance()])
 	var shadow: Color = at.call(0.47, 0.85)
 	check(shadow.a > 0.05 and shadow.a < 0.6 and shadow.get_luminance() < 0.2, "a soft dark shadow down and right: " + str(shadow))
-	var t := TournamentIcons.texture("swiss", 48).get_image()
+	var t := TournamentIcons.drawn("swiss", 48)
 	check(t.get_used_rect().size.x > 30, "a tournament icon as a texture")
 	var corner := t.get_pixel(43, 44)
 	check(corner.a > 0.02 and corner.get_luminance() < 0.2, "with its shadow: " + str(corner))
@@ -179,3 +180,55 @@ func test_pixel_scale_follows_the_window() -> void:
 	eq(Icons.scale_of(Transform2D.IDENTITY.scaled(Vector2(2.5, 2.5))), 2.5, "a 4K window")
 	eq(Icons.scale_of(Transform2D.IDENTITY.scaled(Vector2(1.125, 1.125))), 1.25, "rounded up to a quarter")
 	eq(Icons.scale_of(Transform2D.IDENTITY.scaled(Vector2(0.5, 0.5))), 1.0, "a small window: 1")
+
+
+## 0.80 (item I): every interface icon of the workshop (tools/icon_workshop.py ICONS, the owner's choices) has its
+## picture: ui/icons/<kind>.webp, 128 px, see-through around it, the symbol across most of it; the tournament's other
+## names show the same picture.
+const PICTURED := ["play", "back", "close", "next", "prev", "leave", "logout", "more", "check", "cross",
+	"single_player", "multiplayer", "training", "tutorial", "code_play", "tournament", "replays", "settings",
+	"collection", "new_deck", "import", "export", "cards", "dice", "ranked", "casual", "arena", "standard", "wild",
+	"ladder", "scoreboard", "my_place", "star_full", "star_empty", "compare", "diff", "history", "server_open",
+	"server_add", "server_remove", "friends", "friend_add", "tag_save", "message", "chat", "report", "swords", "eye",
+	"filter", "type_minion", "type_spell", "type_weapon", "type_hero", "rarity_free", "rarity_common", "rarity_rare",
+	"rarity_epic", "rarity_legendary", "pause", "step_back", "step_fwd", "turn_back", "turn_fwd", "to_start", "to_end",
+	"overview", "bracket", "double_elimination", "swiss", "round_robin", "teams", "conquest", "lhs", "bo1", "bo3",
+	"bo5", "bo7", "bans", "bans2", "decks", "decklists_open", "decklists_hidden", "spectators", "no_spectators",
+	"players", "join", "remove", "add_bots", "edit", "reschedule", "draft"]
+
+
+func test_every_icon_has_its_picture() -> void:
+	for kind in PICTURED + Icons.CLASSES:
+		var img := Icons.picture(kind)
+		check(img != null, kind + " has a picture")
+		if img == null:
+			continue
+		eq(img.get_size(), Vector2i(128, 128), kind + " 128 px")
+		check(img.get_pixel(0, 0).a < 0.05 and img.get_pixel(127, 127).a < 0.05, kind + " see-through around it")
+		if kind != "bo1":  # (one stud the size of the others in bo3 … bo7)
+			check(img.get_used_rect().size.x >= 80 or img.get_used_rect().size.y >= 80, kind + " drawn across")
+	for alias in Icons.SAME:
+		eq(Icons.picture(alias), Icons.picture(Icons.SAME[alias]), alias + " shows " + Icons.SAME[alias])
+	eq(TournamentIcons.texture("elimination", 32).get_image().get_data(), Icons.texture("bracket", 32).get_image().get_data(), "a tournament kind: the picture")
+
+
+## The picture shrunk to the size asked at the screen's pixel scale (not the 128 px source): sharp at 24–48 px, the
+## symbol still across most of it; the texture's size stays the asked one.
+func test_pictures_are_shrunk_to_the_real_size() -> void:
+	var was := Icons.pixel_scale()
+	Icons.set_pixel_scale(1.0)
+	for s in [24, 32, 48]:
+		var t := Icons.texture("tournament", s)
+		eq(t.get_size(), Vector2(s, s), "%d: its size" % s)
+		var img := t.get_image()
+		eq(img.get_width(), s, "%d: as many pixels" % s)
+		check(img.get_used_rect().size.y >= s * 0.7, "%d: the symbol across it" % s)
+	Icons.set_pixel_scale(was)
+
+
+## A kind without a picture is still drawn (from its shapes, or the tournament's code), never empty.
+func test_a_kind_without_a_picture_is_drawn_in_code() -> void:
+	eq(Icons.picture("gear"), null, "no picture for gear")
+	check(Icons.texture("gear", 32).get_image().get_used_rect().size.x > 16, "gear drawn from its shapes")
+	eq(Icons.picture("no_such_kind"), null, "none for an unknown kind")
+	check(TournamentIcons.texture("no_such_kind", 32).get_image().get_used_rect().size.x > 16, "the tournament's own drawing")

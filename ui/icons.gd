@@ -1,11 +1,22 @@
 class_name Icons
 extends RefCounted
-## Symbolic vector icons: a crest for every class and small interface icons.
-## Shapes are plain data like Art's, in unit coordinates inside a square.
+## The interface's icons: a crest for every class and small interface icons (the tournament's too, TournamentIcons).
+## 0.80: each is a picture in engraved bronze (ui/icons/<kind>.webp, 128 px, drawn with Codex: tools/icon_workshop.py),
+## shrunk to the screen's real pixels. A kind without a picture is drawn from shapes: plain data like Art's, in unit
+## coordinates inside a square.
 
 const CLASSES := ["DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR", "NEUTRAL"]
 const GOLD := Color("f2c94c")
 const DARK := Color("1b140f")
+const PICTURES := "res://ui/icons"
+## Kinds shown by another kind's picture (the tournament's own names for the same thing).
+const SAME := {"elimination": "bracket", "scheveningen": "teams", "no_bans": "decks", "cancel": "bans", "clock": "reschedule"}
+
+
+## A kind's picture (imported as an Image: resized on the CPU, the web included), or null: none for it.
+static func picture(kind: String) -> Image:
+	var path := "%s/%s.webp" % [PICTURES, SAME.get(kind, kind)]
+	return load(path) if ResourceLoader.exists(path) else null
 
 
 static func shapes(kind: String, rect: Rect2) -> Array:
@@ -121,22 +132,30 @@ static func set_pixel_scale(s: float) -> void:
 
 
 static func _image(kind: String, size: int) -> Image:
+	var art := picture(kind) if not kind.begins_with("set:") else null
+	if art:
+		return _fit(art.duplicate(), size)
 	var pic: Texture2D = Packs.set_mark(kind.substr(4)) if kind.begins_with("set:") else null
 	if kind in CLASSES:
 		pic = Sprites.get_tex("class_" + kind)
 	if not pic:
 		return _raster(kind, size)
-	var img := pic.get_image()
+	var sq := _fit(pic.get_image(), size)
+	return relief(sq) if kind in CLASSES else sq  # (a class crest raised too; a set's mark as it is)
+
+
+## A picture shrunk (Lanczos: sharp, no shimmer) into the middle of a size x size square, its shape kept.
+static func _fit(img: Image, size: int) -> Image:
 	img.convert(Image.FORMAT_RGBA8)
 	var k := float(size) / maxi(img.get_width(), img.get_height())
 	img.resize(maxi(1, roundi(img.get_width() * k)), maxi(1, roundi(img.get_height() * k)), Image.INTERPOLATE_LANCZOS)
 	var sq := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	sq.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), (Vector2i(size, size) - img.get_size()) / 2)
-	return relief(sq) if kind in CLASSES else sq  # (a class crest raised too; a set's mark as it is)
+	return sq
 
 
-## An icon raised under the lamp (relief), a little smaller than its square to leave room for its shadow; the rank
-## stars are drawn in relief already.
+## A kind without a picture: its shapes raised under the lamp (relief), a little smaller than its square to leave room
+## for its shadow; the rank stars are drawn in relief already.
 static func _raster(kind: String, size: int) -> Image:
 	var n := size * 4
 	if kind.begins_with("star_"):
