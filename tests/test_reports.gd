@@ -189,6 +189,88 @@ func test_the_voice_goes_as_a_16_khz_mono_16_bit_wav() -> void:
 	eq(ReportView.wav16k(s).decode_u32(40), 60 * 32000, "cut at 60 s")
 
 
+## (0.79 item 10: the recording was read whole for each sample — a minute's voice froze the game for minutes.)
+func test_a_long_recording_converts_fast() -> void:
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = 48000
+	s.stereo = true
+	var data := PackedByteArray()
+	data.resize(6 * 48000 * 4)
+	s.data = data
+	var t := Time.get_ticks_msec()
+	eq(ReportView.wav16k(s).decode_u32(40), 6 * 32000, "six seconds")
+	check(Time.get_ticks_msec() - t < 2000, "converted in %d ms" % (Time.get_ticks_msec() - t))
+
+
+## (0.79 item 15: the browser plays a player's stream as a Web Audio sample by default, and a microphone cannot be
+## one: it never played, nothing was recorded.)
+func test_the_microphone_plays_as_a_stream_in_the_browser_too() -> void:
+	var v := ReportView.new()
+	root().add_child(v)
+	(v.find_child("Record", true, false) as Button).pressed.emit()
+	var mic: AudioStreamPlayer
+	for c in v.get_children():
+		if c is AudioStreamPlayer and c.stream is AudioStreamMicrophone:
+			mic = c
+	check(mic != null, "the microphone's player")
+	eq(mic.playback_type, AudioServer.PLAYBACK_TYPE_STREAM, "a stream, never a sample")
+	(v.find_child("Record", true, false) as Button).pressed.emit()
+	v.free()
+
+
+## (0.79 item 15: AudioEffectRecord moves its data on a worker thread, and the browser's build has none: it never
+## recorded. The microphone's bus has a capture now, read every frame.)
+func test_the_recording_is_read_from_the_microphones_bus_every_frame() -> void:
+	var v := ReportView.new()
+	root().add_child(v)
+	(v.find_child("Record", true, false) as Button).pressed.emit()
+	check(AudioServer.get_bus_effect(AudioServer.get_bus_index(ReportView.BUS), 0) is AudioEffectCapture, "a capture on the bus")
+	v._take(PackedVector2Array([Vector2(0.5, 0.5), Vector2(-1, -1), Vector2(1, 0), Vector2(2, 2)]))
+	(v.find_child("Record", true, false) as Button).pressed.emit()
+	check(v.voice != null, "a voice message")
+	eq([v.voice.format, v.voice.stereo, v.voice.mix_rate], [AudioStreamWAV.FORMAT_16_BITS, false, int(AudioServer.get_mix_rate())], "16-bit mono at the mix rate")
+	var d: PackedByteArray = v.voice.data
+	check(d.size() >= 8, "the frames taken")
+	eq([d.decode_s16(0), d.decode_s16(2), d.decode_s16(4), d.decode_s16(6)], [16384, -32767, 16384, 32767], "mixed to mono, clipped")
+	v.free()
+
+
+func test_a_voice_message_converts_over_frames_with_its_progress_then_goes() -> void:
+	_clear_queue()
+	var l := _link(true)
+	var v := ReportView.new(PackedByteArray(), "", l)
+	root().add_child(v)
+	var t := v.find_child("Text", true, false) as TextEdit
+	t.text = "Hello"
+	t.text_changed.emit()
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = 48000
+	s.stereo = true
+	var data := PackedByteArray()
+	data.resize(20 * 48000 * 4)
+	s.data = data
+	v.voice = s
+	(v.find_child("Send", true, false) as Button).pressed.emit()
+	var bar := v.find_child("Progress", true, false) as ProgressBar
+	eq([l.http.size(), bar.visible], [0, true], "not sent yet: the voice converts, its progress shown")
+	eq((v.find_child("Status", true, false) as Label).text, tr("Preparing the voice message…"), "told")
+	var frames := 0
+	while l.http.is_empty() and frames < 2000:
+		await root().get_tree().process_frame
+		frames += 1
+	check(frames > 1, "over several frames (%d)" % frames)
+	eq(l.http.size(), 1, "then sent")
+	eq(Marshalls.base64_to_raw(JSON.parse_string(l.http[0].body.get_string_from_utf8()).voice).decode_u32(40), 20 * 32000, "with the voice")
+	check(bar.visible and bar.indeterminate, "sending: the bar goes on")
+	l.http[0].done.call(201, '{"report": {"id": 9}}'.to_utf8_buffer())
+	check(not bar.visible, "sent: no bar")
+	v.free()
+	l.free()
+	_clear_queue()
+
+
 func test_a_report_without_a_login_waits_and_goes_at_the_next_login() -> void:
 	_clear_queue()
 	var v := ReportView.new()

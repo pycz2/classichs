@@ -14,13 +14,15 @@ const BUS := "Record"  # the microphone's bus: recorded, not heard
 var screen := PackedByteArray()  # the screenshot (PNG); empty: removed
 var game := ""  # the match it is sent from
 var link: ServerLink  # the connection it goes through (null or logged out: it waits)
-var voice: AudioStreamWAV  # the recording as recorded (any rate, mono or stereo)
+var voice: AudioStreamWAV  # the recording as recorded (16-bit, any rate, mono or stereo)
 var _recording := -1.0  # seconds recorded so far; -1: not recording
 var _mic: AudioStreamPlayer
+var _pcm := PackedByteArray()  # the recording so far: 16-bit mono at the mix rate
 var _player: AudioStreamPlayer
 var _text: TextEdit
 var _pic: TextureRect
 var _status: Label
+var _progress: ProgressBar  # converting the voice, then sending
 var _voice_label: Label
 var _send: Button
 
@@ -72,37 +74,63 @@ static func context(game_id := "") -> Dictionary:
 
 
 ## A recording as the server takes it: a WAV, 16-bit PCM, mono, 16 kHz, at most 60 s (the channels
-## mixed, the rate changed by linear interpolation). The recording is 16-bit (AudioEffectRecord's).
+## mixed, the rate changed by linear interpolation). The recording is 16-bit (_take's).
 static func wav16k(s: AudioStreamWAV) -> PackedByteArray:
-	var ch := 2 if s.stereo else 1
-	var frames := s.data.size() / (2 * ch)
-	var step := float(s.mix_rate) / VOICE_RATE
-	var n := mini(int(frames / step), int(MAX_VOICE) * VOICE_RATE)
+	var w := Wav16k.new(s)
+	w.run(INF)
+	return w.out
+
+
+## wav16k in steps: the window converts a long recording a few milliseconds a frame (the game goes on,
+## the progress shows).
+class Wav16k:
 	var out := PackedByteArray()
-	out.resize(44 + n * 2)
-	out.encode_u32(0, 0x46464952)  # "RIFF"
-	out.encode_u32(4, 36 + n * 2)
-	out.encode_u32(8, 0x45564157)  # "WAVE"
-	out.encode_u32(12, 0x20746d66)  # "fmt "
-	out.encode_u32(16, 16)
-	out.encode_u16(20, 1)  # PCM
-	out.encode_u16(22, 1)  # mono
-	out.encode_u32(24, VOICE_RATE)
-	out.encode_u32(28, VOICE_RATE * 2)
-	out.encode_u16(32, 2)
-	out.encode_u16(34, 16)
-	out.encode_u32(36, 0x61746164)  # "data"
-	out.encode_u32(40, n * 2)
-	for i in n:
-		var at := i * step
-		var a := int(at)
-		var b := mini(a + 1, frames - 1)
-		var k := at - a
-		var v := 0.0
-		for c in ch:
-			v += lerpf(s.data.decode_s16((a * ch + c) * 2), s.data.decode_s16((b * ch + c) * 2), k)
-		out.encode_s16(44 + i * 2, clampi(roundi(v / ch), -32768, 32767))
-	return out
+	var done := 0  # samples written
+	var n := 0  # samples in all
+	var _d: PackedByteArray  # (read once: AudioStreamWAV.data copies the whole recording on every read)
+	var _ch := 1
+	var _frames := 0
+	var _step := 1.0
+
+	func _init(s: AudioStreamWAV) -> void:
+		_d = s.data
+		_ch = 2 if s.stereo else 1
+		_frames = _d.size() / (2 * _ch)
+		_step = float(s.mix_rate) / VOICE_RATE
+		n = mini(int(_frames / _step), int(MAX_VOICE) * VOICE_RATE)
+		out.resize(44 + n * 2)
+		out.encode_u32(0, 0x46464952)  # "RIFF"
+		out.encode_u32(4, 36 + n * 2)
+		out.encode_u32(8, 0x45564157)  # "WAVE"
+		out.encode_u32(12, 0x20746d66)  # "fmt "
+		out.encode_u32(16, 16)
+		out.encode_u16(20, 1)  # PCM
+		out.encode_u16(22, 1)  # mono
+		out.encode_u32(24, VOICE_RATE)
+		out.encode_u32(28, VOICE_RATE * 2)
+		out.encode_u16(32, 2)
+		out.encode_u16(34, 16)
+		out.encode_u32(36, 0x61746164)  # "data"
+		out.encode_u32(40, n * 2)
+
+	## Converts for about ms milliseconds; true when the whole recording is done.
+	func run(ms: float) -> bool:
+		var until := Time.get_ticks_usec() + ms * 1000.0
+		while done < n:
+			var last := mini(done + 4000, n)
+			for i in range(done, last):
+				var at := i * _step
+				var a := int(at)
+				var b := mini(a + 1, _frames - 1)
+				var k := at - a
+				var v := 0.0
+				for c in _ch:
+					v += lerpf(_d.decode_s16((a * _ch + c) * 2), _d.decode_s16((b * _ch + c) * 2), k)
+				out.encode_s16(44 + i * 2, clampi(roundi(v / _ch), -32768, 32767))
+			done = last
+			if Time.get_ticks_usec() >= until:
+				break
+		return done >= n
 
 
 ## The player's reports with news on the logged-in connections (their reports_unread).
@@ -186,10 +214,12 @@ class Corner:
 		ReportView.open(_root, srv.game if srv else "", srv.link if srv and srv.link is ServerLink else null)
 
 
-## The report as POST /reports takes it.
-func report() -> Dictionary:
+## The report as POST /reports takes it (wav: the voice converted already, else converted here).
+func report(wav := PackedByteArray()) -> Dictionary:
+	if wav.is_empty() and voice:
+		wav = wav16k(voice)
 	return {"text": _text.text.strip_edges(), "written_at": int(Time.get_unix_time_from_system()), "context": context(game),
-		"screen": Marshalls.raw_to_base64(screen) if not screen.is_empty() else "", "voice": Marshalls.raw_to_base64(wav16k(voice)) if voice else ""}
+		"screen": Marshalls.raw_to_base64(screen) if not screen.is_empty() else "", "voice": Marshalls.raw_to_base64(wav) if not wav.is_empty() else ""}
 
 
 func _ready() -> void:
@@ -263,6 +293,10 @@ func _ready() -> void:
 	_status.name = "Status"
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_status)
+	_progress = ProgressBar.new()
+	_progress.name = "Progress"
+	_progress.visible = false
+	box.add_child(_progress)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 16)
@@ -314,24 +348,32 @@ func _on_record() -> void:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(bus, BUS)
 		AudioServer.set_bus_mute(bus, true)  # (the player does not hear himself)
-		AudioServer.add_bus_effect(bus, AudioEffectRecord.new())
+		var cap := AudioEffectCapture.new()  # (read every frame: AudioEffectRecord needs threads, the browser's build has none)
+		cap.buffer_length = 2.0
+		AudioServer.add_bus_effect(bus, cap)
 	if _mic == null:
 		_mic = AudioStreamPlayer.new()
 		_mic.stream = AudioStreamMicrophone.new()  # (the browser asks for the microphone here)
+		_mic.playback_type = AudioServer.PLAYBACK_TYPE_STREAM  # (the browser's default, a Web Audio sample, plays no microphone)
 		_mic.bus = BUS
 		add_child(_mic)
+	(AudioServer.get_bus_effect(bus, 0) as AudioEffectCapture).clear_buffer()
+	_pcm = PackedByteArray()
 	_mic.play()
-	(AudioServer.get_bus_effect(bus, 0) as AudioEffectRecord).set_recording_active(true)
 	voice = null
 	_recording = 0.0
 	_refresh_voice()
 
 
 func _stop_recording() -> void:
-	var rec := AudioServer.get_bus_effect(AudioServer.get_bus_index(BUS), 0) as AudioEffectRecord
-	rec.set_recording_active(false)
-	voice = rec.get_recording()
+	_take()
 	_mic.stop()
+	voice = null
+	if not _pcm.is_empty():
+		voice = AudioStreamWAV.new()
+		voice.format = AudioStreamWAV.FORMAT_16_BITS
+		voice.mix_rate = int(AudioServer.get_mix_rate())
+		voice.data = _pcm
 	_recording = -1.0
 	_refresh_voice()
 
@@ -340,10 +382,22 @@ func _process(delta: float) -> void:
 	if _recording < 0.0:
 		return
 	_recording += delta
+	_take()
 	if _recording >= MAX_VOICE:
 		_stop_recording()
 	else:
 		_refresh_voice()
+
+
+## The microphone's frames captured since the last call (or the ones given) join the recording, mixed to mono.
+func _take(frames := PackedVector2Array()) -> void:
+	if frames.is_empty():
+		var cap := AudioServer.get_bus_effect(AudioServer.get_bus_index(BUS), 0) as AudioEffectCapture
+		frames = cap.get_buffer(cap.get_frames_available())
+	var at := _pcm.size()
+	_pcm.resize(at + frames.size() * 2)
+	for i in frames.size():
+		_pcm.encode_s16(at + i * 2, clampi(roundi((frames[i].x + frames[i].y) * 0.5 * 32767.0), -32768, 32767))
 
 
 func _exit_tree() -> void:
@@ -375,19 +429,35 @@ func _refresh_voice() -> void:
 func _on_send() -> void:
 	if _recording >= 0.0:
 		_stop_recording()
-	var r := report()
 	_send.disabled = true
+	_send.text = tr("Sending…")
+	var wav := PackedByteArray()
+	if voice:  # a minute's voice takes a while to convert: a few milliseconds a frame, the game goes on
+		_status.text = tr("Preparing the voice message…")
+		_progress.visible = true
+		var w := Wav16k.new(voice)
+		while not w.run(8.0):
+			_progress.value = 100.0 * w.done / w.n
+			await get_tree().process_frame
+			if not is_inside_tree():  # (the window was closed)
+				return
+		wav = w.out
+	var r := report(wav)
 	if link and link.logged_in():
-		_send.text = tr("Sending…")
-		_status.text = tr("Sending…")
+		_status.text = tr("Sending…") + " " + String.humanize_size(str(r.screen).length() + str(r.voice).length())
+		_progress.visible = true
+		_progress.indeterminate = true  # (the upload goes on in the background: its bytes are not told)
 		link.send_report(r, _on_sent)
 	else:
+		_send.text = tr("Send")
+		_progress.visible = false
 		ServerLink.queue_report(r)
 		_done(tr("You are not logged in to a server: the report is saved and will be sent after the next login"))
 
 
 func _on_sent(res: Dictionary) -> void:
 	_send.text = tr("Send")
+	_progress.visible = false
 	if res.has("id"):
 		_done(tr("The report is sent. Thank you!"))
 	elif res.get("kept", false):
