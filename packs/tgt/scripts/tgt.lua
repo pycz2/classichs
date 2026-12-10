@@ -964,13 +964,13 @@ cards.AT_050 = {
 }
 
 -- Elemental Destruction: 4-5 damage to each minion, one after another in play order, each hit's triggers resolving
--- before the next (Overload: (5) is its data).
+-- before the next, the dead dying after all the hits (Overload: (5) is its data).
 cards.AT_051 = {
   spell = function(g, me)
     for _, m in ipairs(g.all_minions()) do
       if g.zone(m) == "PLAY" then
         g.damage(me, m, g.spell_dmg(me, g.random(4, 5)))
-        g.resolve()
+        g.resolve(false)
       end
     end
   end,

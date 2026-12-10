@@ -192,6 +192,17 @@ fn release_versions() {
     assert_eq!((c("VAN_EX1_116").cost, c("BRM_008").cost, c("PRO_001at").cost), (5, 5, 0));
 }
 
+/// Elemental Destruction hits one minion after another, but the dead die after all the hits (0.79 item 11).
+#[test]
+fn elemental_destruction_kills_after_all_its_hits() {
+    let mut t = scene!({"hero": "HERO_02", "hand": ["AT_051"]}, {"board": ["VAN_EX1_556", "VAN_CS2_231"]});
+    t.play("AT_051", NONE);
+    assert_eq!(t.cards(1), vec!["VAN_skele21"], "the Damaged Golem lives");
+    let types: Vec<String> = t.g.history.iter().flat_map(|h| h.events()).map(|e| e["type"].as_str().unwrap().to_string()).collect();
+    let last_hit = types.iter().rposition(|x| x == "damage").unwrap();
+    assert!(types.iter().position(|x| x == "death").unwrap() > last_hit, "every hit, then the deaths: {types:?}");
+}
+
 #[test]
 fn inspire_comes_after_the_hero_power() {
     let mut t = scene!({"hero": "HERO_04", "board": ["AT_082", "AT_099", "AT_100"]}, {});

@@ -262,6 +262,7 @@ Actions on `nil` (or `-1`) as the entity do nothing, so
 | `g.put_trap(e)` | Puts a trap card of its owner's hand or deck (or one made by `g.create`) into play, as if played but without the `play` event (logs `trap_put`); `false` (it stays where it is) when `e` is no trap there, the same trap is already in play or its owner has `limits.secrets` traps (Mad Scientist, Professor Putricide). |
 | `g.remove_dead()` | The death phase now: the dead leave the board (room for a summon) and their Deathrattles and `death` events are queued, to run after the hook (Mimiron's Head: V-07-TR-0N comes before the Mechs' Deathrattles). |
 | `g.resolve()` | Runs the queued triggers and the death phase now, inside the hook (Poison Seeds and Reincarnate: the destroyed minions die and their Deathrattles go before the Treants or the copy come). |
+| `g.resolve(false)` | Runs only the queued triggers now: the dead stay on the board, and die (their Deathrattles too) after the hook. One effect hitting one after another, each hit's triggers before the next (Swipe before patch 2.7.0.9166, Elemental Destruction): all its damage, then one death phase. |
 
 Randomness must come from these (the game's seeded generator): every
 platform, the server and replays then agree.
