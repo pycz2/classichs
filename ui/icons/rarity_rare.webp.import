@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dwgj6yufbd4df"
+path="res://.godot/imported/rarity_rare.webp-d404ca245df25f1e3eb4f1a487c61daf.image"
+
+[deps]
+
+source_file="res://ui/icons/rarity_rare.webp"
+dest_files=["res://.godot/imported/rarity_rare.webp-d404ca245df25f1e3eb4f1a487c61daf.image"]
+
+[params]
+

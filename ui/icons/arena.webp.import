@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://df38wloaw2wrc"
+path="res://.godot/imported/arena.webp-e76ecbb70a70055f898abac67dccc5f1.image"
+
+[deps]
+
+source_file="res://ui/icons/arena.webp"
+dest_files=["res://.godot/imported/arena.webp-e76ecbb70a70055f898abac67dccc5f1.image"]
+
+[params]
+

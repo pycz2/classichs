@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bnlfis1dl6et8"
+path="res://.godot/imported/scoreboard.webp-e02e24f63a2859cbb3b7c3676364e858.image"
+
+[deps]
+
+source_file="res://ui/icons/scoreboard.webp"
+dest_files=["res://.godot/imported/scoreboard.webp-e02e24f63a2859cbb3b7c3676364e858.image"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cf5l1ksa6cenc"
+path="res://.godot/imported/spectators.webp-57ddcb1a1d8a13c3ec4faadcb76692d2.image"
+
+[deps]
+
+source_file="res://ui/icons/spectators.webp"
+dest_files=["res://.godot/imported/spectators.webp-57ddcb1a1d8a13c3ec4faadcb76692d2.image"]
+
+[params]
+

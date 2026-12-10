@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cot4xb4piuho1"
+path="res://.godot/imported/remove.webp-fedd6f452c2a1c65f3aae6a64ea64d5a.image"
+
+[deps]
+
+source_file="res://ui/icons/remove.webp"
+dest_files=["res://.godot/imported/remove.webp-fedd6f452c2a1c65f3aae6a64ea64d5a.image"]
+
+[params]
+

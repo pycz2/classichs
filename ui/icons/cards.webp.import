@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://qqigx2f57brv"
+path="res://.godot/imported/cards.webp-a49423fdb7401b0397518f43ec2e9b9f.image"
+
+[deps]
+
+source_file="res://ui/icons/cards.webp"
+dest_files=["res://.godot/imported/cards.webp-a49423fdb7401b0397518f43ec2e9b9f.image"]
+
+[params]
+

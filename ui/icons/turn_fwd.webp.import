@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dprkgcomuw3ph"
+path="res://.godot/imported/turn_fwd.webp-1a93f3e4faddbc458593a3eb34fd9b6d.image"
+
+[deps]
+
+source_file="res://ui/icons/turn_fwd.webp"
+dest_files=["res://.godot/imported/turn_fwd.webp-1a93f3e4faddbc458593a3eb34fd9b6d.image"]
+
+[params]
+

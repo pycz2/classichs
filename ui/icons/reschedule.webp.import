@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c6tjgp110wcbh"
+path="res://.godot/imported/reschedule.webp-4e542df1f509897ad43fe00f2a4abb94.image"
+
+[deps]
+
+source_file="res://ui/icons/reschedule.webp"
+dest_files=["res://.godot/imported/reschedule.webp-4e542df1f509897ad43fe00f2a4abb94.image"]
+
+[params]
+

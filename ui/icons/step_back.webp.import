@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bbb0disisvw6d"
+path="res://.godot/imported/step_back.webp-46c33cf4adef36f4381f5d177e6eb13a.image"
+
+[deps]
+
+source_file="res://ui/icons/step_back.webp"
+dest_files=["res://.godot/imported/step_back.webp-46c33cf4adef36f4381f5d177e6eb13a.image"]
+
+[params]
+

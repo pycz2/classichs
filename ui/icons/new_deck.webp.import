@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://ddwlfbljdndyg"
+path="res://.godot/imported/new_deck.webp-a00e65e3ef832f96741ee8accbc45a0e.image"
+
+[deps]
+
+source_file="res://ui/icons/new_deck.webp"
+dest_files=["res://.godot/imported/new_deck.webp-a00e65e3ef832f96741ee8accbc45a0e.image"]
+
+[params]
+

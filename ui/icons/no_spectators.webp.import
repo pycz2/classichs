@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://uvxpmjr5nym2"
+path="res://.godot/imported/no_spectators.webp-0778b6db46c2b0a257f18f3880e5f853.image"
+
+[deps]
+
+source_file="res://ui/icons/no_spectators.webp"
+dest_files=["res://.godot/imported/no_spectators.webp-0778b6db46c2b0a257f18f3880e5f853.image"]
+
+[params]
+

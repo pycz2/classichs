@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cedl2uc8frswg"
+path="res://.godot/imported/diff.webp-0c3bba695dfa5a1c78bfcd6ba04178c5.image"
+
+[deps]
+
+source_file="res://ui/icons/diff.webp"
+dest_files=["res://.godot/imported/diff.webp-0c3bba695dfa5a1c78bfcd6ba04178c5.image"]
+
+[params]
+

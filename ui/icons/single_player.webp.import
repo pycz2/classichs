@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c0ngfmpv04l0h"
+path="res://.godot/imported/single_player.webp-39939f16f2d9e1d99cf0efdbf10294a8.image"
+
+[deps]
+
+source_file="res://ui/icons/single_player.webp"
+dest_files=["res://.godot/imported/single_player.webp-39939f16f2d9e1d99cf0efdbf10294a8.image"]
+
+[params]
+

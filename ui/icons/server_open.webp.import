@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cljj8dv3f047h"
+path="res://.godot/imported/server_open.webp-516f5f9f4dba3a36e15917401e8efffa.image"
+
+[deps]
+
+source_file="res://ui/icons/server_open.webp"
+dest_files=["res://.godot/imported/server_open.webp-516f5f9f4dba3a36e15917401e8efffa.image"]
+
+[params]
+

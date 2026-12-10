@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://daknpnbsl34y2"
+path="res://.godot/imported/cross.webp-9e03d8d1969299663e93b52e554340b9.image"
+
+[deps]
+
+source_file="res://ui/icons/cross.webp"
+dest_files=["res://.godot/imported/cross.webp-9e03d8d1969299663e93b52e554340b9.image"]
+
+[params]
+

@@ -2,9 +2,9 @@ extends SceneTree
 ## Cuts a Codex sheet of icons (tools/icon_workshop.py cut): keys out the chroma green (as tools/key_green.gd), finds
 ## the rows and, in each, the icons by the empty gaps between them (the widest gaps split them; equal cells when there
 ## are too few gaps), trims each icon to its content and centres it in a square SIZE picture.
-## Out: <out>/<id>/<column>.png for a sheet of rows (one id per row), or <out>/<column>.png names by id for one row
-## (a style sheet: <out>/<id>.png).
-## Usage: godot --headless --path . --script res://tools/icon_workshop_cut.gd -- <sheet.png> <out dir> <rows> <cols> <id,id,…>
+## Out: <out>/<id>/<column>.png for a sheet of rows (one id per row), or <out>/<id>.png when there is an id per cell
+## (a style sheet, a final sheet: row by row). The background: chroma green, or magenta (key "magenta").
+## Usage: godot --headless --path . --script res://tools/icon_workshop_cut.gd -- <sheet.png> <out dir> <rows> <cols> <id,id,…> [green|magenta]
 
 const SIZE := 160
 
@@ -17,7 +17,7 @@ func _initialize() -> void:
 	var rows := int(args[2])
 	var cols := int(args[3])
 	var ids: PackedStringArray = args[4].split(",")
-	key(img)
+	key(img, args.size() > 5 and args[5] == "magenta")
 	var w := img.get_width()
 	var h := img.get_height()
 	var ys := spans(func(y: int) -> bool: return has_ink(img, Rect2i(0, y, w, 1)), h, rows)
@@ -30,22 +30,29 @@ func _initialize() -> void:
 			if used.size.x < 4 or used.size.y < 4:
 				continue
 			var pic := square(cell.get_region(used))
-			var file := "%s/%s.png" % [out, ids[c]] if rows == 1 else "%s/%s/%d.png" % [out, ids[r], c + 1]
+			var file := "%s/%s.png" % [out, ids[r * cols + c]] if ids.size() == rows * cols else "%s/%s/%d.png" % [out, ids[r], c + 1]
 			DirAccess.make_dir_recursive_absolute(file.get_base_dir())
 			pic.save_png(file)
 	print("cut ", args[0], ": ", ys.size(), " rows")
 	quit()
 
 
-## The green background made transparent, its spill on the edges taken away.
-static func key(img: Image) -> void:
+## The green (or magenta) background made transparent, its spill on the edges taken away.
+static func key(img: Image, magenta := false) -> void:
 	for y in img.get_height():
 		for x in img.get_width():
 			var c := img.get_pixel(x, y)
-			var green := c.g - maxf(c.r, c.b)
-			c.a = clampf(1.0 - (green - 0.08) / 0.25, 0.0, 1.0)
-			if green > 0.0:
-				c.g = maxf(c.r, c.b)
+			if magenta:  # (red enamel stays: it has little blue)
+				var m := minf(c.r, c.b) - c.g
+				c.a = clampf(1.0 - (m - 0.15) / 0.3, 0.0, 1.0)
+				if m > 0.0:
+					c.r -= m
+					c.b -= m
+			else:
+				var green := c.g - maxf(c.r, c.b)
+				c.a = clampf(1.0 - (green - 0.08) / 0.25, 0.0, 1.0)
+				if green > 0.0:
+					c.g = maxf(c.r, c.b)
 			img.set_pixel(x, y, c)
 
 

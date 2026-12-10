@@ -32,6 +32,35 @@ class IconWorkshop(unittest.TestCase):
         self.assertIn('Row 2: 7 different icons for "the Swiss system', p)
         self.assertIn("./out/var_03.png", p)
 
+    def test_final_sheets_draw_every_icon(self):
+        drawn = sum([ids for ids, _key in w.FINAL_SHEETS], [])
+        for i, *_ in w.ICONS:
+            self.assertTrue(i in drawn or i in w.DERIVED, i)
+        for base, _how in w.DERIVED.values():
+            self.assertIn(base, drawn)
+        self.assertTrue(all(len(ids) % w.FINAL_COLS == 0 and set(ids) <= set(w.FINAL) for ids, _k in w.FINAL_SHEETS))
+        p = w.final_prompt(0, w.FINAL_SHEETS[0][0], "magenta")
+        self.assertIn("Row 2, column 4: a round wax seal", p)
+        self.assertIn("#FF00FF", p)
+        self.assertEqual(len(w.studs(7)), 7)
+        self.assertTrue(all(0.1 <= c <= 0.9 for xy in w.studs(7) for c in xy))
+
+    def test_cutter_keys_magenta_and_names_cells(self):
+        with tempfile.TemporaryDirectory() as d:
+            sheet = Path(d) / "sheet.png"
+            draw = []
+            for k in range(4):
+                x, y = 30 + (k % 2) * 150, 30 + (k // 2) * 120
+                draw += ["-draw", f"rectangle {x},{y} {x + 60},{y + 60}"]
+            subprocess.run(["magick", "-size", "320x260", "xc:#ff00ff", "-fill", "#2f8f3a", *draw, str(sheet)], check=True)
+            subprocess.run([w.GODOT, "--headless", "--path", str(ROOT), "--script", "res://tools/icon_workshop_cut.gd", "--",
+                            str(sheet), d, "2", "2", "a,b,c,d", "magenta"], check=True, capture_output=True)
+            self.assertEqual(sorted(p.name for p in Path(d).glob("?.png")), ["a.png", "b.png", "c.png", "d.png"])
+            px = subprocess.run(["magick", str(Path(d) / "a.png"), "-format", "%[pixel:p{80,80}] %[pixel:p{0,0}]", "info:"],
+                                capture_output=True, text=True).stdout
+            self.assertIn("srgba(47,143,58", px.replace(" ", "")[:20])  # a green icon stays (the key is magenta)
+            self.assertIn(",0)", px.split()[-1])  # the background is see-through
+
     def test_cutter_finds_each_icon(self):
         with tempfile.TemporaryDirectory() as d:
             sheet = Path(d) / "sheet.png"

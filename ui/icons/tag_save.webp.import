@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dk1bmo6lwuhis"
+path="res://.godot/imported/tag_save.webp-f937a4f54484cd5dd1a5d08e107d73f2.image"
+
+[deps]
+
+source_file="res://ui/icons/tag_save.webp"
+dest_files=["res://.godot/imported/tag_save.webp-f937a4f54484cd5dd1a5d08e107d73f2.image"]
+
+[params]
+

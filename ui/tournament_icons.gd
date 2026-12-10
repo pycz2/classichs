@@ -2,7 +2,8 @@ class_name TournamentIcons
 extends RefCounted
 ## The tournament screens' icons (0.78): the tabs and actions, the formats (Swiss: a Swiss flag), the series, the
 ## lengths, bans, decklists, spectators and the game modes. A kind the game's own icon set has (contract 1, kinds in
-## SHARED) comes from it (Icons.texture / Icons.button); the tournament's own ones are drawn here in code.
+## SHARED) comes from it (Icons.texture / Icons.button); the tournament's own ones are pictures too since 0.80
+## (Icons.picture), drawn here in code only when a picture is missing.
 
 const SHARED := ["back", "close", "standard", "wild", "arena", "tournament", "leave", "collection"]
 const GOLD := Color("f2c94c")
@@ -48,15 +49,21 @@ static func paint(ci: CanvasItem, kind: String, rect: Rect2, col := GOLD) -> voi
 	ci.draw_texture_rect(texture(kind, maxi(8, ceili(side)), Color(col, 1.0)), sq, false, Color(1, 1, 1, col.a))
 
 
-## A tournament icon as a size x size texture: drawn 4x bigger (_Shapes records the drawing as Icons' shapes), shrunk,
-## raised; at the screen's real pixel size (Icons.sharp).
+## A tournament icon as a size x size texture at the screen's real pixel size (Icons.sharp): its picture (0.80, Icons'
+## own: the same bronze for every col), else drawn in code (drawn).
 static func texture(kind: String, size: int, col := GOLD) -> Texture2D:
+	if Icons.picture(kind):
+		return Icons.texture(kind, size)
 	var key := "tournament:%s|%d|%s|%s" % [kind, size, col.to_html(), Palette.ui(Icons.GOLD).to_html()]
-	return Icons.sharp(key, size, func(px: int) -> Image:
-		var n := px * 4
-		var rec := _Shapes.new()
-		_draw_kind(rec, kind, Rect2(n * 0.03, n * 0.02, n * 0.92, n * 0.92), col)
-		return Icons.relief(Icons.fill(rec.out, px)))
+	return Icons.sharp(key, size, func(px: int) -> Image: return drawn(kind, px, col))
+
+
+## A kind drawn in code, px x px: drawn 4x bigger (_Shapes records the drawing as Icons' shapes), shrunk, raised.
+static func drawn(kind: String, px: int, col := GOLD) -> Image:
+	var n := px * 4
+	var rec := _Shapes.new()
+	_draw_kind(rec, kind, Rect2(n * 0.03, n * 0.02, n * 0.92, n * 0.92), col)
+	return Icons.relief(Icons.fill(rec.out, px))
 
 
 ## Draws the icon in rect on ci (a CanvasItem, or a _Shapes that records it).
