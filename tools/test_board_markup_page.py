@@ -20,7 +20,7 @@ class BoardMarkupPageTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "board-markup"
             out.mkdir()
-            for name in ("board.png", "reference.png", "reference@2x.png", "reference-open.png"):
+            for name in ("board.png", "reference.png", "reference@2x.png", "reference-open.png", "board-v1.jpg"):
                 (out / name).write_bytes(PNG)
             with mock.patch.dict(os.environ, {"CLASSICHS_PAGES": tmp}), mock.patch.object(P, "capture") as cap:
                 P.main(["--out", str(out)])
@@ -32,6 +32,7 @@ class BoardMarkupPageTest(unittest.TestCase):
             self.assertEqual((d["board_id"], d["version"], d["board2x"]), ("gil", "25252", ""))
             self.assertEqual([(r["src"], r["src2x"]) for r in d["refs"]],
                              [("reference.png", "reference@2x.png"), ("reference-open.png", "")])
+            self.assertEqual([(b["id"], b["title"]) for b in d["boards"]], [("board-v1", "v1")])
             for text in ("Прямоугольник", "Многоугольник", "Кривая", "PNG на пустом столе", "PNG только разметка",
                          "Загрузить JSON", "localStorage"):
                 self.assertIn(text, page)
