@@ -83,17 +83,27 @@ func _build() -> void:
 		sl.value_changed.connect(func(v): _store(key, v))
 		_row(grid, tr(s[0]), sl)
 
+	var speeds: Array = [0.25, 0.5, 0.75, 1, 2, 3, 4]  # (below 1: slow motion, Settings.apply)
 	var speed := HSlider.new()
 	speed.name = "AnimSpeed"
-	speed.min_value = 1
-	speed.max_value = 4
+	speed.min_value = 0
+	speed.max_value = speeds.size() - 1
 	speed.step = 1
-	speed.tick_count = 4
+	speed.tick_count = speeds.size()
 	speed.ticks_on_borders = true
-	speed.value = Settings.data.anim_speed
+	var now := float(Settings.data.anim_speed)
+	speed.value = maxi(0, speeds.find(now if speeds.has(now) else maxf(now, 1.0)))
 	speed.custom_minimum_size = Vector2(300, 32)
-	speed.value_changed.connect(func(v): _store("anim_speed", int(v)))
-	_row(grid, tr("Animation speed"), speed)
+	var shown := Label.new()
+	shown.text = "%sx" % str(speeds[int(speed.value)])
+	speed.value_changed.connect(func(i):
+		var x = speeds[int(i)]
+		shown.text = "%sx" % str(x)
+		_store("anim_speed", x))
+	var speed_row := HBoxContainer.new()
+	speed_row.add_child(speed)
+	speed_row.add_child(shown)
+	_row(grid, tr("Animation speed"), speed_row)
 
 	for t in TOGGLES:
 		var cb := CheckButton.new()

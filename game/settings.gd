@@ -142,6 +142,7 @@ static func language() -> String:
 static func apply() -> void:
 	Locale.set_language(language())
 	Match.shake_enabled = data.shake
+	Engine.time_scale = clampf(float(data.get("anim_speed", 1)), 0.25, 1.0)  # (the debug tools' slow motion: 0.5x, 0.25x; Anim.speed() for faster)
 	for i in BUSES.size():
 		var bus := AudioServer.get_bus_index(BUSES[i])
 		if bus < 0:

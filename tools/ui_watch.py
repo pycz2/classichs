@@ -8,6 +8,8 @@ and sends it commands through ~/ClassicHS-local/uiwatch (UI_WATCH_DIR).
   tools/ui_watch.py shot [name]         a picture of the window; prints its path
   tools/ui_watch.py goto CALL [ARG...]  main.CALL(ARGS) (each ARG as JSON when it parses, else as text)
   tools/ui_watch.py size W H | lang L | reload | restart | stop
+  tools/ui_watch.py debug [game id]                      the debug tools of a game (hs-eras) at once
+  tools/ui_watch.py install <file.cardpack> [art set]    a pack into this profile, its art set chosen
 """
 import json
 import os
@@ -160,6 +162,21 @@ def main():
         show_state("--all" in rest)
     elif what == "shot":
         shot(rest[0] if rest else "shot")
+    elif what == "debug":  # the debug tools of a game at once (Classic by default)
+        game = rest[0] if rest else "hs-eras"
+        for cmd in ({"goto": "enter_game", "args": [game]}, {"goto": "show_debug_table", "args": []}):
+            before = read_state().get("seq", 0)
+            send(cmd)
+            s = wait_state(before)
+        print(f"seq {s.get('seq')}  screen {s.get('screen', {}).get('type')}")
+    elif what == "install":  # install <file.cardpack> [art set]: into this profile, the art set chosen
+        cmd = {"install": os.path.abspath(os.path.expanduser(rest[0]))}
+        if len(rest) > 1:
+            cmd["art"] = rest[1]
+        before = read_state().get("seq", 0)
+        send(cmd)
+        s = wait_state(before)
+        print(f"seq {s.get('seq')}" + (f"  ERROR {s['error']}" if s.get("error") else ""))
     elif what in ("goto", "size", "lang", "reload", "restart"):
         if what == "goto":
             cmd = {"goto": rest[0], "args": [arg(x) for x in rest[1:]]}

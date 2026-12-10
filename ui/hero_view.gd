@@ -116,10 +116,23 @@ func _draw() -> void:
 	if s.has("ELUSIVE"):  # spells and hero powers can't pick it (Kobold Monk): a golden haze, as on an Elusive minion
 		draw_colored_polygon(outline, Color(1.0, 0.85, 0.3, 0.22))
 		Frames.ring(self, Art.outline("arch", r.grow(1)), Color(1.0, 0.85, 0.35, 0.8), 2.5)
-	Icons.paint(self, cls if Icons.CLASSES.has(cls) else "NEUTRAL", Rect2(Vector2(SIZE.x / 2 - 13, SIZE.y - 26), Vector2(26, 26)))
+	_class_badge(cls)
 	Frames.health(self, Vector2(112, 108), s.health(), 18 * bump("hp"), Frames.DAMAGED if s.damage > 0 else Color.WHITE)
 	if int(s.tags.get("ARMOR", 0)) > 0:
 		Frames.shield(self, Vector2(112, 70), int(s.tags.ARMOR), 15 * bump("armor"))
 	var atk := shown_atk()
 	if atk > 0:
 		Frames.attack(self, Vector2(18, 108), atk, 18 * bump("atk"))
+
+
+## The class crest under the portrait, in a round badge of the class's colour (gold rim, a soft shadow, lit from the
+## upper left), so it stands out from the picture.
+func _class_badge(cls: String) -> void:
+	var c := Vector2(SIZE.x / 2.0, SIZE.y - 14.0)
+	var col := Palette.of_class(cls)
+	draw_circle(c + Vector2(1, 2), 16.5, Color(0, 0, 0, 0.35))
+	draw_circle(c, 16.0, Frames.GOLD.darkened(0.25))
+	draw_circle(c, 14.5, col.darkened(0.35))
+	draw_circle(c + Vector2(-2, -2), 11.5, Color(col.lightened(0.12), 0.55))  # (the lamp's side a little lighter)
+	draw_arc(c, 15.2, 0, TAU, 40, Frames.GOLD.lightened(0.15), 1.2, true)
+	Icons.paint(self, cls if Icons.CLASSES.has(cls) else "NEUTRAL", Rect2(c - Vector2(11, 11), Vector2(22, 22)))

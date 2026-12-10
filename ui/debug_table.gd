@@ -139,7 +139,7 @@ func _build_scene(page: Control) -> void:
 	col.size = Vector2(620, 150)
 	col.add_theme_constant_override("separation", 6)
 	page.add_child(col)
-	var hint := Palette.label(tr("Click a card to add it to the zone marked on the right; click a card there to change or remove it."), 15, Palette.SELECTED)
+	var hint := Palette.label(tr("Click a card to add it to the zone marked on the right; click a card there to change it, right-click it to remove it."), 15, Palette.SELECTED)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(hint)
 	var modes := HFlowContainer.new()  # radio buttons: one is lit
@@ -410,6 +410,11 @@ func _show_players() -> void:
 				var zone: String = z[1]
 				var idx: int = i
 				t.pressed.connect(func(): edit_item(pp, zone, idx))
+				t.tooltip_text = tr("Click: change. Right click: remove.")
+				t.gui_input.connect(func(ev: InputEvent):  # a right click takes the card out at once
+					if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
+						t.accept_event()
+						remove_card.call_deferred(pp, zone, idx))
 				tiles.add_child(t)
 
 

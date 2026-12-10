@@ -80,6 +80,7 @@ var count := -1:
 		count = n
 		_tip()
 		_redraw()
+		_fire_to(n == 0)
 ## Cards in the same player's hand (shown on hover too; -1 = not shown).
 var hand := -1:
 	set(n):
@@ -112,6 +113,9 @@ var inv := Basis.IDENTITY
 var shade_back := 1.0
 
 var _hole: Control  # clips its children to the opening
+var _fire: ColorRect  # an empty deck's lava (_fire_to)
+var _halo: ColorRect  # and its light around the opening
+var _fire_tw: Tween
 var _niche: Control
 var _inner: Control
 var _face_in: Control
@@ -197,8 +201,23 @@ func _init() -> void:
 	_inner = _Layer.new(self, "in")
 	_face_in = _Layer.new(self, "face_in")
 	_face_in.material = _mat
-	for c in [_niche, _inner, _face_in]:
+	_fire = ColorRect.new()  # an empty deck's niche glows like a stove (deck_fire.gdshader)
+	_fire.name = "Fire"
+	_fire.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fire.material = ShaderMaterial.new()
+	_fire.material.shader = preload("res://ui/deck_fire.gdshader")
+	_fire.material.set_shader_parameter("glow", 0.0)
+	_fire.visible = false
+	_halo = ColorRect.new()  # its light around the opening, over the frame (deck_fire_halo.gdshader)
+	_halo.name = "FireLight"
+	_halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_halo.material = ShaderMaterial.new()
+	_halo.material.shader = preload("res://ui/deck_fire_halo.gdshader")
+	_halo.material.set_shader_parameter("glow", 0.0)
+	_halo.visible = false
+	for c in [_niche, _fire, _inner, _face_in]:
 		_hole.add_child(c)
+	add_child(_halo)
 	_rim = _Layer.new(self, "rim")
 	_outer = _Layer.new(self, "out")
 	_face_out = _Layer.new(self, "face_out")
@@ -220,6 +239,20 @@ func _apply() -> void:
 	position = vec("pos")
 	for c in [_hole, _niche, _inner, _face_in, _rim, _outer, _face_out]:
 		c.size = size
+	_fire.position = opening().position
+	_fire.size = opening().size
+	(_fire.material as ShaderMaterial).set_shader_parameter("aspect", opening().size)
+	(_fire.material as ShaderMaterial).set_shader_parameter("radius", float(v.opening_radius))
+	var vp := at + vec("eye")  # the deck's vanishing point: the fire burns from it out through the opening
+	var out := opening().get_center() - vp
+	(_fire.material as ShaderMaterial).set_shader_parameter("flow", out.normalized() if out.length() > 1.0 else Vector2.UP)
+	var hm: ShaderMaterial = _halo.material
+	hm.set_shader_parameter("box", opening().size)
+	hm.set_shader_parameter("radius", float(v.opening_radius))
+	var margin := 12.0  # how far the light reaches over the frame
+	hm.set_shader_parameter("margin", margin)
+	_halo.position = opening().position - Vector2(margin, margin)
+	_halo.size = opening().size + Vector2(margin, margin) * 2.0
 	_rot = Basis(_turn(Vector3(1, 0, 0)), _turn(Vector3(0, 1, 0)), _turn(Vector3(0, 0, 1)))
 	var l: Array = v.light
 	_light = Vector3(l[0], l[1], l[2]).normalized()
@@ -232,6 +265,27 @@ func _apply() -> void:
 	_mat.set_shader_parameter("radius", float(v.card_radius))
 	_paint_back()
 	_redraw()
+
+
+## The stove's glow in an empty niche: it lights up when the last card leaves and goes out when a card comes back.
+func _fire_to(on: bool) -> void:
+	if _fire_tw and _fire_tw.is_valid():
+		_fire_tw.kill()
+	var now := Anim.instant or not is_inside_tree()
+	if not now:
+		_fire_tw = create_tween().set_parallel()
+	for r: ColorRect in [_fire, _halo]:
+		var m: ShaderMaterial = r.material
+		m.set_shader_parameter("calm", 0.0 if Tactile.fx() else 1.0)
+		if on:
+			r.visible = true
+		if now:
+			m.set_shader_parameter("glow", 1.0 if on else 0.0)
+			r.visible = on
+		else:
+			_fire_tw.tween_property(m, "shader_parameter/glow", 1.0 if on else 0.0, 0.6 if on else 0.3)
+	if not now and not on:
+		_fire_tw.chain().tween_callback(func(): _fire.visible = false; _halo.visible = false)
 
 
 func _redraw() -> void:

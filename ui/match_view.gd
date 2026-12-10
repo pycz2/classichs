@@ -1616,12 +1616,36 @@ func _reconcile(want: Dictionary) -> void:
 			continue  # the dragged card follows the mouse
 		if rise and not Anim.instant and is_inside_tree():
 			v.set_meta("home", pos + v.size * sc / 2.0)  # (where it goes: _home_of)
-			var up := v.create_tween()
-			up.tween_property(v, "scale", v.scale * 1.12, Anim.d(0.16)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)  # (off the deck, towards the player)
-			up.tween_callback(_glide.bind(v, pos, sc, spec.get("rot", 0.0)))
-			v.set_meta("tw", up)
+			_draw_out(v, _piles[0] if spec.own else _piles[1], pos, sc, spec.get("rot", 0.0))
 			continue
 		_glide(v, pos, sc, spec.get("rot", 0.0))
+
+
+## A drawn card comes out of its deck's niche: back first (the deck's back), it rises straight up out of the opening,
+## turning upright; the player's own turns its face to them there; then it flies to its hand.
+func _draw_out(v: CardView, pile: DeckPile, pos: Vector2, sc: float, rot: float) -> void:
+	var face := v.face_up
+	v.face_up = false
+	v.queue_redraw()
+	var r := pile.get_global_rect()
+	var o := pile.opening()
+	var s_out := maxf(v.scale.x, 0.55)
+	var half := v.size * s_out / 2.0
+	var c := Vector2(minf(r.position.x + o.get_center().x, 1280.0 - half.x - 6.0), r.position.y + o.position.y - half.y - 8.0)
+	var at := c - v.pivot_offset - (v.size / 2.0 - v.pivot_offset) * s_out
+	var up := v.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	up.tween_property(v, "position", at, Anim.d(0.2))
+	up.tween_property(v, "rotation", 0.0, Anim.d(0.2))
+	up.tween_property(v, "scale", Vector2(s_out, s_out), Anim.d(0.2))
+	up.chain()
+	if face:  # turned over, edge on, to its face
+		up.tween_property(v, "scale:x", 0.0, Anim.d(0.07)).set_ease(Tween.EASE_IN)
+		up.chain().tween_callback(func(): v.face_up = true; v.queue_redraw())
+		up.chain().tween_property(v, "scale:x", s_out, Anim.d(0.07)).set_ease(Tween.EASE_OUT)
+	else:
+		up.tween_interval(Anim.d(0.05))
+	up.chain().tween_callback(_glide.bind(v, pos, sc, rot))
+	v.set_meta("tw", up)
 
 
 func _glide(v: Control, pos: Vector2, s := 1.0, rot := 0.0, dur := 0.3) -> void:

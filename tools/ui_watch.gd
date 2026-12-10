@@ -66,8 +66,12 @@ class WatchLog:
 
 
 ## m: main; own_profile: user:// becomes the watch's own (set at once, before main reads its settings).
+var own := false  # its own profile (not the player's)
+
+
 func _init(m: Node = null, own_profile := false) -> void:
 	main = m
+	own = own_profile
 	name = "UiWatch"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if own_profile:
@@ -96,6 +100,8 @@ func _ready() -> void:
 			events = old.get("events", [])
 			history = old.get("history", [])
 	_write(dir.path_join("pid"), str(OS.get_process_id()))
+	if own:
+		_debug_start.call_deferred()
 	get_tree().node_added.connect(_added)
 	for n in main.find_children("*", "", true, false):
 		_added(n)
@@ -324,6 +330,15 @@ func run(c: Dictionary) -> void:
 		shot(str(c.shot))
 	if c.get("restart", false):
 		restart("asked")
+	if c.has("install"):  # a pack file into this profile (the owner's local media pack: its art set chosen)
+		var r := Packs.install_file(str(c.install))
+		if r.has("error"):
+			event({"t": "error", "text": "install: " + str(r.error)})
+		elif c.has("art") and r.get("pack") is Pack:
+			var base = Packs.base_of(r.pack) if (r.pack as Pack).is_media() else r.pack
+			if base:
+				Packs.set_choice(base, "art", str(c.art))
+			event({"t": "installed", "pack": str(c.install)})
 
 
 ## main.by(args), as a button would (enter_game takes the pack's id).
@@ -551,3 +566,14 @@ func _go_back() -> void:
 		await RenderingServer.frame_post_draw
 	event({"t": "returned", "call": r.get("call", ""), "ms": int((Time.get_unix_time_from_system() - float(r.get("at", 0))) * 1000),
 		"started_ms": _started, "ready_ms": Time.get_ticks_msec()})  # (since this process started: main's _ready, back on the screen)
+
+
+## Its own profile starts as the owner tests in it: animations at 0.5x and, on a fresh start, Classic's debug tools.
+func _debug_start() -> void:
+	Settings.data.anim_speed = 0.5
+	Settings.apply()
+	if _ret.is_empty() and main and main.has_method("show_debug_table"):
+		var p = Packs.all().filter(func(x: Pack): return x.id() == "hs-eras")
+		if not p.is_empty():
+			main.enter_game(p[0])
+			main.show_debug_table()

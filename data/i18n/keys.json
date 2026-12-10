@@ -260,7 +260,7 @@
   "Choosing a hero",
   "Choosing the rules",
   "Classic",
-  "Click a card to add it to the zone marked on the right; click a card there to change or remove it.",
+  "Click a card to add it to the zone marked on the right; click a card there to change it, right-click it to remove it.",
   "Click a card to add it to the zone marked on the right; click a card there to remove it.",
   "Close",
   "Closed",
@@ -1160,5 +1160,6 @@
   "System cursor",
   "List of decks",
   "Player's picture",
-  "Preparing the voice message…"
+  "Preparing the voice message…",
+  "Click: change. Right click: remove."
 ]
