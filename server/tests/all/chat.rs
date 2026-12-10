@@ -202,3 +202,41 @@ async fn the_cleanup_removes_what_is_past_the_keeping_time() {
     let kept: Vec<String> = cm::Entity::find().all(&app.db).await.unwrap().into_iter().map(|m| m.text).collect();
     assert_eq!(kept, ["1 days"]);
 }
+
+/// Emoji (a family joined by ZWJ, a flag, a skin tone, a heart with its variation selector) reach
+/// the other players as they were written, in a tournament chat, its history and private messages;
+/// the 500 limit counts characters (code points), as the client does.
+#[tokio::test]
+async fn emoji_come_through_unchanged() {
+    let (addr, _app) = server().await;
+    let mut a = C::register(addr, "emoji_a").await;
+    let mut b = C::register(addr, "emoji_b").await;
+    for (c, tag) in [(&mut a, "EmojiA"), (&mut b, "EmojiB")] {
+        c.send(json!({"t": "set_tag", "tag": tag})).await;
+        c.want("me").await;
+    }
+    let text = "Привет 😀 👨‍👩‍👧 🇷🇺 👍🏽 ❤️ 🎉";
+    sub(&mut a, "tournaments").await;
+    sub(&mut b, "tournaments").await;
+    say(&mut a, "tournaments", text).await;
+    assert_eq!(chat_push(&mut b).await["msg"]["text"], text);
+    chat_push(&mut a).await;
+    let mut late = C::register(addr, "emoji_c").await;
+    assert_eq!(sub(&mut late, "tournaments").await["list"][0]["text"], text, "the history too");
+    let full = "👍🏽".repeat(250); // 500 code points
+    say(&mut a, "tournaments", &full).await;
+    assert_eq!(chat_push(&mut b).await["msg"]["text"], full.as_str());
+    assert!(a.refused(json!({"t": "chat_send", "channel": "tournaments", "text": format!("{full}😀")})).await.contains("1 to 500"));
+
+    a.send(json!({"t": "friend_add", "tag": "EmojiB"})).await;
+    a.want("friends").await;
+    b.want("friends").await;
+    b.send(json!({"t": "friend_accept", "user": "EmojiA"})).await;
+    b.want("friends").await;
+    a.want("friends").await;
+    a.send(json!({"t": "msg", "to": "EmojiB", "text": text})).await;
+    a.want("msg_sent").await;
+    assert_eq!(b.want("msg").await["text"], text);
+    b.send(json!({"t": "history", "with": "EmojiA"})).await;
+    assert_eq!(b.want("history").await["list"][0]["text"], text);
+}

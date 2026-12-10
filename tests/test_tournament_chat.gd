@@ -61,6 +61,22 @@ func test_subscribes_shows_the_history_and_new_messages() -> void:
 	_free(p)
 
 
+## Emoji (a ZWJ family, a flag, a skin tone, a heart with its variation selector) go and come as
+## they were written: sent, through the wire's JSON (escaped surrogate pairs too), into the line.
+func test_emoji_lines() -> void:
+	const E := "Привет 😀 👨‍👩‍👧 🇷🇺 👍🏽 ❤️"
+	eq(JSON.parse_string("\"\\ud83d\\ude00\""), "😀", "an escaped pair is one emoji")
+	var p := _panel()
+	_history(p, [])
+	var input := p.find_child("ChatInput", true, false) as LineEdit
+	input.text = E
+	input.text_submitted.emit(input.text)
+	eq((p.link as FakeLink).of("chat_send")[0].text, E, "sent whole")
+	p.link.dispatch(JSON.parse_string(JSON.stringify({"t": "chat_msg", "channel": "tournaments", "msg": msg(1, "bob", E)})))
+	check(_line(p, 1).ends_with("  " + E), "the line: " + _line(p, 1))
+	_free(p)
+
+
 func test_send_waits_for_the_push() -> void:
 	var p := _panel()
 	_history(p, [])

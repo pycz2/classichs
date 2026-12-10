@@ -97,6 +97,17 @@ func test_pack_fonts_show_every_language() -> void:
 	Packs.set_active(_pack(Packs.CLASSIC))
 
 
+## Players' emoji (chats, private messages): every interface font, a pack's too, ends in the bundled
+## colour emoji font; the web build has no system fonts to fall back on (they were boxes there).
+func test_every_interface_font_shows_emoji() -> void:
+	for id in [Packs.CLASSIC, "neon"]:
+		Packs.set_active(_pack(id))
+		for f: Font in [Fonts.ui(), Fonts.ui(800), Fonts.card(), Fonts.title()]:
+			for ch in "😀👍🏽❤️👨‍👩‍👧🇷🇺🎉":
+				check(f.has_char(ch.unicode_at(0)), "%s: %s has U+%X" % [id, f, ch.unicode_at(0)])
+	Packs.set_active(_pack(Packs.CLASSIC))
+
+
 func test_a_title_the_pack_font_cannot_show_is_in_capitals() -> void:
 	Packs.set_active(_pack(Packs.CLASSIC))
 	var t := TitleLogo.new()

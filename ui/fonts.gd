@@ -35,9 +35,18 @@ static func _pack_font(kind: String, p: Pack = null) -> Font:
 			f = FontFile.new()
 			f.data = bytes
 			# letters the pack's font lacks (say, Cyrillic) come from the client's
-			f.fallbacks = [load("res://fonts/Alegreya.ttf")]
+			f.fallbacks = [alegreya()]
 		_pack_fonts[key] = f
 	return _pack_fonts[key]
+
+
+## The client's Alegreya; what it lacks, emoji above all, comes from Twemoji (fonts/TwemojiMozilla.ttf,
+## colour, CC-BY 4.0): the web build has no system fonts to fall back on (players' emoji were boxes there).
+static func alegreya() -> FontFile:
+	var f: FontFile = load("res://fonts/Alegreya.ttf")
+	if f.fallbacks.is_empty():
+		f.fallbacks = [load("res://fonts/TwemojiMozilla.ttf")]
+	return f
 
 
 ## Whether the styling pack's own title font has every letter of `text` (without the client's
@@ -64,7 +73,7 @@ static func ui(weight := 600) -> Font:
 ## The font of card texts: always Alegreya (the card layout is measured with it).
 static func card(weight := 600) -> Font:
 	var f := FontVariation.new()
-	f.base_font = load("res://fonts/Alegreya.ttf")
+	f.base_font = alegreya()
 	f.variation_opentype = {_tag("wght"): weight}
 	f.opentype_features = {_tag("lnum"): 1}
 	return f
