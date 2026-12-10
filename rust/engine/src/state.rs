@@ -467,44 +467,8 @@ impl Game {
     pub fn resolve(&mut self) {
         self.end_by_script_error();
         let mut steps = 0;
-        let trap = self.n().trap;
         while !self.game_over {
-            while !self.queue.is_empty() && !self.game_over {
-                steps += 1;
-                if steps > self.rs.queue_steps {
-                    self.queue.clear();
-                    break;
-                }
-                let q = self.queue.pop_front().unwrap();
-                let zone = self.e(q.me).zone;
-                if q.needs_in_play && !(zone == "PLAY" || zone == trap) {
-                    continue;
-                }
-                if matches!(q.f, Trigger::Hand(_)) && zone != "HAND" {
-                    continue;
-                }
-                let me = q.me;
-                self.from(me, |g| match q.f {
-                    Trigger::On(f) | Trigger::Hand(f) => g.fx_on(f, me, q.ev.unwrap()),
-                    Trigger::Trap(s) => {
-                        let ev = q.ev.unwrap();
-                        if g.trap_ready(me) && s.cond.is_none_or(|c| g.fx_cond(c, me, ev)) && !g.game_over {
-                            // DOUBLE_TRAP (on the champion as it triggers, an aura tag: Commander Rhyssa): the effect
-                            // runs twice (two sources: still twice, as Brann's DOUBLE_ON_PLAY)
-                            let more = g.n().double_trap.is_some_and(|k| g.e(g.hero(g.ctrl(me))).has(k)) as usize;
-                            g.reveal(me);
-                            for i in 0..=more {
-                                if i > 0 && g.game_over {
-                                    break;
-                                }
-                                g.fx_on(s.effect, me, ev);
-                            }
-                        }
-                    }
-                    Trigger::OnDeath(f) => g.fx_me(f, me),
-                });
-                self.end_by_script_error();
-            }
+            self.run_queue(&mut steps);
             let pure = self.auras();
             let over = self.game_over;
             if !self.death_phase() {
@@ -516,6 +480,49 @@ impl Game {
             }
         }
         self.update_auras();
+    }
+
+    /// Runs the queued triggers (and what they queue) without a death phase: the dead stay on the board until one
+    /// (`g.resolve(false)`: one effect's hits, each hit's triggers before the next, its deaths after all of them);
+    /// steps: the triggers run so far (at most `queue_steps`).
+    pub(crate) fn run_queue(&mut self, steps: &mut usize) {
+        let trap = self.n().trap;
+        while !self.queue.is_empty() && !self.game_over {
+            *steps += 1;
+            if *steps > self.rs.queue_steps {
+                self.queue.clear();
+                break;
+            }
+            let q = self.queue.pop_front().unwrap();
+            let zone = self.e(q.me).zone;
+            if q.needs_in_play && !(zone == "PLAY" || zone == trap) {
+                continue;
+            }
+            if matches!(q.f, Trigger::Hand(_)) && zone != "HAND" {
+                continue;
+            }
+            let me = q.me;
+            self.from(me, |g| match q.f {
+                Trigger::On(f) | Trigger::Hand(f) => g.fx_on(f, me, q.ev.unwrap()),
+                Trigger::Trap(s) => {
+                    let ev = q.ev.unwrap();
+                    if g.trap_ready(me) && s.cond.is_none_or(|c| g.fx_cond(c, me, ev)) && !g.game_over {
+                        // DOUBLE_TRAP (on the champion as it triggers, an aura tag: Commander Rhyssa): the effect
+                        // runs twice (two sources: still twice, as Brann's DOUBLE_ON_PLAY)
+                        let more = g.n().double_trap.is_some_and(|k| g.e(g.hero(g.ctrl(me))).has(k)) as usize;
+                        g.reveal(me);
+                        for i in 0..=more {
+                            if i > 0 && g.game_over {
+                                break;
+                            }
+                            g.fx_on(s.effect, me, ev);
+                        }
+                    }
+                }
+                Trigger::OnDeath(f) => g.fx_me(f, me),
+            });
+            self.end_by_script_error();
+        }
     }
 
     /// Removes the dead (minions, weapons) and queues their death hooks and `death` events, without running
@@ -796,11 +803,7 @@ impl Game {
         if !self.alive_in_play(t) || amount <= 0 {
             return 0;
         }
-        // HEAL_DOUBLE (an aura count on the source's champion: Crystalsmith Kangor): every heal doubled, once per count
-        let amount = match self.n().heal_double.filter(|_| src != NONE) {
-            Some(k) => amount << vint(self.e(self.hero(self.ctrl(src))).aura.tags.get(k)).clamp(0, 10),
-            None => amount,
-        };
+        let amount = self.heal_doubled(src, amount);
         if src != NONE && self.e(self.hero(self.ctrl(src))).has(self.n().heal_is_damage) {
             return self.damage(src, t, amount);
         }
@@ -1338,6 +1341,15 @@ impl Game {
 
     pub fn heal_amt(&self, me: Id, n: i64) -> i64 {
         n * self.power_multiplier(me)
+    }
+
+    /// HEAL_DOUBLE (an aura count on src's champion: Crystalsmith Kangor): src's heals doubled, once per count (when
+    /// they land, and in its card's text).
+    pub fn heal_doubled(&self, src: Id, amount: i64) -> i64 {
+        match self.n().heal_double.filter(|_| src != NONE) {
+            Some(k) => amount << vint(self.e(self.hero(self.ctrl(src))).aura.tags.get(k)).clamp(0, 10),
+            None => amount,
+        }
     }
 
     /// Replaces p's hero with a fresh hero entity (full health, no armor or Frozen).

@@ -220,13 +220,13 @@ cards.BRM_007 = {
 }
 
 -- Dark Iron Skulker: 2 damage to each undamaged enemy minion; in 2015 one after another, each hit's triggers
--- resolving before the next (patch 5.0.0.12574 made it one area hit).
+-- resolving before the next, the dead dying after all the hits (patch 5.0.0.12574 made it one area hit).
 cards.BRM_008 = {
   battlecry = function(g, me)
     for _, m in ipairs(g.minions(g.enemy(me))) do
       if g.zone(m) == "PLAY" and g.health(m) > 0 and g.dmg(m) == 0 then
         g.damage(me, m, 2)
-        g.resolve()
+        g.resolve(false)
       end
     end
   end,

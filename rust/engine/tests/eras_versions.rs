@@ -100,5 +100,34 @@ fn plays(vid: &str) -> Vec<String> {
     if n < 300 {
         bad.push(format!("version {vid}: only {n} plays"));
     }
+    bad.extend(golems(vid));
+    bad
+}
+
+/// One effect deals all its damage, then one death phase (0.79 item 11): a Harvest Golem killed by Swipe, Consecration,
+/// Flamestrike, Hellfire or Explosive Trap leaves a Damaged Golem the rest of that damage never hits (checked in every
+/// version with the every-card run: one pack build).
+fn golems(vid: &str) -> Vec<String> {
+    let mut bad = vec![];
+    // Swipe on the Golem; the area spells with the Golem hurt to 1 (2/1) between two Wisps
+    for (spell, hero, aim) in [("VAN_CS2_012", "HERO_06", true), ("VAN_CS2_093", "HERO_04", false), ("VAN_CS2_032", "HERO_08", false),
+        ("VAN_CS2_062", "HERO_07", false)] {
+        let golem = if aim { json!("VAN_EX1_556") } else { json!({"card": "VAN_EX1_556", "damage": 2}) };
+        let mut t = game(vid, json!({"hero": hero, "hand": [spell], "board": [YETI, YETI]}), json!({"board": [WISP, golem, WISP]})).unwrap();
+        let target = if aim { t.on_board(1, "VAN_EX1_556") } else { NONE };
+        t.play(spell, target);
+        if t.cards(1) != ["VAN_skele21"] {
+            bad.push(format!("version {vid}: {spell}: enemy board {:?}", t.cards(1)));
+        }
+    }
+    // Explosive Trap: the Golem (2/1) attacks the trapping hero
+    let mut t = game(vid, json!({"hero": "HERO_05", "hand": ["VAN_EX1_610"]}),
+        json!({"board": [WISP, {"card": "VAN_EX1_556", "damage": 2}, WISP]})).unwrap();
+    t.play("VAN_EX1_610", NONE).end_turn();
+    let (g, h) = (t.on_board(1, "VAN_EX1_556"), t.hero(0));
+    t.attack(g, h);
+    if t.cards(1) != ["VAN_skele21"] {
+        bad.push(format!("version {vid}: Explosive Trap: enemy board {:?}", t.cards(1)));
+    }
     bad
 }

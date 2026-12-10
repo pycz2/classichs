@@ -1445,9 +1445,13 @@ fn a_force_attack(g: &mut Game, a: Args) -> R {
     }
     none()
 }
-fn a_resolve(g: &mut Game, _a: Args) -> R {
+fn a_resolve(g: &mut Game, a: Args) -> R {
     live(g)?;
-    g.resolve();
+    if matches!(a.get(0), L::Bool(false)) {
+        g.run_queue(&mut 0);
+    } else {
+        g.resolve();
+    }
     none()
 }
 fn a_remove_dead(g: &mut Game, _a: Args) -> R {
