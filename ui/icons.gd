@@ -261,7 +261,8 @@ static func _fill(img: Image, pts: PackedVector2Array, col: Color) -> void:
 static func paint(ci: CanvasItem, kind: String, rect: Rect2) -> void:
 	if kind in CLASSES or kind.begins_with("set:") or Decks.hero(kind) == "":
 		var side := minf(rect.size.x, rect.size.y)
-		ci.draw_texture_rect(texture(kind, maxi(8, ceili(side))), Rect2(rect.get_center() - Vector2(side, side) / 2.0, Vector2(side, side)), false)
+		var at := maxi(8, ceili(side)) if side <= 32 else 8 * ceili(side / 8.0)  # (a growing star: a texture per 8 px)
+		ci.draw_texture_rect(texture(kind, at), Rect2(rect.get_center() - Vector2(side, side) / 2.0, Vector2(side, side)), false)
 		return
 	var side := minf(rect.size.x, rect.size.y)  # a pack's own class: its champion in a gold ring
 	var c := rect.get_center()
