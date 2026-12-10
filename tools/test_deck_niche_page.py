@@ -33,7 +33,16 @@ class DeckNichePageTest(unittest.TestCase):
                           "Ниша и отверстие", "Тень и свет", "Подсказка"])
 
     def test_the_presets_know_their_keys(self):
-        for name, preset in P.data({})["presets"].items():
+        values = json.loads(P.VALUES.read_text(encoding="utf-8"))
+        d = P.data(values)
+        self.assertEqual(sorted(d["presets"]), ["Как в оригинале", "Как сейчас в игре"])
+        self.assertEqual(d["presets"]["Как сейчас в игре"], values, "the game's values as they are")
+        self.assertEqual(d["game"], values)
+        for s in ("own", "opp"):
+            self.assertEqual(sorted(d["values"][s]), sorted(values[s]), "the page starts from a full set")
+            self.assertEqual({k: d["values"][s][k] for k in P.ORIGINAL[s]}, P.ORIGINAL[s], "fitted to the original")
+            self.assertEqual(d["values"][s]["hint_delay"], values[s]["hint_delay"], "what was not fitted: the game's")
+        for name, preset in d["presets"].items():
             self.assertEqual(sorted(preset), ["opp", "own"], name)
             for side in preset.values():
                 self.assertEqual(set(side) - set(P.keys()), set(), name)
@@ -51,6 +60,9 @@ class DeckNichePageTest(unittest.TestCase):
             self.assertIn("Как в оригинале", page)
             self.assertIn("показать ориентацию рубашки", page)
             self.assertIn("Скопировать с моей колоды", page)
+            self.assertIn("Как сейчас в игре", page)
+            self.assertIn("Загрузить картинку…", page)
+            self.assertIn("deck_back", page, "the backs picked go to the demo")
             self.assertIn("python3 tools/pages.py serve", page, "the hint when the server is down")
             self.assertIn("deck-niche/demo/index.html", page)
             reg = json.loads((Path(tmp) / "pages.json").read_text(encoding="utf-8"))

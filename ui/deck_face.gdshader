@@ -3,7 +3,8 @@ shader_type canvas_item;
 // whole face in true perspective: each pixel goes back to the card through the face's homography (inv), so nothing
 // is skewed. The picture turned (turn: its up at the card's top, right, bottom, left) and mirrored (flip) as
 // data/deck_pile.json says; lit by the lamp (the vertex colour), a faint glint across it (as a card's: Tactile), a
-// little darker towards the card's bottom.
+// little darker towards the card's bottom. Rounded corners (radius, px of the card; card_px its size): the face is
+// drawn as the rounded outline (DeckPile.rim) and its edge fades over a pixel (antialiased) along the rounded rect.
 
 uniform sampler2D back : filter_linear, repeat_disable;
 uniform mat3 inv;  // the node's px -> the card's face (0..1: u right, v down)
@@ -12,6 +13,8 @@ uniform bool flip = false;
 uniform float place = 0.62;  // where the glint lies (0 right, 1 left)
 uniform float gloss = 0.1;
 uniform float shade = 0.08;
+uniform vec2 card_px = vec2(72.0, 104.0);
+uniform float radius = 0.0;
 
 varying vec2 lp;
 
@@ -27,6 +30,13 @@ void fragment() {
 		b.x = 1.0 - b.x;
 	}
 	vec4 c = texture(back, b);
+	if (radius > 0.0) {  // (inside the rounded rect: 1; over its edge to 0 within a pixel)
+		vec2 p = (h.xy / h.z) * card_px;
+		float r = min(radius, min(card_px.x, card_px.y) * 0.5);
+		vec2 q = abs(p - card_px * 0.5) - (card_px * 0.5 - r);
+		float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+		c.a *= clamp(0.5 - d / max(length(fwidth(p)), 1e-4), 0.0, 1.0);
+	}
 	float face = 1.04 - shade * uv.y;
 	float diag = uv.x * 0.75 + uv.y * 0.55;
 	float at = 1.65 - place * 1.4;

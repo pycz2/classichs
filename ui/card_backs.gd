@@ -15,6 +15,9 @@ const PICTURES := {"hearth": preload("res://ui/backs/hearth.webp"), "runes": pre
 	"forge": preload("res://ui/backs/forge.webp"), "tide": preload("res://ui/backs/tide.webp")}
 
 
+## Pictures given at run time, by name (the deck niches page's own backs: "upload:own", from a file's bytes:
+## set_picture()); drawn as they are, over the whole card (a picture brings its own frame).
+static var extra := {}
 static var _pack_tex: Texture2D
 static var _pack_tex_of: Pack
 static var _eras_of: Pack
@@ -40,6 +43,28 @@ static func _era_pictures(p: Pack) -> Dictionary:
 		if v is Dictionary and str(v.get("id", "")) == own:
 			break
 	return _eras
+
+
+## A picture file's bytes (png, jpg or webp) as the back `name` (extra); false when they are none of these.
+static func set_picture(name: String, bytes: PackedByteArray) -> bool:
+	var img := Image.new()
+	var head := bytes.slice(0, 12)
+	var err := FAILED
+	if head.slice(0, 4) == PackedByteArray([0x89, 0x50, 0x4E, 0x47]):
+		err = img.load_png_from_buffer(bytes)
+	elif head.slice(0, 2) == PackedByteArray([0xFF, 0xD8]):
+		err = img.load_jpg_from_buffer(bytes)
+	elif head.slice(8, 12).get_string_from_ascii() == "WEBP":
+		err = img.load_webp_from_buffer(bytes)
+	if err != OK:
+		return false
+	extra[name] = ImageTexture.create_from_image(img)
+	return true
+
+
+## Every back this client can show now: the drawn and painted ones, the active versions' expansions', the pack's own.
+static func all() -> Array:
+	return NAMES + era_backs() + (["pack"] if pack_texture() else [])
 
 
 ## A back's name for the settings; an expansion's is the set its era brought, as the pack names it.
@@ -79,6 +104,9 @@ static func pack_texture() -> Texture2D:
 static func draw(ci: CanvasItem, r: Rect2, back := "") -> void:
 	if back == "":
 		back = current()
+	if extra.has(back):
+		ci.draw_texture_rect(extra[back], r, false)
+		return
 	var k := r.size.x / 72.0  # the designs are made for a 72 px wide card
 	var c := r.get_center()
 	var pic: Texture2D = pack_texture() if back == "pack" else PICTURES.get(back, _era_pictures(Packs.active()).get(back))

@@ -122,6 +122,31 @@ func test_the_back_covers_the_whole_face() -> void:
 		p.free()
 
 
+## card_radius rounds the cards' corners in perspective: the back's corner pixel outside the radius is not drawn (a
+## point within it is), the cards' edges follow the rounded outline (no sharp corner pokes out past the back), the
+## shader takes the radius (its antialiased edge); 0 draws the sharp card as before.
+func test_the_cards_corners_round() -> void:
+	var sharp := _pile({"yaw": 20, "pitch": -10, "card_radius": 0})
+	eq(sharp.rim().size(), 4, "sharp: just the four corners")
+	var p := _pile({"yaw": 20, "pitch": -10, "card_radius": 12})
+	eq(p.rim().size(), 20, "rounded: five points a corner")
+	var faces := Array(p.face["in"])
+	check(faces.size() >= 20, "the back drawn as the rounded outline: %d points" % faces.size())
+	var corner := p.on_back(Vector2(1.0, 1.0) / p.card)  # 1 px in from the top left corner, outside the radius
+	var inside := p.on_back(Vector2(12.0, 12.0) / p.card)
+	check(not Geometry2D.is_point_in_polygon(corner, p.face["in"]), "the corner pixel outside the radius: not drawn")
+	check(Geometry2D.is_point_in_polygon(inside, p.face["in"]), "within it: drawn")
+	check(Geometry2D.is_point_in_polygon(corner, sharp.face["in"]), "a sharp card draws its corner")
+	var tip := p.quad[1]  # the sharp top right corner: the strip of a turned deck starts there when it is sharp
+	for o in p.ops["in"]:
+		for q in (Array(o[1]) if o[0] == "poly" else [o[1], o[2]]):
+			check(q.distance_to(tip) > 2.0, "no edge reaches the sharp corner: %s" % q)
+	eq(p._mat.get_shader_parameter("radius"), 12.0, "the shader rounds its face")
+	eq(p._mat.get_shader_parameter("card_px"), p.card, "in the card's px")
+	sharp.free()
+	p.free()
+
+
 ## What is behind the frame's face is drawn in the layer clipped to the opening; what stands out before it is drawn
 ## over the frame; a deck turned half out of its niche has both.
 func test_the_frame_hides_what_is_outside_the_opening() -> void:

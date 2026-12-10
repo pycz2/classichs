@@ -26,6 +26,7 @@ const DEFAULTS := {
 	"at": [33, 62],  # the back's centre in the box
 	"depth": 12.25,  # ...this far behind the frame's face
 	"card": [72, 104],  # a card: its width and height
+	"card_radius": 0,  # its corners rounded (px of the card; 0: sharp)
 	"focal": 230,  # the eye's distance: smaller, a stronger perspective
 	"eye": [142, 0],  # the vanishing point, from the back's centre: right, it shows the right side
 	"yaw": -6.3,  # turned round the upright axis: + the right edge goes away
@@ -60,7 +61,7 @@ const DEFAULTS := {
 	"shadow_alpha": 0.09,  # the deck's shadow on the niche's back wall: layers this dark...
 	"shadow_layers": 4,
 	"shadow_step": 2.5,  # ...each this much wider (its soft edge)
-	"hint_delay": 0.5,  # seconds of hover before the numbers show
+	"hint_delay": 0.2,  # seconds of hover before the numbers show
 	"hint_hold": 0.0,  # seconds they stay (0: while hovered)
 }
 ## The opponent's deck's values over DEFAULTS (its place: above End Turn).
@@ -227,6 +228,8 @@ func _apply() -> void:
 	_mat.set_shader_parameter("place", float(v.glint))
 	_mat.set_shader_parameter("gloss", float(v.gloss) if Tactile.fx() else 0.0)  # (no glint with reduced effects)
 	_mat.set_shader_parameter("shade", float(v.bottom_shade))
+	_mat.set_shader_parameter("card_px", card)
+	_mat.set_shader_parameter("radius", float(v.card_radius))
 	_paint_back()
 	_redraw()
 
@@ -349,24 +352,29 @@ func _build() -> void:
 	_mat.set_shader_parameter("inv", inv)
 	if t <= 0.0:
 		return
-	var f := [corner(-hw, -hh, t), corner(hw, -hh, t), corner(hw, hh, t), corner(-hw, hh, t)]
+	var o := Array(rim())
+	var front := o.map(func(q: Vector2) -> Vector3: return corner(q.x, q.y, 0))
+	var f := o.map(func(q: Vector2) -> Vector3: return corner(q.x, q.y, t))
 	var n_back := _rot * Vector3.FORWARD
 	shade_back = lit(n_back)
 	if facing(n_back, c[0]):
-		var parts := _cut(c)
+		var parts := _cut(front)
 		face.out = PackedVector2Array(parts[0].map(project))
 		face["in"] = PackedVector2Array(parts[1].map(project))
 	if facing(-n_back, f[0]):  # (the last card's face, turned to the wall: seen only from behind)
 		_poly(f, col("strip") * Color(lit(-n_back), lit(-n_back), lit(-n_back)))
 	var layers := maxi(1, ceili(count / maxf(1.0, float(v.edge_cards))))
-	for i in 4:  # the cards' edges: top, right, bottom, left
-		var a0: Vector3 = c[i]
-		var b0: Vector3 = c[(i + 1) % 4]
-		var n: Vector3 = _rot * [Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(-1, 0, 0)][i]
+	for i in o.size():  # the cards' edges: top, right, bottom, left (and the rounded corners' parts between)
+		var d: Vector2 = o[(i + 1) % o.size()] - o[i]
+		if d.length() < 0.001:
+			continue
+		var a0: Vector3 = front[i]
+		var b0: Vector3 = front[(i + 1) % o.size()]
+		var n: Vector3 = _rot * Vector3(d.y, -d.x, 0).normalized()
 		if not facing(n, a0):
 			continue
 		var a1: Vector3 = f[i]
-		var b1: Vector3 = f[(i + 1) % 4]
+		var b1: Vector3 = f[(i + 1) % o.size()]
 		var s := lit(n)
 		var k := Color(s, s, s)
 		_poly([a0, b0, b1, a1], col("strip") * k)
@@ -374,6 +382,12 @@ func _build() -> void:
 		for j in layers:
 			var at_j := (j + 0.5) / layers
 			_line(a0.lerp(a1, at_j), b0.lerp(b1, at_j), (col("edge_light") if j % 2 == 0 else col("edge_dark")) * k, w)
+
+
+## The card's outline in its own plane (from the back's centre), clockwise from its top left: its corners rounded
+## by `card_radius` (5 points a corner; just the 4 corners when sharp).
+func rim() -> PackedVector2Array:
+	return outline(Rect2(-card / 2.0, card), float(v.card_radius))
 
 
 ## cut(), or all of it behind the frame's face when no part may stand out (`pop_out` off).
