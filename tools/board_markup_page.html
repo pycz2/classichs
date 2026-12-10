@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Разметка стола</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fffdf8;--ink:#2b2a27;--mute:#6f6a60;--line:#ddd6c8;--accent:#8a6a2e}
+@media (prefers-color-scheme: dark){:root{--bg:#1c1b19;--card:#262421;--ink:#ece7dc;--mute:#a39c8e;--line:#3d3a34;--accent:#d2ad62}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;padding:10px 16px 30px;max-width:1800px;margin:0 auto}
+h1{font-size:18px;margin:0;font-weight:600}
+h2{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin:0 0 6px;font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+button,.file{font:inherit;font-size:13px;padding:4px 11px;border-radius:14px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+button.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+.file input{display:none}
+.sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.note{font-size:12px;color:var(--mute)}
+.view{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#111;max-height:calc(100vh - 150px)}
+.stage{position:relative;margin:0 auto}
+.stage img{position:absolute;left:0;top:0;width:100%;height:100%;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.stage svg{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none}
+svg.draw .shape{pointer-events:none}
+svg.draw{cursor:crosshair}
+.shape{cursor:move}
+.hd{cursor:pointer}
+.side{min-width:0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:6px;margin:5px 0;flex-wrap:wrap}
+.row>label:first-child{width:86px;font-size:13px}
+input[type=range]{flex:1;min-width:90px;accent-color:var(--accent)}
+input[type=text],input[type=number],select{font:inherit;font-size:13px;padding:2px 6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:inherit}
+input[type=text]{flex:1;min-width:0}
+input[type=number]{width:64px}
+input[type=color]{width:40px;height:24px;padding:0;border:1px solid var(--line);border-radius:4px;background:none}
+.sw{width:20px;height:20px;border-radius:4px;border:1px solid var(--line);padding:0;cursor:pointer}
+.layers{max-height:40vh;overflow:auto}
+.ly{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:6px;cursor:pointer;font-size:13px}
+.ly:hover{background:var(--bg)}
+.ly.sel{outline:1px solid var(--accent)}
+.ly .c{width:12px;height:12px;border-radius:3px;flex:none}
+.ly .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ly button{padding:0 6px;font-size:11px;border-radius:8px}
+.coords{font:12px ui-monospace,Menlo,monospace;color:var(--mute);min-width:150px}
+.help{font-size:12px;color:var(--mute);margin:6px 0 0}
+.help b{color:var(--ink);font-weight:600}
+@media (max-width:1000px){.wrap{grid-template-columns:1fr}}
+</style>
+</head><body>
+<div class="wrap">
+ <section>
+  <div class="bar"><h1>Разметка стола</h1><span class="note" id="meta"></span></div>
+  <div class="bar" id="tools">
+   <button data-t="select" title="V">Выбор</button>
+   <button data-t="rect" title="R">Прямоугольник</button>
+   <button data-t="poly" title="P">Многоугольник</button>
+   <button data-t="curve" title="B">Кривая</button>
+   <span class="sep"></span>
+   <button id="undo" title="Cmd/Ctrl+Z">Отменить</button>
+   <button id="redo" title="Shift+Cmd/Ctrl+Z">Вернуть</button>
+   <button id="del" title="Delete">Удалить</button>
+   <button id="dup" title="Cmd/Ctrl+D">Копия</button>
+   <span class="sep"></span>
+   <span class="note">Масштаб:</span><button data-z="1">1×</button><button data-z="1.5">1,5×</button><button data-z="2">2×</button><button data-z="0">По ширине</button>
+   <span class="coords" id="xy">x —, y —</span>
+  </div>
+  <div class="view" id="view"><div class="stage" id="stage">
+   <img id="board" alt="">
+   <img id="ref" alt="">
+   <svg id="svg" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg"><g id="shapes"></g><g id="ui"></g></svg>
+  </div></div>
+  <p class="help" id="help"></p>
+ </section>
+ <aside class="side">
+  <div class="box"><h2>Скриншот поверх</h2>
+   <div class="row"><label><input type="checkbox" id="refOn" checked> показать</label>
+    <select id="refPick"></select></div>
+   <div class="row"><label for="refOp">Прозрачность</label><input type="range" id="refOp" min="0" max="100" value="50"><span id="refOpN" class="note">50 %</span></div>
+   <div class="row"><label><input type="checkbox" id="boardOn" checked> пустой стол</label></div>
+  </div>
+  <div class="box"><h2 id="styleHd">Новая фигура</h2>
+   <div class="row"><label>Заливка</label><input type="color" id="fill"><span id="presets"></span></div>
+   <div class="row"><label for="op">Непрозрачность</label><input type="range" id="op" min="0" max="100"><span id="opN" class="note"></span></div>
+   <div class="row"><label>Обводка</label><label><input type="checkbox" id="stroke"> есть</label>
+    <input type="number" id="sw" min="1" max="20" step="1" title="Толщина, px"><span class="note">px</span></div>
+   <div class="row"><label for="label">Подпись</label><input type="text" id="label" placeholder="необязательно"></div>
+   <div class="row" id="geo"></div>
+  </div>
+  <div class="box"><h2>Слои <span class="note">(верхний — над всеми)</span></h2><div class="layers" id="layers"></div></div>
+  <div class="box"><h2>Выгрузка</h2>
+   <div class="row"><button id="pngBoard">PNG на пустом столе</button><button id="pngAlone">PNG только разметка</button></div>
+   <div class="row"><label><input type="checkbox" id="labelsOut" checked> подписи на картинке</label></div>
+   <div class="row"><button id="jsonOut">JSON</button><label class="file">Загрузить JSON…<input type="file" id="jsonIn" accept=".json,application/json"></label>
+    <button id="clear">Очистить всё</button></div>
+   <p class="note" id="saved"></p>
+  </div>
+ </aside>
+</div>
+<script>
+const DATA = /*DATA*/null;
+const W = 1280, H = 720, KEY = "classichs-board-markup";
+const PRESETS = ["#e03131", "#f08c00", "#ffd43b", "#2f9e44", "#1c7ed6", "#7048e8", "#ffffff", "#000000"];
+const NAMES = {rect: "Прямоугольник", poly: "Многоугольник", curve: "Кривая"};
+const $ = id => document.getElementById(id);
+const svg = $("svg"), gShapes = $("shapes"), gUi = $("ui");
+const NS = "http://www.w3.org/2000/svg";
+
+let shapes = [], sel = null, tool = "select", zoom = 0, nextId = 1;
+let style = {fill: "#1c7ed6", opacity: 0.35, stroke: true, strokeWidth: 2};
+let past = [], future = [];
+let draft = null;  // a polygon or a curve being drawn: {type, points|nodes}
+let drag = null;   // {kind, ...}
+let hover = null;  // the cursor in board coordinates
+
+// --- pictures ---------------------------------------------------------------------------------
+$("meta").textContent = `${DATA.title} · ${W}×${H}`;
+$("board").src = DATA.board;
+if (DATA.board2x) $("board").srcset = `${DATA.board} 1x, ${DATA.board2x} 2x`;
+for (const r of DATA.refs) $("refPick").append(new Option(r.title, r.id));
+function showRef() {
+  const r = DATA.refs.find(x => x.id === $("refPick").value) || DATA.refs[0];
+  $("ref").src = r.src;
+  $("ref").srcset = r.src2x ? `${r.src} 1x, ${r.src2x} 2x` : "";
+  $("ref").style.display = $("refOn").checked ? "" : "none";
+  $("ref").style.opacity = $("refOp").value / 100;
+  $("refOpN").textContent = $("refOp").value + " %";
+  $("board").style.display = $("boardOn").checked ? "" : "none";
+  saveView();
+}
+for (const id of ["refOn", "refPick", "refOp", "boardOn"]) $(id).addEventListener("input", showRef);
+
+// --- zoom -------------------------------------------------------------------------------------
+function applyZoom() {
+  const s = zoom || Math.max(0.2, ($("view").clientWidth - 2) / W);
+  $("stage").style.width = W * s + "px";
+  $("stage").style.height = H * s + "px";
+  for (const b of document.querySelectorAll("[data-z]")) b.classList.toggle("on", +b.dataset.z === zoom);
+  render();
+}
+for (const b of document.querySelectorAll("[data-z]")) b.onclick = () => { zoom = +b.dataset.z; applyZoom(); saveView(); };
+addEventListener("resize", () => { if (!zoom) applyZoom(); });
+const px = () => $("stage").clientWidth / W;  // screen px per board px
+
+// --- the model --------------------------------------------------------------------------------
+const clone = o => JSON.parse(JSON.stringify(o));
+const R = v => Math.round(v);
+function commit() {  // before a change: the state goes on the undo stack
+  past.push(JSON.stringify(shapes));
+  if (past.length > 200) past.shift();
+  future = [];
+}
+function changed() { render(); save(); }
+function undo() {
+  if (!past.length) return;
+  future.push(JSON.stringify(shapes));
+  shapes = JSON.parse(past.pop());
+  if (!shapes.some(s => s.id === sel)) sel = null;
+  changed();
+}
+function redo() {
+  if (!future.length) return;
+  past.push(JSON.stringify(shapes));
+  shapes = JSON.parse(future.pop());
+  if (!shapes.some(s => s.id === sel)) sel = null;
+  changed();
+}
+const cur = () => shapes.find(s => s.id === sel);
+function add(s) {
+  commit();
+  s.id = nextId++;
+  Object.assign(s, {fill: style.fill, opacity: style.opacity, stroke: style.stroke, strokeWidth: style.strokeWidth,
+    label: "", visible: true});
+  shapes.push(s);
+  sel = s.id;
+  setTool("select");
+  changed();
+}
+
+function pathD(s) {
+  if (s.type === "rect") return "";
+  if (s.type === "poly") return "M" + s.points.map(p => p.join(" ")).join(" L") + (s.closed ? " Z" : "");
+  const n = s.nodes;
+  let d = `M${n[0].x} ${n[0].y}`;
+  const seg = (a, b) => ` C${a.x + a.out[0]} ${a.y + a.out[1]} ${b.x + b.in[0]} ${b.y + b.in[1]} ${b.x} ${b.y}`;
+  for (let i = 1; i < n.length; i++) d += seg(n[i - 1], n[i]);
+  if (s.closed && n.length > 2) d += seg(n[n.length - 1], n[0]) + " Z";
+  return d;
+}
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.append(e);
+  return e;
+}
+function shapeEl(s, parent) {
+  const filled = s.type === "rect" || s.closed;
+  const a = {fill: filled ? s.fill : "none", "fill-opacity": s.opacity, class: "shape", "data-id": s.id};
+  if (s.stroke || !filled) Object.assign(a, {stroke: s.fill, "stroke-width": s.strokeWidth || 2, "stroke-linejoin": "round"});
+  if (!s.stroke && !filled) a["stroke-opacity"] = Math.max(s.opacity, 0.6);  // (an open curve without its line: still seen)
+  return s.type === "rect" ? el("rect", Object.assign(a, {x: s.x, y: s.y, width: s.w, height: s.h}), parent)
+    : el("path", Object.assign(a, {d: pathD(s)}), parent);
+}
+function bbox(s) {
+  if (s.type === "rect") return {x: s.x, y: s.y, w: s.w, h: s.h};
+  const pts = s.type === "poly" ? s.points : s.nodes.map(n => [n.x, n.y]);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return {x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y};
+}
+function labelEl(s, parent, k) {
+  if (!s.label) return;
+  const b = bbox(s);
+  const t = el("text", {x: b.x + b.w / 2, y: b.y + b.h / 2, "text-anchor": "middle", "dominant-baseline": "central",
+    "font-size": 14 * k, "font-family": "-apple-system, Segoe UI, Roboto, sans-serif", "font-weight": 600, fill: "#fff",
+    stroke: "#000", "stroke-width": 3 * k, "paint-order": "stroke", "pointer-events": "none"}, parent);
+  t.textContent = s.label;
+}
+
+// --- drawing ----------------------------------------------------------------------------------
+function render() {
+  gShapes.replaceChildren();
+  for (const s of shapes) if (s.visible) shapeEl(s, gShapes);
+  for (const s of shapes) if (s.visible) labelEl(s, gShapes, 1);
+  gUi.replaceChildren();
+  const k = 1 / px(), r = 5 * k;
+  const handle = (x, y, kind, i, sq) => sq
+    ? el("rect", {x: x - r, y: y - r, width: 2 * r, height: 2 * r, fill: "#fff", stroke: "#1c7ed6", "stroke-width": 1.5 * k, class: "hd", "data-h": kind, "data-i": i}, gUi)
+    : el("circle", {cx: x, cy: y, r, fill: "#fff", stroke: "#1c7ed6", "stroke-width": 1.5 * k, class: "hd", "data-h": kind, "data-i": i}, gUi);
+  const s = cur();
+  if (s && s.visible) {
+    const b = bbox(s);
+    el("rect", {x: b.x, y: b.y, width: b.w, height: b.h, fill: "none", stroke: "#1c7ed6", "stroke-width": k,
+      "stroke-dasharray": `${4 * k} ${3 * k}`, "pointer-events": "none"}, gUi);
+    if (s.type === "rect") {
+      [[s.x, s.y], [s.x + s.w, s.y], [s.x + s.w, s.y + s.h], [s.x, s.y + s.h]].forEach((p, i) => handle(p[0], p[1], "corner", i, true));
+    } else if (s.type === "poly") {
+      s.points.forEach((p, i) => handle(p[0], p[1], "pt", i, true));
+    } else {
+      s.nodes.forEach((n, i) => {
+        for (const side of ["in", "out"]) {
+          if (!n[side][0] && !n[side][1]) continue;
+          el("line", {x1: n.x, y1: n.y, x2: n.x + n[side][0], y2: n.y + n[side][1], stroke: "#1c7ed6", "stroke-width": k, "pointer-events": "none"}, gUi);
+          handle(n.x + n[side][0], n.y + n[side][1], side, i, false);
+        }
+        handle(n.x, n.y, "node", i, true);
+      });
+    }
+  }
+  if (draft) {  // the shape being drawn, to the cursor
+    const pts = draft.type === "poly" ? draft.points.map(p => p.slice()) : null;
+    const line = {fill: "none", stroke: style.fill, "stroke-width": 2 * k, "stroke-dasharray": `${5 * k} ${3 * k}`, "pointer-events": "none"};
+    if (draft.type === "rect") {
+      const b = rectOf(draft.a, draft.b);
+      el("rect", Object.assign({}, line, {x: b.x, y: b.y, width: b.w, height: b.h, fill: style.fill, "fill-opacity": style.opacity}), gUi);
+    } else if (pts) {
+      if (hover) pts.push([hover.x, hover.y]);
+      el("path", Object.assign(line, {d: "M" + pts.map(p => p.join(" ")).join(" L")}), gUi);
+      draft.points.forEach((p, i) => handle(p[0], p[1], i === 0 ? "first" : "", i, true));
+    } else {
+      const nodes = draft.nodes.slice();
+      if (hover && !draft.dragging) nodes.push({x: hover.x, y: hover.y, in: [0, 0], out: [0, 0]});
+      if (nodes.length > 1) el("path", Object.assign(line, {d: pathD({type: "curve", nodes, closed: false})}), gUi);
+      draft.nodes.forEach((n, i) => {
+        if (n.out[0] || n.out[1]) {
+          el("line", {x1: n.x + n.in[0], y1: n.y + n.in[1], x2: n.x + n.out[0], y2: n.y + n.out[1], stroke: "#1c7ed6", "stroke-width": k, "pointer-events": "none"}, gUi);
+        }
+        handle(n.x, n.y, i === 0 ? "first" : "", i, true);
+      });
+    }
+  }
+  if (hover && tool !== "select") {  // the pixel under the cursor
+    el("rect", {x: hover.x - 0.5, y: hover.y - 0.5, width: 1, height: 1, fill: "none", stroke: "#fff", "stroke-width": k, "pointer-events": "none"}, gUi);
+  }
+  layers();
+  panel();
+  $("undo").disabled = !past.length;
+  $("redo").disabled = !future.length;
+  $("del").disabled = $("dup").disabled = !cur();
+  help();
+}
+function rectOf(a, b) {
+  return {x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y)};
+}
+function help() {
+  $("help").innerHTML = {
+    select: "<b>Выбор:</b> щелчок — выбрать, тянуть — двигать фигуру или её точку. Стрелки — сдвиг на 1 px (с Shift — на 10). Delete — удалить. Alt+щелчок по точке кривой — убрать её ручки.",
+    rect: "<b>Прямоугольник:</b> тяните мышью от угла до угла.",
+    poly: "<b>Многоугольник:</b> щёлкайте по вершинам; щелчок по первой точке, Enter или двойной щелчок замыкает. Esc — отмена, Backspace — убрать последнюю точку.",
+    curve: "<b>Кривая:</b> щелчок ставит точку, щелчок с протяжкой — точку с ручками. Щелчок по первой точке замыкает в фигуру, Enter или двойной щелчок оставляет линию открытой. Esc — отмена.",
+  }[tool] + " Координаты — в пикселях стола 1280×720, всё округляется до целых.";
+}
+
+// --- the side panel ---------------------------------------------------------------------------
+for (const c of PRESETS) {
+  const b = document.createElement("button");
+  b.className = "sw";
+  b.style.background = c;
+  b.title = c;
+  b.onclick = () => setStyle({fill: c});
+  $("presets").append(b);
+}
+function panel() {
+  const s = cur() || style;
+  $("styleHd").textContent = cur() ? `${NAMES[cur().type]} ${cur().id}` : "Новая фигура";
+  $("fill").value = s.fill;
+  $("op").value = Math.round(s.opacity * 100);
+  $("opN").textContent = $("op").value + " %";
+  $("stroke").checked = s.stroke;
+  $("sw").value = s.strokeWidth || 2;
+  const lab = $("label");
+  lab.disabled = !cur();
+  if (document.activeElement !== lab) lab.value = cur() ? cur().label : "";
+  const g = $("geo");
+  g.replaceChildren();
+  if (cur()) {
+    const b = bbox(cur());
+    const f = (n, v, key) => {
+      const i = document.createElement("input");
+      i.type = "number";
+      i.value = v;
+      i.title = n;
+      i.onchange = () => setGeo(key, +i.value);
+      const l = document.createElement("span");
+      l.className = "note";
+      l.textContent = n;
+      g.append(l, i);
+    };
+    f("x", b.x, "x"); f("y", b.y, "y"); f("ш", b.w, "w"); f("в", b.h, "h");
+  }
+}
+function setStyle(p) {
+  if (cur()) { commit(); Object.assign(cur(), p); changed(); }
+  else { Object.assign(style, p); render(); saveView(); }
+}
+$("fill").oninput = e => setStyle({fill: e.target.value});
+$("op").oninput = e => setStyle({opacity: e.target.value / 100});
+$("stroke").onchange = e => setStyle({stroke: e.target.checked});
+$("sw").onchange = e => setStyle({strokeWidth: Math.max(1, R(+e.target.value) || 2)});
+$("label").addEventListener("focus", () => { if (cur()) commit(); });
+$("label").oninput = e => { if (cur()) { cur().label = e.target.value; changed(); } };
+function setGeo(key, v) {  // x, y move the shape; w, h stretch it from its top left corner
+  const s = cur(), b = bbox(s);
+  commit();
+  v = R(v);
+  if (key === "x" || key === "y") move(s, key === "x" ? v - b.x : 0, key === "y" ? v - b.y : 0);
+  else if (s.type === "rect") s[key] = Math.max(1, v);
+  else {
+    const k = b[key] ? Math.max(1, v) / b[key] : 1, ax = key === "w" ? "x" : "y", i = key === "w" ? 0 : 1;
+    if (s.type === "poly") s.points.forEach(p => p[i] = R(b[ax] + (p[i] - b[ax]) * k));
+    else s.nodes.forEach(n => { n[ax] = R(b[ax] + (n[ax] - b[ax]) * k); n.in[i] = R(n.in[i] * k); n.out[i] = R(n.out[i] * k); });
+  }
+  changed();
+}
+function move(s, dx, dy) {
+  if (s.type === "rect") { s.x += dx; s.y += dy; }
+  else if (s.type === "poly") s.points.forEach(p => { p[0] += dx; p[1] += dy; });
+  else s.nodes.forEach(n => { n.x += dx; n.y += dy; });
+}
+function layers() {
+  const box = $("layers");
+  box.replaceChildren();
+  if (!shapes.length) { box.innerHTML = '<p class="note">Пока пусто: выберите инструмент и нарисуйте фигуру.</p>'; return; }
+  for (const s of shapes.slice().reverse()) {
+    const row = document.createElement("div");
+    row.className = "ly" + (s.id === sel ? " sel" : "");
+    const vis = document.createElement("input");
+    vis.type = "checkbox";
+    vis.checked = s.visible;
+    vis.title = "Показать";
+    vis.onclick = e => { e.stopPropagation(); commit(); s.visible = vis.checked; if (!s.visible && sel === s.id) sel = null; changed(); };
+    const c = document.createElement("span");
+    c.className = "c";
+    c.style.background = s.fill;
+    const n = document.createElement("span");
+    n.className = "n";
+    n.textContent = s.label || `${NAMES[s.type]} ${s.id}`;
+    const up = document.createElement("button"), dn = document.createElement("button");
+    up.textContent = "↑"; up.title = "Выше";
+    dn.textContent = "↓"; dn.title = "Ниже";
+    up.onclick = e => { e.stopPropagation(); reorder(s, 1); };
+    dn.onclick = e => { e.stopPropagation(); reorder(s, -1); };
+    row.append(vis, c, n, up, dn);
+    row.onclick = () => { if (s.visible) { sel = s.id; render(); } };
+    box.append(row);
+  }
+}
+function reorder(s, d) {
+  const i = shapes.indexOf(s), j = i + d;
+  if (j < 0 || j >= shapes.length) return;
+  commit();
+  [shapes[i], shapes[j]] = [shapes[j], shapes[i]];
+  changed();
+}
+
+// --- the mouse --------------------------------------------------------------------------------
+function at(e) {  // the event's point on the board, whole pixels, inside it
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  return {x: Math.min(W, Math.max(0, R(p.x))), y: Math.min(H, Math.max(0, R(p.y)))};
+}
+function setTool(t) {
+  tool = t;
+  draft = null;
+  svg.classList.toggle("draw", t !== "select");
+  for (const b of document.querySelectorAll("[data-t]")) b.classList.toggle("on", b.dataset.t === t);
+  render();
+}
+for (const b of document.querySelectorAll("[data-t]")) b.onclick = () => setTool(b.dataset.t);
+
+svg.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  const p = at(e), t = e.target;
+  svg.setPointerCapture(e.pointerId);
+  if (tool === "select") {
+    if (t.dataset.h) {
+      const s = cur(), i = +t.dataset.i;
+      if (e.altKey && s.type === "curve" && t.dataset.h === "node") { commit(); s.nodes[i].in = [0, 0]; s.nodes[i].out = [0, 0]; changed(); return; }
+      commit();
+      drag = {kind: t.dataset.h, i, from: p, orig: clone(s)};
+    } else if (t.dataset.id) {
+      sel = +t.dataset.id;
+      commit();
+      drag = {kind: "move", from: p, orig: clone(cur()), moved: false};
+      render();
+    } else { sel = null; render(); }
+    return;
+  }
+  if (tool === "rect") { draft = {type: "rect", a: p, b: p}; render(); return; }
+  if (tool === "poly") {
+    if (!draft) draft = {type: "poly", points: []};
+    const f = draft.points[0];
+    if (f && draft.points.length > 2 && near(p, {x: f[0], y: f[1]})) return finish(true);
+    const last = draft.points[draft.points.length - 1];
+    if (!last || last[0] !== p.x || last[1] !== p.y) draft.points.push([p.x, p.y]);
+    render();
+    return;
+  }
+  if (tool === "curve") {
+    if (!draft) draft = {type: "curve", nodes: []};
+    const f = draft.nodes[0];
+    if (f && draft.nodes.length > 2 && near(p, f)) return finish(true);
+    const last = draft.nodes[draft.nodes.length - 1];
+    if (last && last.x === p.x && last.y === p.y) return;
+    draft.nodes.push({x: p.x, y: p.y, in: [0, 0], out: [0, 0]});
+    draft.dragging = true;
+    render();
+  }
+});
+const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) * px() < 9;
+svg.addEventListener("pointermove", e => {
+  const p = at(e);
+  hover = p;
+  $("xy").textContent = `x ${p.x}, y ${p.y}`;
+  if (draft && draft.type === "rect" && e.buttons) draft.b = p;
+  else if (draft && draft.type === "curve" && draft.dragging) {
+    const n = draft.nodes[draft.nodes.length - 1];
+    n.out = [p.x - n.x, p.y - n.y];
+    n.in = [-n.out[0], -n.out[1]];
+  } else if (drag) dragTo(p, e);
+  render();
+});
+svg.addEventListener("pointerleave", () => { hover = null; $("xy").textContent = "x —, y —"; render(); });
+svg.addEventListener("pointerup", () => {
+  if (draft && draft.type === "rect") {
+    const b = rectOf(draft.a, draft.b);
+    draft = null;
+    if (b.w >= 2 && b.h >= 2) add(Object.assign({type: "rect"}, b)); else render();
+  }
+  if (draft && draft.type === "curve") draft.dragging = false;
+  if (drag) {
+    if (drag.kind === "move" && !drag.moved) past.pop();  // (a click: nothing to undo)
+    drag = null;
+    save();
+  }
+});
+svg.addEventListener("dblclick", () => {  // (its second click added no point: the same pixel)
+  if (draft) finish(draft.type === "poly");
+});
+function dragTo(p, e) {
+  const s = cur(), o = drag.orig, dx = p.x - drag.from.x, dy = p.y - drag.from.y;
+  if (drag.kind === "move") {
+    Object.assign(s, clone(o));
+    move(s, dx, dy);
+    drag.moved = drag.moved || dx || dy;
+  } else if (drag.kind === "corner") {  // the opposite corner stays
+    const c = [[o.x, o.y], [o.x + o.w, o.y], [o.x + o.w, o.y + o.h], [o.x, o.y + o.h]], q = c[(drag.i + 2) % 4];
+    Object.assign(s, rectOf({x: q[0], y: q[1]}, p));
+  } else if (drag.kind === "pt") s.points[drag.i] = [p.x, p.y];
+  else if (drag.kind === "node") {
+    s.nodes[drag.i].x = o.nodes[drag.i].x + dx;
+    s.nodes[drag.i].y = o.nodes[drag.i].y + dy;
+  } else {  // a handle: the other one turns with it (Alt: each on its own)
+    const n = s.nodes[drag.i], other = drag.kind === "in" ? "out" : "in";
+    n[drag.kind] = [p.x - n.x, p.y - n.y];
+    if (!e.altKey) n[other] = [-n[drag.kind][0], -n[drag.kind][1]];
+  }
+}
+function finish(closed) {
+  const d = draft;
+  draft = null;
+  if (d.type === "poly" && d.points.length >= 2) add({type: "poly", points: d.points, closed: closed && d.points.length > 2});
+  else if (d.type === "curve" && d.nodes.length >= 2) add({type: "curve", nodes: d.nodes, closed: closed && d.nodes.length > 2});
+  else render();
+}
+
+// --- the keys ---------------------------------------------------------------------------------
+addEventListener("keydown", e => {
+  if (e.target.matches("input[type=text], input[type=number], select")) return;
+  const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
+  if (mod && k === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && k === "y") { e.preventDefault(); redo(); return; }
+  if (mod && k === "d") { e.preventDefault(); duplicate(); return; }
+  if (mod) return;
+  if (k === "escape") { draft ? (draft = null, render()) : (sel = null, render()); return; }
+  if (k === "enter" && draft) { finish(draft.type === "poly"); return; }
+  if (k === "backspace" && draft) {
+    (draft.points || draft.nodes).pop();
+    if (!(draft.points || draft.nodes).length) draft = null;
+    render();
+    e.preventDefault();
+    return;
+  }
+  if ((k === "delete" || k === "backspace") && cur()) { e.preventDefault(); remove(); return; }
+  const arrows = {arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1]};
+  if (arrows[k] && cur()) {
+    e.preventDefault();
+    const n = e.shiftKey ? 10 : 1;
+    commit();
+    move(cur(), arrows[k][0] * n, arrows[k][1] * n);
+    changed();
+    return;
+  }
+  const t = {v: "select", r: "rect", p: "poly", b: "curve"}[k];
+  if (t) setTool(t);
+});
+function remove() {
+  commit();
+  shapes = shapes.filter(s => s.id !== sel);
+  sel = null;
+  changed();
+}
+function duplicate() {
+  const s = cur();
+  if (!s) return;
+  commit();
+  const c = clone(s);
+  c.id = nextId++;
+  move(c, 10, 10);
+  shapes.push(c);
+  sel = c.id;
+  changed();
+}
+$("undo").onclick = undo;
+$("redo").onclick = redo;
+$("del").onclick = remove;
+$("dup").onclick = duplicate;
+
+// --- export, import, autosave -----------------------------------------------------------------
+function download(name, blob) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function markupSvg() {  // the visible shapes alone, as an SVG of the board's size
+  const s = document.createElementNS(NS, "svg");
+  s.setAttribute("xmlns", NS);
+  s.setAttribute("width", W);
+  s.setAttribute("height", H);
+  s.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  for (const x of shapes) if (x.visible) shapeEl(x, s);
+  if ($("labelsOut").checked) for (const x of shapes) if (x.visible) labelEl(x, s, 1);
+  return new XMLSerializer().serializeToString(s);
+}
+function loadImg(src) {
+  return new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+}
+async function png(withBoard) {
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  if (withBoard) g.drawImage(await loadImg(DATA.board), 0, 0, W, H);
+  g.drawImage(await loadImg("data:image/svg+xml;charset=utf-8," + encodeURIComponent(markupSvg())), 0, 0);
+  c.toBlob(b => download(withBoard ? "board-markup.png" : "board-markup-alone.png", b), "image/png");
+}
+$("pngBoard").onclick = () => png(true);
+$("pngAlone").onclick = () => png(false);
+function doc() {
+  return {format: "classichs-board-markup/1", board: DATA.board_id, board_file: DATA.board_file, version: DATA.version,
+    size: [W, H], shapes: shapes.map(s => {
+      const o = clone(s);
+      o.bbox = bbox(s);
+      return o;
+    })};
+}
+$("jsonOut").onclick = () => download("board-markup.json", new Blob([JSON.stringify(doc(), null, 1)], {type: "application/json"}));
+$("jsonIn").onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    const list = Array.isArray(d) ? d : d.shapes;
+    if (!Array.isArray(list)) throw new Error("нет списка shapes");
+    commit();
+    shapes = list.filter(s => NAMES[s.type]).map(s => { delete s.bbox; return s; });
+    renumber();
+    sel = null;
+    changed();
+  } catch (err) { alert("Не удалось прочитать JSON: " + err.message); }
+};
+$("clear").onclick = () => { if (shapes.length && confirm("Удалить все фигуры? (Можно отменить.)")) { commit(); shapes = []; sel = null; changed(); } };
+function renumber() {
+  for (const s of shapes) {
+    s.id = nextId++;
+    Object.assign(s, Object.assign({fill: style.fill, opacity: style.opacity, stroke: true, strokeWidth: 2, label: "", visible: true}, s, {id: s.id}));
+  }
+}
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({shapes}));
+    $("saved").textContent = "Сохранено в браузере " + new Date().toLocaleTimeString("ru");
+  } catch (e) { $("saved").textContent = "Браузер не даёт сохранить: выгружайте JSON."; }
+}
+function saveView() {
+  try {
+    localStorage.setItem(KEY + ":view", JSON.stringify({zoom, style, ref: $("refPick").value, refOn: $("refOn").checked,
+      refOp: $("refOp").value, boardOn: $("boardOn").checked}));
+  } catch (e) {}
+}
+try {
+  const d = JSON.parse(localStorage.getItem(KEY) || "null");
+  if (d && Array.isArray(d.shapes)) { shapes = d.shapes; nextId = 1 + Math.max(0, ...shapes.map(s => s.id || 0)); }
+  const v = JSON.parse(localStorage.getItem(KEY + ":view") || "null");
+  if (v) {
+    zoom = v.zoom || 0;
+    Object.assign(style, v.style || {});
+    if (DATA.refs.some(r => r.id === v.ref)) $("refPick").value = v.ref;
+    $("refOn").checked = v.refOn !== false;
+    $("refOp").value = v.refOp ?? 50;
+    $("boardOn").checked = v.boardOn !== false;
+  }
+} catch (e) {}
+showRef();
+setTool("select");
+applyZoom();
+</script>
+</body></html>
