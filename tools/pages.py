@@ -300,9 +300,14 @@ def main():
     if a.cmd == "serve":
         import functools
         import http.server
-        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root()))
-        handler.extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm",
-                                  ".pck": "application/octet-stream"}
+        class Fresh(http.server.SimpleHTTPRequestHandler):  # a demo exported again must never mix with the browser's old copy
+            extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm",
+                              ".pck": "application/octet-stream"}
+
+            def end_headers(self):
+                self.send_header("Cache-Control", "no-cache")  # (asks each time; an unchanged file: 304)
+                super().end_headers()
+        handler = functools.partial(Fresh, directory=str(root()))
         print(f"http://127.0.0.1:{a.port}/  (Ctrl+C stops it)")
         http.server.ThreadingHTTPServer(("127.0.0.1", a.port), handler).serve_forever()
     if a.cmd == "register":
