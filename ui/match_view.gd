@@ -238,7 +238,7 @@ func _ready() -> void:
 	for i in 2:
 		var bar := ManaBar.new()
 		bar.name = "Mana%d" % i
-		bar.position = Vector2(1272 - bar.size.x, 686) if i == 0 else Vector2(950, 10)
+		bar.position = Vector2(950, 686) if i == 0 else Vector2(950, 10)  # (the two lined up)
 		bar.z_index = 15  # in front of the hand's cards (0..9), behind the one risen under the mouse (20)
 		_mana.append(bar)
 		add_child(bar)
@@ -1451,11 +1451,11 @@ func _layout_side(p: int, own: bool, want: Dictionary) -> void:
 	var hero_pos := OWN_HERO if own else ENEMY_HERO
 	want[pl.hero.id] = {"kind": "hero", "pos": hero_pos}
 	if not pl.hero_power.has("LOCKED"):
-		want[pl.hero_power.id] = {"kind": "power", "pos": hero_pos + Vector2(150, 30)}
+		want[pl.hero_power.id] = {"kind": "power", "pos": hero_pos + Vector2(150, 30 if own else 42)}  # (the opponent's a little lower)
 	var staged := not _stage.is_empty()
 	var weapon: GameView.Ent = g.ent(_stage.weapon[p]) if staged else pl.weapon
 	if weapon:
-		want[weapon.id] = {"kind": "weapon", "pos": hero_pos + Vector2(-100, 30)}
+		want[weapon.id] = {"kind": "weapon", "pos": hero_pos + Vector2(-100, 30 if own else 42)}
 	var secrets: Array = _ents(_stage.secrets[p]) if staged else pl.secrets
 	for i in secrets.size():  # on a half circle along the portrait's round top, both sides; over the hero (z 1: a new hero comes later)
 		var a := deg_to_rad(-90.0 + (i - (secrets.size() - 1) / 2.0) * 26.0)
