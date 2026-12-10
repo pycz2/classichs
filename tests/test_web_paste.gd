@@ -30,6 +30,21 @@ func test_inserts_at_the_caret_and_replaces_the_selection() -> void:
 	le.free()
 
 
+func test_emoji_go_in_whole() -> void:
+	var le := _field("")
+	WebPaste.insert(le, "👨‍👩‍👧 🇷🇺 👍🏽 ❤️")
+	eq(le.text, "👨‍👩‍👧 🇷🇺 👍🏽 ❤️", "the joiner and the variation selector stay")
+	le.free()
+
+
+## An emoji picker (the macOS one) gives Godot's hidden IME field its text with no composition, and
+## Godot reads only compositions and keys there: this node's input listener puts the text in.
+func test_text_put_in_without_a_composition_reaches_the_field() -> void:
+	var src := FileAccess.get_file_as_string("res://ui/web_paste.gd")
+	check(src.contains("addEventListener('input'") and src.contains("t.className !== 'ime'") and src.contains("e.inputType !== 'insertText'"),
+		"a capture input listener takes the IME field's plain insertions")
+
+
 func test_text_changed_and_the_password_manager_line_end() -> void:
 	var le := _field("")
 	var got := []

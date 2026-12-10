@@ -7,6 +7,9 @@ extends Node
 ## (preventDefault), and a cancelled Ctrl+V/Cmd+V makes no paste event: the key stops on window
 ## before Godot's handler. Nothing here reads the clipboard (navigator.clipboard.readText): Firefox
 ## answers that with its own "Paste" menu at the pointer. main adds this node on the web.
+## The same way it puts in text the browser gives Godot's hidden IME field outright, with no
+## composition (an emoji picker's, the macOS one's): Godot reads only compositions and
+## keys there, so a chosen emoji went nowhere.
 
 var _cb: JavaScriptObject  # the callback lives as long as this node
 
@@ -22,6 +25,12 @@ func _ready() -> void:
 		}, true);
 		window.addEventListener('keydown', function (e) {
 			if ((e.ctrlKey || e.metaKey) && !e.altKey && e.code === 'KeyV') e.stopImmediatePropagation();
+		}, true);
+		window.addEventListener('input', function (e) {
+			var t = e.target;  // Godot's hidden IME field, given text with no composition (an emoji picker's)
+			if (!t || t.className !== 'ime' || e.isComposing || e.inputType !== 'insertText' || !e.data) return;
+			t.innerHTML = '';
+			if (window.chsPaste) window.chsPaste(e.data);
 		}, true);""", true)
 	JavaScriptBridge.get_interface("window").chsPaste = _cb
 
