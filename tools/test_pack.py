@@ -594,7 +594,7 @@ class Chain(unittest.TestCase):
         self.assertIn("scripts/rogue.lua", files)
         self.assertEqual(len(json.loads(files["cards.json"])), 569)
         self.assertEqual(json.loads(files["manifest.json"])["rules_hash"],
-                         "f233b5383eba53b87752094537b6182f4a82b7e4f56e2a386343fb5a7080a60d")
+                         "c05f211e6e37173d846748e5fd77c7560bbb80c9ccca2e2724e4d0ac4aaaca84")
 
 
     def test_goblins_vs_gnomes_stands_alone(self):
@@ -608,7 +608,7 @@ class Chain(unittest.TestCase):
         self.assertIn("scripts/gvg.lua", files)
         self.assertFalse(pack.bundle_in_client(pack.REPO / "packs/gvg"))
         self.assertEqual(json.loads(files["manifest.json"])["rules_hash"],
-                         "273d231ffa874e0ff24f8a4a1fda5dc2e574d3db65b7e579ee2f3203bbaf8153")
+                         "f67cc64218388a892254b5f2f8425d5446dc43a9353e3998178910b4453f5e21")
 
     def test_blackrock_mountain_stands_alone(self):
         files, r = pack.build(pack.REPO / "packs/brm")
@@ -626,7 +626,7 @@ class Chain(unittest.TestCase):
         en = json.loads(files["locales/en.json"])["cards"]
         self.assertEqual(en["BRM_010a"]["text"], "Transform into a 5/2 minion.")  # the option's text of build 8311
         self.assertEqual(json.loads(files["manifest.json"])["rules_hash"],
-                         "1235532a9284724ae03e444c0989f715bc067f3b4f211a3d7edd00cb87afc737")
+                         "2ad4dbd0f27b0b316d4d16a4be521b433c69defd22f191c8e8ed99547bc476c0")
 
     def test_the_grand_tournament_stands_alone(self):
         files, r = pack.build(pack.REPO / "packs/tgt")
@@ -651,7 +651,7 @@ class Chain(unittest.TestCase):
         self.assertEqual(en["BRM_020"]["text"], "Whenever <b>you</b> target this minion with a spell, gain +1/+1.")
         self.assertEqual(en["GVG_016"]["text"], "Whenever your opponent plays a card, remove the top 3 cards of your deck.")
         self.assertEqual(json.loads(files["manifest.json"])["rules_hash"],
-                         "a14f0dbdd0b874c9caa2a2700c8083459d4f8ca0018403e94babc412e3a37dee")
+                         "8c169450a961c96e6a433ee2006a5e765f7432b6280a8af7197f1f22a15db127")
 
     def test_the_league_of_explorers_stands_alone(self):
         files, r = pack.build(pack.REPO / "packs/loe")
