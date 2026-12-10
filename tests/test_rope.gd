@@ -26,6 +26,8 @@ func _ended_by(g: GameView, p: int) -> bool:
 
 
 func test_time_out_keeps_mulligan_then_ends_turn() -> void:
+	var sound := Sound.new()
+	root().add_child(sound)
 	var v := _view(true)
 	var g := v.g
 	v.tick(MatchView.MULLIGAN_SECONDS + 1)
@@ -37,6 +39,8 @@ func test_time_out_keeps_mulligan_then_ends_turn() -> void:
 	eq(rope.visible, true, "rope burns in the last seconds")
 	v.tick(MatchView.ROPE_SECONDS)
 	check(_ended_by(g, 0), "turn ended on time out")
+	check(sound.heard.has("fuse_boom"), "the fire reached End Turn: a bang")
+	sound.free()
 	v.free()
 
 
@@ -71,6 +75,9 @@ func test_rope_burns_towards_the_end_turn_button() -> void:
 	var f := Fuse.new()
 	f.left = 1.0
 	eq(f._tip().x, Fuse.FROM.x, "a whole rope: the ember at its far (left) end")
+	f.end_x = 1100.0
 	f.left = 0.25
-	eq(f._tip().x, Fuse.FROM.x + Fuse.LENGTH * 0.75, "three quarters burnt: the ember near the button")
+	eq(f._tip().x, Fuse.FROM.x + (1100.0 - Fuse.FROM.x) * 0.75, "three quarters burnt: the ember near the button")
+	f.left = 0.0
+	eq(f._tip().x, 1100.0, "the time is out: the fire at the button's edge")
 	f.free()
