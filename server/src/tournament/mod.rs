@@ -56,8 +56,12 @@ pub struct State {
     /// Games with a bot at once (the admin's "Tournament bot games at once", `set_bot_games`; by default half the
     /// CPUs, at least 2): a bot match waits for a slot.
     pub slots: std::sync::atomic::AtomicUsize,
-    /// The bot games playing now, each holding a slot (freed when it ends).
-    pub held: std::sync::Mutex<HashSet<String>>,
+    /// The bot games playing now, each holding a slot (freed when it ends): game id → its tournament.
+    pub held: std::sync::Mutex<HashMap<String, i64>>,
+    /// A tick's first pass: the most slots one tournament may hold (its fair share), so a tournament that waits gets
+    /// slots beside a bigger one; the second pass (`capped`: someone was held back) and other times: no limit.
+    share: std::sync::atomic::AtomicUsize,
+    capped: std::sync::atomic::AtomicBool,
     /// The tournament bots' places to think (half the CPUs, at least 1; the setting's number once set).
     pub think: std::sync::Arc<crate::bots::think::Think>,
 }
@@ -83,9 +87,18 @@ impl State {
         self.think.resize(n);
     }
 
-    /// A slot for a bot game now (the scheduler holds `lock`); `held` keeps it once the game started.
-    fn slot_free(&self) -> bool {
-        self.held.lock().unwrap_or_else(|e| e.into_inner()).len() < self.slots.load(std::sync::atomic::Ordering::Relaxed)
+    /// A slot for a bot game of tournament `t` now (the scheduler holds `lock`); `held` keeps it once the game started.
+    fn slot_free(&self, t: i64) -> bool {
+        use std::sync::atomic::Ordering::Relaxed;
+        let held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+        if held.len() >= self.slots.load(Relaxed) {
+            return false;
+        }
+        if held.values().filter(|x| **x == t).count() >= self.share.load(Relaxed) {
+            self.capped.store(true, Relaxed);
+            return false;
+        }
+        true
     }
 }
 
@@ -100,6 +113,8 @@ impl Default for State {
             bot_tasks: Default::default(),
             slots: default_bot_games().into(),
             held: Default::default(),
+            share: usize::MAX.into(),
+            capped: false.into(),
             think: crate::bots::think::Think::new((bot_cpus() / 2).max(1)),
         }
     }
@@ -517,20 +532,34 @@ pub async fn tick(app: &AppRef) {
         .into_tuple()
         .all(&app.db)
         .await;
-    for id in ids.unwrap_or_default() {
-        let _g = app.tour.lock.lock().await;
-        let r = async {
-            let mut t = load(&app.db, id).await?;
-            let orig = t.clone();
-            commit(app, &mut t, &orig, HashSet::new()).await
-        };
-        if let Err(TErr(_, e)) = r.await {
-            tracing::error!("tournament {id}: {e}");
+    let ids = ids.unwrap_or_default();
+    // first each tournament up to its fair share of the slots (else the oldest one, moved first, takes every slot a
+    // game frees and the others wait), then, when one was held back, the slots left to anyone
+    use std::sync::atomic::Ordering::Relaxed;
+    app.tour.capped.store(false, Relaxed);
+    app.tour.share.store(app.tour.slots.load(Relaxed).div_ceil(ids.len().max(1)), Relaxed);
+    for pass in 0..2 {
+        if pass == 1 {
+            app.tour.share.store(usize::MAX, Relaxed);
+            if !app.tour.capped.load(Relaxed) {
+                break;
+            }
+        }
+        for &id in &ids {
+            let _g = app.tour.lock.lock().await;
+            let r = async {
+                let mut t = load(&app.db, id).await?;
+                let orig = t.clone();
+                commit(app, &mut t, &orig, HashSet::new()).await
+            };
+            if let Err(TErr(_, e)) = r.await {
+                tracing::error!("tournament {id}: {e}");
+            }
         }
     }
     // (a slot whose game ended before it was kept)
     let live: HashSet<String> = app.hub().games.keys().cloned().collect();
-    app.tour.held.lock().unwrap_or_else(|e| e.into_inner()).retain(|g| live.contains(g));
+    app.tour.held.lock().unwrap_or_else(|e| e.into_inner()).retain(|g, _| live.contains(g));
     bots::supervise(app).await;
 }
 
@@ -886,7 +915,7 @@ async fn start(app: &AppRef, t: &mut T, i: usize, now: i64) -> Res<()> {
     }
     // a bot never loses by a deadline: it waits for its connection and a free slot (the next tick tries again)
     let slot = bot(&a) || bot(&b);
-    if slot && (bot_waits || !app.tour.slot_free()) {
+    if slot && (bot_waits || !app.tour.slot_free(t.t.id)) {
         return Ok(());
     }
     let mut s = Series::of(&m);
@@ -906,7 +935,7 @@ async fn start(app: &AppRef, t: &mut T, i: usize, now: i64) -> Res<()> {
     match game::start_with(app.clone(), t.t.subserver, Mode::Tournament, rules, [(a, deck(a, da)), (b, deck(b, db))], extra).await {
         Some(g) => {
             if slot {
-                app.tour.held.lock().unwrap_or_else(|e| e.into_inner()).insert(g.clone());
+                app.tour.held.lock().unwrap_or_else(|e| e.into_inner()).insert(g.clone(), t.t.id);
             }
             s.n += 1;
             s.game = Some(g.clone());
