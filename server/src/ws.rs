@@ -128,6 +128,9 @@ enum In {
         deck: DeckIn,
         #[serde(default)]
         pack: Option<String>,
+        /// The mode the inviter chose (the version's game format: "standard", "wild"; none: the default).
+        #[serde(default)]
+        format: Option<String>,
     },
     InviteAccept {
         from: String,
@@ -1178,13 +1181,14 @@ impl Session {
                     .await?;
                 self.ok(json!({"t": "read_ok", "with": with}))
             }
-            In::Invite { to, deck, pack } => {
+            In::Invite { to, deck, pack, format } => {
                 let deck = deck_value(&deck, false)?;
                 let o = match db::account_by_tag(db, &to).await? {
                     Some(o) if are_friends(db, me, o.id).await? => o,
                     _ => return Err(e("not_friends", "Invites go to friends only")),
                 };
                 let (rules, entry) = self.game_of(pack.as_deref(), Some(me)).await?;
+                let rules = rules.with_format(format.as_deref().unwrap_or_default()).ok_or_else(|| e("format", "This game has no such format"))?;
                 self.validate(&deck, &rules).await?;
                 let my_tag = self.tag();
                 {
@@ -1196,7 +1200,8 @@ impl Session {
                         return Err(e("busy", "The friend is not available"));
                     }
                     hub.invites.insert((me, o.id), (deck, rules.clone()));
-                    hub.send(o.id, &json!({"t": "invite", "from": my_tag, "pack": entry}));
+                    // (the entry's `rules_hash` is its default version's: `rules` names the version played)
+                    hub.send(o.id, &json!({"t": "invite", "from": my_tag, "pack": entry, "rules": rules.rules_hash, "format": rules.format}));
                 }
                 let text = format!("{my_name} invited {} to a friendly game ({})", o.name, packs::short_name(&rules));
                 app.event(self.ev("invite", text).other(&o.name).data(json!({"pack": rules.rules_hash, "pack_id": rules.id})));

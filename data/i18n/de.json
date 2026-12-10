@@ -1528,5 +1528,9 @@
 "Hero portrait": "Heldenporträt",
 "Your usual one: %s": "Wie sonst: %s",
 "The deck's hero portrait and card back": "Heldenporträt und Kartenrücken des Decks",
-"Preparing the voice message…": "Sprachnachricht wird vorbereitet…"
+"Preparing the voice message…": "Sprachnachricht wird vorbereitet…",
+"%s is in %s: switch to it to play?": "%s spielt in „%s“. Dorthin wechseln, um zu spielen?",
+"Mode: %s": "Modus: %s",
+"A friendly game with %s: the mode": "Freundschaftsspiel mit %s: der Modus",
+"You choose a deck of that version after the switch": "Ein Deck dieser Version wählen Sie nach dem Wechsel"
 }

@@ -1528,5 +1528,9 @@
 "Hero portrait": "Портрет героя",
 "Your usual one: %s": "Как обычно: %s",
 "The deck's hero portrait and card back": "Портрет героя и рубашка колоды",
-"Preparing the voice message…": "Подготовка голосового сообщения…"
+"Preparing the voice message…": "Подготовка голосового сообщения…",
+"%s is in %s: switch to it to play?": "%s играет в версии «%s». Перейти в неё, чтобы сыграть?",
+"Mode: %s": "Режим: %s",
+"A friendly game with %s: the mode": "Дружеская игра с %s: режим",
+"You choose a deck of that version after the switch": "Колоду этой версии вы выберете после перехода"
 }

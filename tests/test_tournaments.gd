@@ -784,3 +784,49 @@ func _named(f: Dictionary) -> Dictionary:
 	g.mode = "standard"
 	g.start_at = TournamentsView.now_ms() + 3600000
 	return g
+
+
+## 0.79 (item 17): in a version that is not the pack's default (a sub-game), its tournaments are its own: created and
+## listed with that version's rules (not the server entry's default ones), and its decks fit them (from a template,
+## made by hand, imported).
+func test_a_sub_game_brings_its_own_decks() -> void:
+	var l := Packs.all().filter(func(x: Pack): return x.id() == "hs-eras")
+	check(not l.is_empty(), "Classic is built in")
+	if l.is_empty():
+		return
+	var p: Pack = l[0]
+	var other := ""
+	for x in p.versions():
+		if str(x.id) != p.default_version() and x.get("formats", []).has("wild"):
+			other = str(x.id)
+	Packs.set_active(p)
+	Packs.set_version(p, other)
+	var view := Packs.active()
+	check(view.rules_hash() != p.version_view(p.default_version()).rules_hash(), "another version's rules")
+	var v := _view()
+	var top := p.version_view(p.default_version()).rules_hash()
+	v.link.dispatch({"t": "packs", "server": [{"id": p.id(), "rules_hash": top, "content_hash": "x",
+		"versions": [{"id": p.default_version(), "rules_hash": top}, {"id": other, "rules_hash": view.rules_hash()}]}], "mine": []})
+	eq(v.game_hash(), view.rules_hash(), "the sub-game's own rules")
+	_press(v, "Tab_create")
+	v.form = _named(v.form)
+	v.form.name = "Boom cup"
+	v.form.mode = "wild"
+	v.submit_form()
+	var sent := _sent(v, "t_create")
+	eq(sent.map(func(m): return m.pack), [view.rules_hash()], "created in the sub-game")
+	var made := Deck.from_dict({"name": "By hand", "hero": Decks.hero("MAGE"), "cards": Decks.basic("MAGE")})
+	var tpl: Deck = Decks.templates()[0].deck
+	tpl.name = "From a template"
+	var imported: Deck = DeckCode.decode(DeckCode.encode(Deck.from_dict({"name": "x", "hero": Decks.hero("WARRIOR"), "cards": Decks.basic("WARRIOR")}))).deck
+	var list := []
+	for i in 3:
+		var d: Dictionary = [made, tpl, imported][i].to_dict()
+		d.merge({"id": float(i + 1), "pack": p.id(), "version": other}, true)
+		list.append(d)
+	v.link.dispatch({"t": "decks", "list": list})
+	var t := full("elimination", 4, {"pack": view.rules_hash(), "mode": "wild"}, false)
+	eq(v.decks_for(t).size(), 3, "every finished deck of the sub-game")
+	_free(v)
+	Packs.set_active(Packs.all()[0])
+	Settings.data.pack_versions.erase(p.id())

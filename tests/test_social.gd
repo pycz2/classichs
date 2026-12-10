@@ -385,3 +385,131 @@ func test_invite_in_another_game() -> void:
 	eq(_sent(m, "invite_decline").back().from, "cid", "declined")
 	eq(Packs.active(), classic, "the game stays")
 	m.free()
+
+
+## 0.79 (item 8): friendly games in the versions of a game (sub-games). The server's entry names the pack (its default
+## version on top); the invite's `rules` names the version and `format` the mode the inviter chose.
+func _eras_versions() -> Array:
+	var l := Packs.all().filter(func(x: Pack): return x.id() == "hs-eras")
+	if l.is_empty():
+		return []
+	var p: Pack = l[0]
+	var other := ""
+	var one := ""
+	for x in p.versions():
+		if str(x.id) != p.default_version() and x.get("formats", []).size() > 1:
+			other = str(x.id)
+		if one == "" and x.get("formats", []).size() < 2:
+			one = str(x.id)
+	# the pack, its default version, another one with Standard and Wild, one with one mode, the version played before
+	return [p, p.version_view(p.default_version()), p.version_view(other), p.version_view(one), Packs.version(p)]
+
+
+func _eras_entry(v: Array) -> Dictionary:
+	var top: Pack = v[1]
+	return {"id": top.id(), "name": {"en": "Classic"}, "version": "1", "rules_hash": top.rules_hash(), "content_hash": Packs.content_hash(v[0]),
+		"size": 1000, "url": "/packs/x.cardpack", "versions": [{"id": top.version_id, "rules_hash": top.rules_hash()},
+		{"id": v[2].version_id, "rules_hash": v[2].rules_hash(), "formats": ["standard", "wild"]}]}
+
+
+## Decks on this device for a version: a Wild-only one (the first, remembered) and a Standard one.
+func _version_decks(view: Pack) -> void:
+	Packs.set_active(view)
+	var std_ids := CardDb.collectible("standard")
+	var old := ""  # a neutral card out of Standard
+	for id in CardDb.collectible("wild"):
+		if old == "" and not std_ids.has(id) and CardDb.card(id).cardClass == "NEUTRAL" and CardDb.card(id).get("rarity", "") != "LEGENDARY":
+			old = id
+	var cards := Decks.basic("MAGE", "standard").slice(0, 28) + [old, old]
+	var wild := Deck.from_dict({"name": "Wild one", "hero": Decks.hero("MAGE"), "cards": cards})
+	var std := Deck.from_dict({"name": "Standard one", "hero": Decks.hero("WARRIOR"), "cards": Decks.basic("WARRIOR", "standard")})
+	check(wild.wild_only() and not std.wild_only(), "a Wild deck and a Standard one")
+	DeckStore.write(DeckStore.file(DeckStore.key(view)), [wild.to_dict(), std.to_dict()])
+
+
+func _drop_versions(v: Array, classic: Pack, m: Node) -> void:
+	DeckStore.delete_for(v[0].id(), v[0].versions())
+	if v[4] != "":
+		Packs.set_active(v[0].version_view(v[4]))
+	Packs.set_active(classic)
+	m.free()
+
+
+func test_friendly_invite_in_the_same_sub_game_just_works() -> void:
+	var v := _eras_versions()
+	check(not v.is_empty(), "Classic is built in")
+	if v.is_empty():
+		return
+	var classic := Packs.active()
+	var m := _main()
+	var s: Social = m.social
+	_version_decks(v[2])
+	m.server_link.dispatch({"t": "invite", "from": "bob", "pack": _eras_entry(v), "rules": v[2].rules_hash(), "format": "wild"})
+	eq(Social.invite_game(s._invite), "", "the game the player is in")
+	(s._dialog.find_child("InviteAccept", true, false) as Button).pressed.emit()
+	var acc := _sent(m, "invite_accept")
+	eq(acc.map(func(a): return a.pack), [v[2].rules_hash()], "accepted in the version played")
+	eq(Packs.active().rules_hash(), v[2].rules_hash(), "no switch")
+	_drop_versions(v, classic, m)
+
+
+func test_friendly_invite_from_another_sub_game_asks_to_switch() -> void:
+	var v := _eras_versions()
+	if v.is_empty():
+		return
+	var classic := Packs.active()
+	var m := _main()
+	var s: Social = m.social
+	_version_decks(v[2])
+	Packs.set_active(v[1])  # the player is in the default version, the friend in the other one
+	m.server_link.dispatch({"t": "invite", "from": "bob", "pack": _eras_entry(v), "rules": v[2].rules_hash(), "format": "standard"})
+	var line := s._dialog.find_child("InviteGame", true, false) as Label
+	eq(line.text, tr("%s is in %s: switch to it to play?") % ["bob", Versions.label(v[0], v[2].version_id)], "the question")
+	eq((s._dialog.find_child("InviteMode", true, false) as Label).text, tr("Mode: %s") % tr("Standard"), "the inviter's mode")
+	(s._dialog.find_child("InviteAccept", true, false) as Button).pressed.emit()
+	eq(Packs.active().rules_hash(), v[2].rules_hash(), "switched to the friend's version")
+	eq(_sent(m, "invite_accept"), [], "a Standard game: the remembered Wild deck is not taken")
+	var chooser := s._root.find_child("DeckDialog", true, false)
+	check(chooser != null, "the deck is chosen")
+	var dc := chooser.get_child(0) as DeckChooser
+	eq(dc.format, "standard", "of the mode")
+	dc.chosen.emit(dc.decks.filter(func(d): return d.name == "Standard one")[0])
+	(s._dialog.find_child("InviteAccept", true, false) as Button).pressed.emit()
+	var acc := _sent(m, "invite_accept")
+	eq([acc.size(), acc[-1].pack, acc[-1].deck.hero], [1, v[2].rules_hash(), Decks.hero("WARRIOR")], "accepted with a Standard deck")
+	_drop_versions(v, classic, m)
+
+
+func test_the_challenger_picks_the_mode() -> void:
+	var v := _eras_versions()
+	if v.is_empty():
+		return
+	var classic := Packs.active()
+	var m := _main()
+	var s: Social = m.social
+	m.server_link.dispatch({"t": "packs", "server": [_eras_entry(v)], "mine": []})
+	_version_decks(v[2])
+	s.invite("bob")
+	eq(_sent(m, "invite"), [], "not yet: the mode first")
+	var dlg := s._root.find_child("ModeDialog", true, false)
+	check(dlg != null and dlg.find_child("Mode_standard", true, false) != null, "Standard and Wild offered")
+	(dlg.find_child("Mode_wild", true, false) as Button).pressed.emit()
+	var inv := _sent(m, "invite")
+	eq([inv.size(), inv[-1].get("format"), inv[-1].get("pack")], [1, "wild", v[2].rules_hash()], "the mode and the version sent")
+	# Standard: the remembered Wild deck does not fit: a Standard one is chosen first
+	s.invite("bob")
+	(s._root.find_child("ModeDialog", true, false).find_child("Mode_standard", true, false) as Button).pressed.emit()
+	eq(_sent(m, "invite").size(), 1, "not with a Wild deck")
+	var dc := s._root.find_child("DeckDialog", true, false).get_child(0) as DeckChooser
+	eq(dc.format, "standard")
+	dc.chosen.emit(dc.decks.filter(func(d): return d.name == "Standard one")[0])
+	inv = _sent(m, "invite")
+	eq([inv.size(), inv[-1].format, inv[-1].deck.hero], [2, "standard", Decks.hero("WARRIOR")], "sent with the Standard deck")
+	# a version with one mode: sent at once, without one
+	Packs.set_active(v[3])
+	m.server_link.dispatch({"t": "packs", "server": [{"id": v[0].id(), "rules_hash": v[1].rules_hash(), "content_hash": "x",
+		"versions": [{"id": v[3].version_id, "rules_hash": v[3].rules_hash()}]}], "mine": []})
+	DeckStore.write(DeckStore.file(DeckStore.key(v[3])), [Deck.from_dict({"name": "Basic", "hero": Decks.hero("MAGE"), "cards": Decks.basic("MAGE")}).to_dict()])
+	s.invite("bob")
+	check(_sent(m, "invite").size() == 3 and not _sent(m, "invite")[-1].has("format"), "one mode: no question")
+	_drop_versions(v, classic, m)

@@ -101,6 +101,10 @@ class Server:
 	## The invite's game: the server's entry {id, name, version, rules_hash, content_hash, size, url}
 	## ({} from an older server: the active game).
 	var invite_pack := {}
+	## The rules the invite is played in (0.79: a version of the pack, whose entry names its default version; "" = the
+	## entry's) and the mode the inviter chose ("standard", "wild"; "" = the game's only one).
+	var invite_rules := ""
+	var invite_format := ""
 	## Its download for the invite is under way (the content hash; "" = none).
 	var fetching := ""
 
@@ -602,18 +606,66 @@ func watch(user: String) -> void:
 	show_panel(false)
 
 
-## A friendly game with a friend on the panel's server (the active game must be one it plays).
+## A friendly game with a friend on the panel's server (the active game must be one it plays), in the version the
+## player is in; a version with Standard and Wild asks for the mode first (the friend's deck must fit it too).
 func invite(user: String) -> void:
-	var d := ServerView.remembered_deck(link)
-	if d == null:
-		toast(tr("Choose your deck"))
-		return
 	if not link.has_game(Packs.active(), true):
 		toast(link.game_problem(Packs.active(), true))
 		return
+	var formats := CardDb.formats()
+	if formats.size() < 2:
+		_send_invite(user, "")
+		return
+	var dim := _dim("ModeDialog")
+	var p := Panel.new()
+	p.add_theme_stylebox_override("panel", Tactile.panel(Palette.frame(Color(0.11, 0.075, 0.045, 0.96), 14, true)))
+	p.position = Vector2(400, 230)
+	p.size = Vector2(480, 230)
+	dim.add_child(p)
+	var q := Palette.label(tr("A friendly game with %s: the mode") % user, 22, Palette.ATTACK)
+	q.position = Vector2(20, 18)
+	q.custom_minimum_size.x = 440
+	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(q)
+	_fit_line(q, 440)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	row.position = Vector2(20, 70)
+	row.custom_minimum_size.x = 440
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	p.add_child(row)
+	for f in formats:
+		var b := Palette.button(tr("Standard" if f == "standard" else "Wild"), "Mode_" + f)
+		b.custom_minimum_size = Vector2(210, 56)
+		Icons.attach(b, f, 26)
+		b.pressed.connect(func():
+			dim.queue_free()
+			_send_invite(user, f))
+		row.add_child(b)
+	var cancel := Palette.button(tr("Cancel"), "ModeCancel")
+	cancel.position = Vector2(140, 150)
+	cancel.custom_minimum_size = Vector2(200, 54)
+	cancel.pressed.connect(dim.queue_free)
+	p.add_child(cancel)
+
+
+## Sends the invite with the remembered deck (one of the mode: else one is chosen first).
+func _send_invite(user: String, format: String) -> void:
+	var d := ServerView.remembered_deck(link)
+	if d == null or not fits(d, format):
+		_pick_deck(format, func(dk: Deck): _send_invite(user, format))
+		return
 	link.game_deck = d
-	link.send(link.with_pack({"t": "invite", "to": user, "deck": d.to_message()}))
+	var msg := link.with_pack({"t": "invite", "to": user, "deck": d.to_message()})
+	if format != "":
+		msg["format"] = format
+	link.send(msg)
 	toast(tr("Invitation sent to %s") % user)
+
+
+## Whether a deck can be played in a mode ("standard": no Wild deck; "": any).
+static func fits(d: Deck, format: String) -> bool:
+	return not (format == "standard" and d.wild_only())
 
 
 # --- chats --------------------------------------------------------------------
@@ -756,39 +808,65 @@ func _show_invite() -> void:
 	p.add_child(q)
 	_fit_line(q, 480)  # one line: a second one would run into the lines below (wide pack fonts, long names)
 	var how := invite_game(_invite)
+	var y := 64.0
+	var there := invite_target(_invite)
+	var switch := how == "use" and there and there.version_id != "" and Packs.active() and there.whole() == Packs.active().whole()
 	if not _invite.invite_pack.is_empty():
 		var e := _invite.invite_pack
 		var game := tr("Game: %s") % ServerView.entry_title(e)
+		if switch:  # the friend is in another version of this game
+			game = tr("%s is in %s: switch to it to play?") % [invite_from, Versions.label(there.whole(), there.version_id)]
 		if how == "download":
 			game += "  ·  " + tr("download %s") % Packs.size_text(int(e.get("size", 0)))
 		var g := Palette.label(game, 18, Palette.TEXT if how == "" else Palette.SELECTED)
 		g.name = "InviteGame"
-		g.position = Vector2(40, 70)
-		g.custom_minimum_size.x = 440
-		g.clip_text = true
+		g.position = Vector2(40, y)
+		g.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		g.custom_minimum_size = Vector2(440, 0)
+		g.max_lines_visible = 3
+		g.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		p.add_child(g)
+		y += 6 + 26 * clampi(g.get_line_count(), 1, 3)
+	if _invite.invite_format != "":
+		var mode := Palette.label(tr("Mode: %s") % tr("Standard" if _invite.invite_format == "standard" else "Wild"), 18)
+		mode.name = "InviteMode"
+		mode.position = Vector2(70, y)
+		p.add_child(mode)
+		var icon := IconView.new()
+		icon.kind = _invite.invite_format
+		icon.position = Vector2(40, y + 1)
+		icon.size = Vector2(24, 24)
+		p.add_child(icon)
+		y += 30
 	var d := ServerView.remembered_deck(_invite.link) if how == "" else null
-	var deck_line := Palette.label(tr("Your deck:") if how == "" else tr("You choose a deck of this game after it"), 18)
-	deck_line.position = Vector2(40, 100)
+	if d and not fits(d, _invite.invite_format):
+		d = null  # (a Wild deck for a Standard game: another one is chosen)
+	var later := tr("You choose a deck of that version after the switch") if switch else tr("You choose a deck of this game after it")
+	var deck_line := Palette.label(tr("Your deck:") if how == "" else later, 18)
+	deck_line.position = Vector2(40, y)
 	p.add_child(deck_line)
+	y += 28
 	if d:
 		var row := DeckTiles.DeckRow.new(d)
 		row.name = "InviteDeck"
-		row.position = Vector2(40, 128)
+		row.position = Vector2(40, y)
 		row.size = Vector2(440, 68)
 		row.tooltip_text = tr("Choose a deck")
 		row.pressed.connect(_choose_invite_deck)
 		p.add_child(row)
 	elif how == "":
 		var pick := Palette.button(tr("Choose a deck"), "InviteChooseDeck")
-		pick.position = Vector2(40, 132)
+		pick.position = Vector2(40, y + 4)
 		pick.custom_minimum_size = Vector2(440, 56)
 		pick.pressed.connect(_choose_invite_deck)
 		p.add_child(pick)
+	y += 94 if how == "" else 24
+	p.size.y = y + 78
+	p.position.y = (720 - p.size.y) / 2.0
 	for i in 2:
 		var yes := tr("Download and play") if how == "download" else tr("Accept")
 		var b := Palette.button(yes if i == 0 else tr("Decline"), "InviteAccept" if i == 0 else "InviteDecline")
-		b.position = Vector2(40 + i * 230, 222)
+		b.position = Vector2(40 + i * 230, y)
 		b.custom_minimum_size = Vector2(210, 54)
 		b.pressed.connect(answer_invite.bind(i == 0))
 		p.add_child(b)
@@ -804,18 +882,32 @@ static func _fit_line(l: Label, width: float) -> void:
 
 
 func _choose_invite_deck() -> void:
+	_pick_deck(_invite.invite_format, func(_dk: Deck): _show_invite(), _invite.link)
+
+
+## A dark layer over every screen (a dialog's).
+func _dim(dim_name: String, alpha := 0.6) -> ColorRect:
 	var dim := ColorRect.new()
-	dim.name = "DeckDialog"
-	dim.color = Color(0.05, 0.03, 0.02, 0.95)
+	dim.name = dim_name
+	dim.color = Color(0.05, 0.03, 0.02, alpha)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(dim)
+	return dim
+
+
+## The deck window: a deck of the mode (format) is chosen, remembered for the server, then `then` (with it).
+func _pick_deck(format: String, then: Callable, l: ServerLink = null) -> void:
+	if l == null:
+		l = link
+	var dim := _dim("DeckDialog", 0.95)
 	var c := DeckChooser.new()
+	c.format = format
 	c.position = Vector2(140, 90)
 	c.size = Vector2(1000, 580)
 	c.chosen.connect(func(dk: Deck):
-		_invite.link.remember({"deck": {"name": dk.name, "hero": dk.hero}})
+		l.remember({"deck": {"name": dk.name, "hero": dk.hero}})
 		dim.queue_free()
-		_show_invite())
+		then.call(dk))
 	c.back.connect(dim.queue_free)
 	c.edit_decks.connect(func():
 		dim.queue_free()
@@ -827,9 +919,25 @@ func _choose_invite_deck() -> void:
 ## has (accepting switches to it); "download" = the server has to send it first.
 static func invite_game(srv: Server) -> String:
 	var e := srv.invite_pack
-	if e.is_empty() or not Packs.active() or str(e.get("rules_hash", "")) == Packs.active().rules_hash():
+	if e.is_empty() or not Packs.active() or invite_rules(srv) == Packs.active().rules_hash():
 		return ""
-	return "use" if ServerLink.local_pack(e) else "download"
+	return "use" if invite_target(srv) else "download"
+
+
+## The rules the invite is played in: its version's (`rules`), else its entry's.
+static func invite_rules(srv: Server) -> String:
+	return srv.invite_rules if srv.invite_rules != "" else str(srv.invite_pack.get("rules_hash", ""))
+
+
+## The player's pack for the invite (a pack with versions: the view of the invite's version), or null.
+static func invite_target(srv: Server) -> Pack:
+	var p := ServerLink.local_pack(srv.invite_pack)
+	if p == null or p.versions().is_empty():
+		return p
+	for v in p.versions():
+		if v is Dictionary and str(v.get("rules_hash", "")) == invite_rules(srv):
+			return p.whole().version_view(str(v.get("id", "")))
+	return null
 
 
 func answer_invite(accept: bool) -> void:
@@ -847,18 +955,19 @@ func answer_invite(accept: bool) -> void:
 					_dialog.queue_free()
 					_dialog = null
 				return
-			"use":
-				Packs.set_active(ServerLink.local_pack(srv.invite_pack))
+			"use":  # another game, or another version of this one (the friend's sub-game): switched to
+				Packs.set_active(invite_target(srv))
 	var d := ServerView.remembered_deck(l)
-	if accept and d == null:  # no deck in this game yet: choose one
+	if accept and (d == null or not fits(d, srv.invite_format)):  # no deck in this game (or mode) yet: choose one
 		toast(tr("Choose your deck"))
 		_show_invite()
+		_choose_invite_deck()
 		return
 	if accept and d:
 		l.game_deck = d
 		var msg := {"t": "invite_accept", "from": srv.invite_from, "deck": d.to_message()}
-		if srv.invite_pack.has("rules_hash"):
-			msg["pack"] = srv.invite_pack.rules_hash
+		if invite_rules(srv) != "":
+			msg["pack"] = invite_rules(srv)
 		l.send(msg)
 	else:
 		l.send({"t": "invite_decline", "from": srv.invite_from})
@@ -930,6 +1039,8 @@ func _on_message(msg: Dictionary, srv: Server) -> void:
 		"invite":
 			srv.invite_from = str(msg.get("from", ""))
 			srv.invite_pack = msg.get("pack") if msg.get("pack") is Dictionary else {}
+			srv.invite_rules = str(msg.get("rules", "")) if msg.get("rules") is String else ""
+			srv.invite_format = str(msg.get("format", "")) if msg.get("format") is String else ""
 			_invite = srv
 			if in_match:
 				toast(_about(srv, tr("%s invites you to a friendly game") % srv.invite_from))
@@ -953,7 +1064,8 @@ func _on_invite_download(h: String, res: Dictionary, srv: Server) -> void:
 			_invite = srv
 			_show_invite()
 		return
-	Packs.set_active(res.pack)
+	var there := invite_target(srv) if srv.invite_from != "" else null
+	Packs.set_active(there if there else res.pack)  # (a pack with versions: the invite's version)
 	if srv.invite_from == "":
 		return  # the invite went away meanwhile
 	_invite = srv

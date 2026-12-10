@@ -343,10 +343,11 @@ func format_mark(d: Variant) -> String:
 	return deck_format(dk)
 
 
-## The sub-game's rules_hash on this server: its tournaments and its list chat are its own.
+## The sub-game's rules_hash on this server: its tournaments and its list chat are its own. The version's own (a
+## server entry's `rules_hash` is its default version's: another version's tournaments would take only those decks).
 func game_hash() -> String:
 	var p := Packs.active()
-	return str(link.server_pack_for(p).get("rules_hash", p.rules_hash())) if p else ""
+	return p.rules_hash() if p else ""
 
 
 func me() -> String:
@@ -1694,7 +1695,7 @@ func submit_form() -> void:
 		if p == null or not link.has_game(p):
 			say(link.game_problem(p) if p else tr("This server does not have this game"))
 			return
-		pack_hash = str(link.server_pack_for(p).get("rules_hash", p.rules_hash()))
+		pack_hash = game_hash()
 		_creating = true
 	link.send(form_message(form, form_mode, pack_hash, page_id))
 	say(tr("Sent…"))
