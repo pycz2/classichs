@@ -15,7 +15,7 @@ use rand::Rng;
 use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, Condition, ConnectionTrait, DatabaseTransaction, EntityTrait, PaginatorTrait, QueryFilter,
-    QueryOrder, QuerySelect, Set, TransactionTrait, Unchanged,
+    NotSet, QueryOrder, QuerySelect, Set, TransactionTrait, Unchanged,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -46,6 +46,27 @@ pub struct DeckIn {
     /// "standard" | "wild" (0.78, `deck_save`; older clients send none)
     #[serde(default)]
     format: Option<String>,
+    /// The deck's own card back and hero art (0.79, `valid_back` / `valid_skin`; none or "": the player's own).
+    #[serde(default)]
+    card_back: Option<String>,
+    #[serde(default)]
+    hero_skin: Option<String>,
+}
+
+/// A card back's name as the client names them (ui/card_backs.gd: "arcane", "era:<era>"); "" = the default. The
+/// client shows the default for one it does not know or that the game's version does not offer.
+pub fn valid_back(b: &str) -> bool {
+    b.len() <= 40 && b.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_' || c == b':')
+}
+
+/// A hero skin's card id ("HERO_08a"); "" = the base hero. The client shows the base hero for one it has no picture of.
+pub fn valid_skin(s: &str) -> bool {
+    s.len() <= 40 && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+}
+
+/// An account's hero art per class (`accounts.hero_skins`).
+pub fn hero_skins(a: &account::Model) -> serde_json::Map<String, Value> {
+    serde_json::from_str(&a.hero_skins).unwrap_or_default()
 }
 
 #[derive(Deserialize)]
@@ -79,6 +100,13 @@ enum In {
     },
     SetTag { tag: String },
     SetAvatar { avatar: String },
+    /// The card back for every sub-game and the hero art of classes (0.79; a class -> "": the base hero again).
+    SetLooks {
+        #[serde(default)]
+        card_back: Option<String>,
+        #[serde(default)]
+        hero_skins: Option<HashMap<String, String>>,
+    },
     Friends {},
     FriendAdd { tag: String },
     FriendAccept { user: String },
@@ -449,7 +477,7 @@ pub(crate) async fn me_json(c: &impl ConnectionTrait, sub: i64, me: i64, rules: 
     let a = db::account_by_id(c, me).await?.ok_or_else(|| not_found("account"))?;
     let rules = rules.with_format(&rules.format).unwrap_or_else(|| rules.clone()); // no format: the default one
     let s = db::standing(c, sub, me, &rules.ladder_key(), &rules.ladder).await?;
-    Ok(json!({"user": a.name, "tag": a.tag, "avatar": db::avatar(&a), "rank": rank_json(c, &s).await?, "arena": arena_json(c, sub, me, &rules.rules_hash).await?,
+    Ok(json!({"user": a.name, "tag": a.tag, "avatar": db::avatar(&a), "card_back": a.card_back, "hero_skins": hero_skins(&a), "rank": rank_json(c, &s).await?, "arena": arena_json(c, sub, me, &rules.rules_hash).await?,
               "season": ranked::season_name(s.season), "pack": rules.rules_hash, "format": rules.format}))
 }
 
@@ -541,7 +569,15 @@ fn deck_value(d: &DeckIn, arena: bool) -> Result<Value, E> {
     if d.cards.len() > 200 || d.hero.len() > 64 || d.cards.iter().any(|c| c.len() > 64) {
         return Err(e("deck", "This deck is not valid"));
     }
-    Ok(json!({"hero": d.hero, "cards": d.cards, "arena": arena}))
+    let mut v = json!({"hero": d.hero, "cards": d.cards, "arena": arena});
+    for (k, x, ok) in [("card_back", &d.card_back, valid_back as fn(&str) -> bool), ("hero_skin", &d.hero_skin, valid_skin)] {
+        match x.as_deref() {
+            Some(x) if !ok(x) => return Err(e("deck", "This deck is not valid")),
+            Some(x) if !x.is_empty() => v[k] = json!(x),
+            _ => {}
+        }
+    }
+    Ok(v)
 }
 
 /// A deck to keep (`deck_save`): its name, if every card is one the pack's rules allow in it.
@@ -579,7 +615,7 @@ pub(crate) async fn game_settings_msg<C: ConnectionTrait>(db: &C, sub: i64, me: 
 pub(crate) fn deck_json(d: &deck::Model) -> Value {
     let cards: Value = serde_json::from_str(&d.cards).unwrap_or_else(|_| json!([]));
     json!({"id": d.id, "pack": d.pack, "version": d.version, "name": d.name, "hero": d.hero, "cards": cards, "format": d.format,
-           "created": d.created, "updated": d.updated})
+           "card_back": d.card_back, "hero_skin": d.hero_skin, "created": d.created, "updated": d.updated})
 }
 
 /// A kept deck's format (the client's Deck.format): "wild" when asked for (Make Wild), or when a card is not one of the
@@ -852,6 +888,8 @@ impl Session {
                 let (rules, _) = self.game_of(pack.as_deref(), Some(me)).await?;
                 let name = deck_to_keep(&d, &rules)?;
                 let (now, cards) = (ranked::now(), json!(d.cards).to_string());
+                // (an older client sends no looks: the deck keeps its own)
+                let (back, skin) = (d.card_back.clone().map_or(NotSet, Set), d.hero_skin.clone().map_or(NotSet, Set));
                 let row = match id {
                     Some(i) => {
                         let i = deck_id(i)?;
@@ -861,7 +899,7 @@ impl Session {
                             return Err(e("pack", "This deck is of another game"));
                         }
                         let format = deck_format(rules.rs, &d.cards, d.format.as_deref().unwrap_or(&old.format));  // (an older client: as it was)
-                        deck::ActiveModel { id: Unchanged(i), name: Set(name), hero: Set(d.hero), cards: Set(cards), format: Set(format), updated: Set(now), ..Default::default() }
+                        deck::ActiveModel { id: Unchanged(i), name: Set(name), hero: Set(d.hero), cards: Set(cards), format: Set(format), card_back: back, hero_skin: skin, updated: Set(now), ..Default::default() }
                             .update(db)
                             .await?
                     }
@@ -877,6 +915,8 @@ impl Session {
                             name: Set(name),
                             hero: Set(d.hero),
                             format: Set(deck_format(rules.rs, &d.cards, d.format.as_deref().unwrap_or(""))),
+                            card_back: back,
+                            hero_skin: skin,
                             cards: Set(cards),
                             created: Set(now),
                             updated: Set(now),
@@ -1000,6 +1040,35 @@ impl Session {
                 for f in friend_ids(db, me).await? {
                     push_friends(&app, f).await;
                 }
+                self.send_me(me).await
+            }
+            In::SetLooks { card_back, hero_skins: skins } => {
+                let mut row = account::ActiveModel { id: Unchanged(me), ..Default::default() };
+                if let Some(b) = card_back {
+                    if !valid_back(&b) {
+                        return Err(e("bad_looks", "No such card back"));
+                    }
+                    row.card_back = Set(b);
+                }
+                if let Some(skins) = skins {
+                    let a = db::account_by_id(db, me).await?.ok_or_else(|| e("not_found", "No such account"))?;
+                    let mut all = hero_skins(&a);
+                    for (class, skin) in skins {
+                        if class.is_empty() || !valid_skin(&class) || !valid_skin(&skin) {
+                            return Err(e("bad_looks", "No such hero"));
+                        }
+                        if skin.is_empty() {
+                            all.remove(&class);
+                        } else {
+                            all.insert(class, json!(skin));
+                        }
+                    }
+                    if all.len() > 40 {
+                        return Err(e("bad_looks", "No such hero"));
+                    }
+                    row.hero_skins = Set(Value::Object(all).to_string());
+                }
+                row.update(db).await?;
                 self.send_me(me).await
             }
             In::Friends {} => self.ok(friends_json(&app, me).await?),

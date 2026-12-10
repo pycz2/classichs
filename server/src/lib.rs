@@ -191,6 +191,9 @@ pub struct LiveGame {
     /// Their pictures (`db::avatar`) and, in a ranked game, ranks (else null): spectators see them by the names.
     pub avatars: [String; 2],
     pub ranks: [Value; 2],
+    /// Their looks (`game::looks_of`) and the board (`match.board`): spectators see the same.
+    pub looks: [Value; 2],
+    pub board: u32,
     pub started: i64,
     pub turn: i64,
     pub current: i64,

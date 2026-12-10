@@ -1359,3 +1359,57 @@ async fn avatars_and_ranks_in_ranked_matches() {
     assert_eq!((ma["rank"]["rank"].as_i64(), ma["opponent"]["rank"]["rank"].as_i64()), (Some(25), Some(25)));
     assert_eq!(mb["opponent"]["rank"]["rank"], 25);
 }
+
+/// Looks (0.79): `set_looks` keeps an account's card back (one for every sub-game) and hero art per class; a deck
+/// keeps its own (`deck_save`, an older client's save without them keeps them); a `match` carries each side's looks
+/// (the deck's own first, else the account's) and one board number for both; spectators and the replay get the same.
+#[tokio::test]
+async fn looks_and_the_board_in_matches() {
+    let (addr, _app) = server(std_server()).await;
+    let mut a = C::register(addr, "Lena").await;
+    let mut b = C::register(addr, "Mark").await;
+    a.send(json!({"t": "me"})).await;
+    let me = a.want("me").await["me"].clone();
+    assert_eq!((me["card_back"].as_str(), &me["hero_skins"]), (Some(""), &json!({})));
+    a.send(json!({"t": "set_looks", "card_back": "Bad Back!"})).await;
+    assert_eq!(a.want("error").await["code"], "bad_looks");
+    a.send(json!({"t": "set_looks", "card_back": "era:gvg", "hero_skins": {"MAGE": "HERO_08a", "PRIEST": "HERO_09a"}})).await;
+    let me = a.want("me").await["me"].clone();
+    assert_eq!((me["card_back"].as_str(), &me["hero_skins"]), (Some("era:gvg"), &json!({"MAGE": "HERO_08a", "PRIEST": "HERO_09a"})));
+    a.send(json!({"t": "set_looks", "hero_skins": {"PRIEST": ""}})).await;
+    assert_eq!(a.want("me").await["me"]["hero_skins"], json!({"MAGE": "HERO_08a"}), "\"\": the base hero again");
+
+    let mut own = deck("WARRIOR");
+    own["card_back"] = json!("tide");
+    own["hero_skin"] = json!("HERO_01a");
+    b.send(json!({"t": "deck_save", "deck": own})).await;
+    let s = b.want("deck_saved").await["deck"].clone();
+    assert_eq!((s["card_back"].as_str(), s["hero_skin"].as_str()), (Some("tide"), Some("HERO_01a")));
+    b.send(json!({"t": "deck_save", "id": s["id"], "deck": deck("WARRIOR")})).await;
+    let s = b.want("deck_saved").await["deck"].clone();
+    assert_eq!((s["card_back"].as_str(), s["hero_skin"].as_str()), (Some("tide"), Some("HERO_01a")), "kept");
+    let mut bad = deck("WARRIOR");
+    bad["hero_skin"] = json!("../x");
+    b.send(json!({"t": "queue", "mode": "casual", "deck": bad})).await;
+    assert_eq!(b.want("error").await["code"], "deck");
+
+    a.send(json!({"t": "queue", "mode": "casual", "deck": deck("MAGE")})).await;
+    a.want("queued").await;
+    b.send(json!({"t": "queue", "mode": "casual", "deck": own})).await;
+    b.want("queued").await;
+    let ma = a.want("match").await;
+    let mb = b.want("match").await;
+    let (lena, mark) = (json!({"back": "era:gvg", "hero": "HERO_08a"}), json!({"back": "tide", "hero": "HERO_01a"}));
+    assert_eq!((&ma["looks"], &ma["opponent"]["looks"]), (&lena, &mark));
+    assert_eq!((&mb["looks"], &mb["opponent"]["looks"]), (&mark, &lena));
+    assert!(ma["board"].as_u64().is_some() && ma["board"] == mb["board"], "one board: {} {}", ma["board"], mb["board"]);
+
+    let you = ma["you"].as_i64().unwrap();
+    a.send(json!({"t": "act", "action": {"type": "concede", "player": you}})).await;
+    a.want("game_over").await;
+    a.send(json!({"t": "replay", "game": ma["game"]})).await;
+    let r = a.want("replay").await["data"].clone();
+    assert_eq!(r["board"], ma["board"]);
+    assert_eq!(r["players"][you as usize]["looks"], lena);
+    assert_eq!(r["players"][1 - you as usize]["looks"], mark);
+}

@@ -467,6 +467,17 @@ Full details: the design doc.
   rows and `match` (`avatar` = mine, `opponent.avatar`); `avatars` by seat beside `players` in `spectating`
   and `replays`, `players[].avatar` in a replay's data; `avatars: {tag: avatar}` in `tournament` (the
   entrants and the creator) and `t_list` (the creators and winners). An older client ignores them.
+- Looks (0.79): an account's card back for every sub-game of the server and its hero art per class:
+  `set_looks {card_back?, hero_skins?: {class: skin}}` → `me` (`me.card_back`, `me.hero_skins: {class: skin}`).
+  A back is a client's name (`arcane`, `era:gvg`…; lower-case letters, digits, `_`, `:`, ≤ 40), a skin a hero
+  skin's card id (`HERO_08a`; letters, digits, `_`, ≤ 40); else `error bad_looks`. `""` = the default back / the
+  base hero (a class given `""` is removed). A deck may have its own (`deck.card_back`, `deck.hero_skin` in
+  `deck_save`, `queue`, `invite`, `invite_accept`; a bad one: `error deck`). A game's side gets the deck's own,
+  else the account's back and its skin for the deck's class: `looks: {back, hero}` in `match` (mine and
+  `opponent.looks`), `looks: [l0, l1]` by seat in `spectating`, `players[].looks` in a replay's data. A client
+  shows the default back for a back it does not have or that the game's version does not offer, and the base
+  hero for a skin it has no picture of. One `board` number per game (`match.board`, `spectating.board`, the
+  replay's `board`): every table of it shows the board `board % n` of the n boards it may show.
 - Ladders: `ladder {pack?, format?, mode?: "ranked" | "arena", offset?}` → `ladder {mode, pack, format, season,
   total, offset, page (50), list, me, top, min_runs}`: a page of the public ladder of that game (and format),
   without `offset` the page around the player; `me` = his row (null: not on it); `top` = the Top 100 Legends
@@ -521,7 +532,8 @@ Full details: the design doc.
   (none, as before 0.78: the account's only run, else the default game's); `me {pack}` carries
   that version's run. A run whose pack left the server answers `error pack` (retire it).
 - Games (the server holds the game; seats are 0 and 1, who goes first is random):
-  - S→C `match {game, mode, opponent: {user, tag, avatar, rank?}, you: 0|1, pack, avatar, rank?, rejoin?: true}`
+  - S→C `match {game, mode, opponent: {user, tag, avatar, looks, rank?}, you: 0|1, pack, avatar, looks, board, rank?,
+    rejoin?: true}` (`looks`, `board`: see Looks)
     (`pack`: the game's rules_hash; `rank`, `opponent.rank`: a ranked game's ranks at its start, `{rank, stars,
     legend, streak}` as in `me`, shown by the names).
   - S→C `state {game, view, events, result}` to both players after the start (the
@@ -551,7 +563,7 @@ Full details: the design doc.
 - Spectators (module `spectate`): a friend's entry in `friends` carries `in_game: {game,
   mode}` (null when not in a game). `spectate {user}` (friends only: `error not_friends`;
   `error not_in_game`; `error spectate` when the game has 20 spectators or the asker plays
-  one) → `spectating {game, mode, pack, players: [n0, n1], avatars: [a0, a1], ranks: [r0, r1] (a ranked game's,
+  one) → `spectating {game, mode, pack, players: [n0, n1], avatars: [a0, a1], looks: [l0, l1], board, ranks: [r0, r1] (a ranked game's,
   else nulls), seat, full, elapsed}` (elapsed: the
   seconds the game has run, for the spectator's match clock) and at once a
   `spectate_state {game, view, events: [], result}` with the current view, then one after every
@@ -574,8 +586,9 @@ cards, the first time they are listed (`""` while the server no longer has their
 
 - `decks {pack?}` → `decks {list: [deck]}`: all of mine, or one game's (`pack`: a rules_hash,
   as `queue`), oldest first.
-- `deck_save {deck: {name, hero, cards, format?}, id?, pack?, ref?}` → `deck_saved {deck, ref}`
-  (`format` left out: a new deck's is worked out from its cards, an update keeps the deck's):
+- `deck_save {deck: {name, hero, cards, format?, card_back?, hero_skin?}, id?, pack?, ref?}` → `deck_saved {deck, ref}`
+  (`format` left out: a new deck's is worked out from its cards, an update keeps the deck's; the looks left
+  out: an update keeps the deck's):
   without `id` a new deck in the game of `pack` (a rules_hash; none: the default game; the
   player's own packs count too), with `id` an update of mine (`error not_found`; of another
   game: `error pack`). `ref` (≤ 64 characters) comes back as given (the client finds which of
