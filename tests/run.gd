@@ -155,6 +155,8 @@ func _run_all() -> void:
 			Settings.load_settings()
 			Locale.set_language("en")
 			Anim.instant = true  # (a test that stopped half-way may have left it off)
+			DeckPile.V = DeckPile._load()  # (a test may have tuned the decks' look: data/deck_pile.json's again)
+			DeckPile.up_mark = false
 			await t.call(name)  # a test that waits for frames ends before the next one starts (its state never leaks)
 			H.cleanup()
 			if errors.count > before + t.allowed_errors:
