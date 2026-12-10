@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://8stvhssvff5k"
+path="res://.godot/imported/tournament.webp-fbd268e742c2f6f41889c47deb2681b5.image"
+
+[deps]
+
+source_file="res://ui/icons/tournament.webp"
+dest_files=["res://.godot/imported/tournament.webp-fbd268e742c2f6f41889c47deb2681b5.image"]
+
+[params]
+

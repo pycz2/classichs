@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://jtdshmygw8oh"
+path="res://.godot/imported/type_hero.webp-4fa167b099a7d9d91ef1d29a014be9a2.image"
+
+[deps]
+
+source_file="res://ui/icons/type_hero.webp"
+dest_files=["res://.godot/imported/type_hero.webp-4fa167b099a7d9d91ef1d29a014be9a2.image"]
+
+[params]
+

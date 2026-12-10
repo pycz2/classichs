@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://b6e6i0el0ay8r"
+path="res://.godot/imported/logout.webp-1ec38861a6a531b510bd1e66df7f70e8.image"
+
+[deps]
+
+source_file="res://ui/icons/logout.webp"
+dest_files=["res://.godot/imported/logout.webp-1ec38861a6a531b510bd1e66df7f70e8.image"]
+
+[params]
+

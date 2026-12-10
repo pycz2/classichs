@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://uxodct7h6bl1"
+path="res://.godot/imported/turn_back.webp-6272d32fe1c7b3f61b24c1c9a2e4888b.image"
+
+[deps]
+
+source_file="res://ui/icons/turn_back.webp"
+dest_files=["res://.godot/imported/turn_back.webp-6272d32fe1c7b3f61b24c1c9a2e4888b.image"]
+
+[params]
+

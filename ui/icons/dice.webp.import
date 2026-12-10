@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c6mg5oy5enm84"
+path="res://.godot/imported/dice.webp-0a1b28f1e1b49d732943bc2f2e44f753.image"
+
+[deps]
+
+source_file="res://ui/icons/dice.webp"
+dest_files=["res://.godot/imported/dice.webp-0a1b28f1e1b49d732943bc2f2e44f753.image"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dxylwbhr3nh8g"
+path="res://.godot/imported/ranked.webp-4e44d2fb8499e071b618565c1807eaa3.image"
+
+[deps]
+
+source_file="res://ui/icons/ranked.webp"
+dest_files=["res://.godot/imported/ranked.webp-4e44d2fb8499e071b618565c1807eaa3.image"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://b28cb3v08gvjb"
+path="res://.godot/imported/bo3.webp-3ff59becc19c49f924d5cd3b1dd3d1a7.image"
+
+[deps]
+
+source_file="res://ui/icons/bo3.webp"
+dest_files=["res://.godot/imported/bo3.webp-3ff59becc19c49f924d5cd3b1dd3d1a7.image"]
+
+[params]
+

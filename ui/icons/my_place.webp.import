@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://7yrmjocepptb"
+path="res://.godot/imported/my_place.webp-6afebb7a87eb6186f3ea8f37189cd571.image"
+
+[deps]
+
+source_file="res://ui/icons/my_place.webp"
+dest_files=["res://.godot/imported/my_place.webp-6afebb7a87eb6186f3ea8f37189cd571.image"]
+
+[params]
+

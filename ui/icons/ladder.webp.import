@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://ba8bxatfrtl4c"
+path="res://.godot/imported/ladder.webp-b795648a19216251c53df7767f444f7e.image"
+
+[deps]
+
+source_file="res://ui/icons/ladder.webp"
+dest_files=["res://.godot/imported/ladder.webp-b795648a19216251c53df7767f444f7e.image"]
+
+[params]
+

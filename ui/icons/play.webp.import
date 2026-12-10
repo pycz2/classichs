@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dl7lsdgtkgqmo"
+path="res://.godot/imported/play.webp-408f4a3f676674d7437fd0c00fa9f364.image"
+
+[deps]
+
+source_file="res://ui/icons/play.webp"
+dest_files=["res://.godot/imported/play.webp-408f4a3f676674d7437fd0c00fa9f364.image"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://caftrqo35f6ql"
+path="res://.godot/imported/back.webp-fe4be579cc20fc51259bb9bc25dcd541.image"
+
+[deps]
+
+source_file="res://ui/icons/back.webp"
+dest_files=["res://.godot/imported/back.webp-fe4be579cc20fc51259bb9bc25dcd541.image"]
+
+[params]
+

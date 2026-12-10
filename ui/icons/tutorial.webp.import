@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dw2yctifr7l62"
+path="res://.godot/imported/tutorial.webp-6383b70c91d14b46a378838039838141.image"
+
+[deps]
+
+source_file="res://ui/icons/tutorial.webp"
+dest_files=["res://.godot/imported/tutorial.webp-6383b70c91d14b46a378838039838141.image"]
+
+[params]
+

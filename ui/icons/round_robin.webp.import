@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://b2fjy283dwm80"
+path="res://.godot/imported/round_robin.webp-d3de10d01c3932a43ccc5f0513b4abfd.image"
+
+[deps]
+
+source_file="res://ui/icons/round_robin.webp"
+dest_files=["res://.godot/imported/round_robin.webp-d3de10d01c3932a43ccc5f0513b4abfd.image"]
+
+[params]
+

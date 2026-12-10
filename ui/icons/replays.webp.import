@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bg1s2qm1qywbp"
+path="res://.godot/imported/replays.webp-b8f3da8d01796ea18e5e5d4f9dbbf2db.image"
+
+[deps]
+
+source_file="res://ui/icons/replays.webp"
+dest_files=["res://.godot/imported/replays.webp-b8f3da8d01796ea18e5e5d4f9dbbf2db.image"]
+
+[params]
+

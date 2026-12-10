@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://ubfccpfno6bx"
+path="res://.godot/imported/compare.webp-bf63a4745c40199790991368b90a120a.image"
+
+[deps]
+
+source_file="res://ui/icons/compare.webp"
+dest_files=["res://.godot/imported/compare.webp-bf63a4745c40199790991368b90a120a.image"]
+
+[params]
+

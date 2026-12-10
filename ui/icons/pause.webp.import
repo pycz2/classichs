@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://b83q6hx7ybhuc"
+path="res://.godot/imported/pause.webp-9468d0e43aa7ba6a755350654ed50d95.image"
+
+[deps]
+
+source_file="res://ui/icons/pause.webp"
+dest_files=["res://.godot/imported/pause.webp-9468d0e43aa7ba6a755350654ed50d95.image"]
+
+[params]
+

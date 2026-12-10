@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://b4n01jn2eqmml"
+path="res://.godot/imported/settings.webp-41c216e0bbdb9ecf806b21c66807c296.image"
+
+[deps]
+
+source_file="res://ui/icons/settings.webp"
+dest_files=["res://.godot/imported/settings.webp-41c216e0bbdb9ecf806b21c66807c296.image"]
+
+[params]
+
