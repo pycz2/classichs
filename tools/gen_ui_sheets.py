@@ -20,8 +20,8 @@ import icon_workshop as w
 w.OUT = Path(os.environ.get("UI_SHEETS_DIR", Path.home() / "ClassicHS-local" / "0.81" / "backs-mana"))
 STYLE_PIC = Path.home() / "ClassicHS-local" / "pages" / "icon-workshop" / "sheets" / "style_engraved.png"
 
-GEM = ("a small faceted crystal gem shaped like an upright rhombus (a diamond, a little taller than wide), set in a "
-       "thin bronze rim")
+GEM = ("a small faceted crystal gem shaped like a regular HEXAGON with a pointed top and bottom (six equal sides, like the "
+       "cost gem on a card), its facets meeting in a soft point in the middle, set in a thin bronze hexagonal rim")
 ARROW = ("a classic computer mouse arrow pointer (its sharp tip at the upper left, pointing up and to the left, a straight "
          "left edge, a short tail at the lower right), raised like a cast bronze relief, with a polished light bronze "
          "rim around it, crisp and readable at 32 pixels")
