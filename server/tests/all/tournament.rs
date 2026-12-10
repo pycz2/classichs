@@ -1017,7 +1017,9 @@ async fn arena_tournament() {
 }
 
 /// Bots without limits (0.78): 16 Super hard bots in one tournament while another has bots too; the bot games at
-/// once follow the setting ("Tournament bot games at once"), changed while they run.
+/// once follow the setting ("Tournament bot games at once"), changed while they run. 0.79: each tournament gets its
+/// fair share of the slots (the older, bigger one no longer takes every free slot: on a slow machine the other one
+/// waited for minutes); the checks wait for states, not for fixed times.
 #[tokio::test]
 async fn sixteen_superhard_bots_beside_another() {
     use classichs_server::entity::tournament::games as tgame;
@@ -1032,35 +1034,41 @@ async fn sixteen_superhard_bots_beside_another() {
     add_bots(&mut b, small, "easy", 4, 4).await;
     let t = add_bots(&mut a, big, "superhard", 16, 16).await;
     assert_eq!(t["can"]["add_bots"], false, "full");
-    assert_eq!(made(&app, "superhard").await, 16);
+    assert_eq!(made(&app, "superhard").await, 16, "the pool grew on demand");
     start_at(&app, big, now_ms() - 1000).await;
     start_at(&app, small, now_ms() - 1000).await;
-    // one at a time: never more bot games than the setting
-    let mut most = 0;
+    let of = |held: Vec<String>| {
+        let app = app.clone();
+        async move { tgame::Entity::find().filter(tgame::Column::Game.is_in(held)).all(&app.db).await.unwrap().iter().map(|g| g.tournament).collect::<HashSet<i64>>() }
+    };
+    // one at a time: never more bot games than the setting (a game starts once both bots are connected)
     let t0 = std::time::Instant::now();
-    while t0.elapsed() < Duration::from_secs(3) {
+    while app.tour.held.lock().unwrap().is_empty() {
         tournament::tick(&app).await;
-        most = most.max(app.tour.held.lock().unwrap().len());
-        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(t0.elapsed() < Duration::from_secs(60), "no bot game started");
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    assert_eq!(most, 1, "the setting: one bot game at once");
-    // more at once: both tournaments play side by side
+    for _ in 0..5 {
+        tournament::tick(&app).await;
+        assert_eq!(app.tour.held.lock().unwrap().len(), 1, "the setting: one bot game at once");
+    }
+    // more at once, at once: both tournaments play side by side (as soon as their bots are connected)
     classichs_server::settings::set(&app, 0, classichs_server::settings::TOUR_BOT_GAMES, "6").await.unwrap();
     assert_eq!(app.tour.think.places(), 6);
     let t0 = std::time::Instant::now();
     loop {
         tournament::tick(&app).await;
-        let held: Vec<String> = app.tour.held.lock().unwrap().iter().cloned().collect();
+        let held: Vec<String> = app.tour.held.lock().unwrap().keys().cloned().collect();
         assert!(held.len() <= 6, "{held:?}");
-        let of: HashSet<i64> = tgame::Entity::find().filter(tgame::Column::Game.is_in(held.clone())).all(&app.db).await.unwrap().iter().map(|g| g.tournament).collect();
-        if held.len() > 1 && of.contains(&big) && of.contains(&small) {
+        if of(held).await == HashSet::from([big, small]) {
             break;
         }
         assert!(t0.elapsed() < Duration::from_secs(60), "the tournaments did not play side by side");
-        tokio::time::sleep(Duration::from_millis(50)).await;
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    // the small one plays to its end beside the big one
+    // the small one plays to its end beside the big one's running games (the big one cancelled now: no new Super
+    // hard games, which would take every CPU of a small machine while the easy ones end)
+    tournament::admin_cancel(&app, 0, big, "test").await.unwrap();
     let fin = ended(&app, small, 300).await;
     assert_eq!(fin["status"], "finished");
-    tournament::admin_cancel(&app, 0, big, "test").await.unwrap();
 }

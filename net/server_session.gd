@@ -30,6 +30,11 @@ var player_avatar := ""
 var remote_avatar := ""
 var player_rank := {}
 var remote_rank := {}
+## The players' looks ({back, hero}: Looks; {} = an older server's: the defaults) and the board both tables show
+## (`match.board`; -1: none sent): server/README.md, "Looks".
+var player_looks := {}
+var remote_looks := {}
+var board := -1
 var deck: Deck
 var match_: Match
 ## Why the session ended: "left", "connection", "desync" (the server's game differs).
@@ -63,6 +68,9 @@ func setup(p_link: Object, msg: Dictionary, p_name: String, d: Deck) -> void:
 	player_avatar = str(msg.avatar) if Avatar.valid(msg.get("avatar")) else Avatar.of(player_name)
 	remote_rank = opp.rank if opp.get("rank") is Dictionary else {}
 	player_rank = msg.rank if msg.get("rank") is Dictionary else {}
+	player_looks = msg.looks if msg.get("looks") is Dictionary else {}
+	remote_looks = opp.looks if opp.get("looks") is Dictionary else {}
+	board = int(msg.board) if msg.get("board") is float and msg.board >= 0 else -1
 	deck = d
 	_want_pack = str(msg.get("pack", ""))
 	_use_pack()

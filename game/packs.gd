@@ -632,14 +632,17 @@ static func stored(p: Pack, file: String) -> String:
 	var at := p._from(file) if file != "" else []
 	return "%s|%s" % [at[0].path, at[0]._files[at[1]]] if not at.is_empty() else ""
 static var _board: Texture2D  # the board board() gave last
+## The number board() chose by last (a network game's tables share it: the server's `board`, code play's seed).
+static var board_pick := 0
 
 
-## A match's board: at random from the boards (ui/board.*) of the active version's era and every earlier era
-## (era_views), each picture once; `none` when they have none. keep: the one given last (the same match's table
-## built again: a replay's seek).
-static func board(none: Texture2D = null, keep := false) -> Texture2D:
-	if keep and _board:
+## A match's board: from the boards (ui/board.*) of the active version's era and every earlier era (era_views), each
+## picture once, in that order: the pick-th of them (counted round), or one at random (pick < 0); `none` when they
+## have none. keep: the one given last (the same match's table built again: a replay's seek).
+static func board(none: Texture2D = null, keep := false, pick := -1) -> Texture2D:
+	if keep and _board and pick < 0:
 		return _board
+	board_pick = pick if pick >= 0 else randi() % (1 << 30)
 	var all := {}  # the stored file -> [the view, its path there]
 	for v: Pack in era_views():
 		var f := v.find("ui", "board", Pack.IMAGE_EXT)
@@ -648,7 +651,7 @@ static func board(none: Texture2D = null, keep := false) -> Texture2D:
 	if all.is_empty():
 		_board = null
 		return none
-	var key: String = all.keys().pick_random()
+	var key: String = all.keys()[board_pick % all.size()]
 	if not _pictures.has(key):
 		_pictures[key] = all[key][0].texture(all[key][1])
 	_board = _pictures[key]

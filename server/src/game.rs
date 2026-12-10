@@ -53,9 +53,10 @@ struct Ctx {
     started: i64,
     /// The `match` message for each player (sent again on a rejoin).
     hello: [Value; 2],
-    /// The replay's setup: {name, hero, cards} by seat, and the seed.
+    /// The replay's setup: {name, hero, cards, looks} by seat, the seed and the board (`match.board`).
     players: [Value; 2],
     seed: u32,
+    board: u32,
 }
 
 /// Starts a game between two players ([account, deck]) in a pack; the seats are drawn at random.
@@ -122,10 +123,12 @@ async fn begin(app: AppRef, sub: i64, mode: Mode, rules: Arc<GameRules>, mut pla
         }
     }
     let avatars = [db::avatar(&accs[0]), db::avatar(&accs[1])];
+    let looks: [Value; 2] = std::array::from_fn(|p| looks_of(rs, &accs[p], &players[p].1));
+    let board: u32 = rand::thread_rng().gen_range(0..1 << 30); // (both tables show the same board: `board % boards`)
     let hello: [Value; 2] = std::array::from_fn(|p| {
         let o = &accs[1 - p];
-        let mut m = json!({"t": "match", "game": id, "mode": mode, "opponent": {"user": db::tag(o), "tag": db::tag(o), "avatar": avatars[1 - p]},
-                           "you": p, "pack": rules.rules_hash, "format": rules.format, "avatar": avatars[p]});
+        let mut m = json!({"t": "match", "game": id, "mode": mode, "opponent": {"user": db::tag(o), "tag": db::tag(o), "avatar": avatars[1 - p], "looks": looks[1 - p]},
+                           "you": p, "pack": rules.rules_hash, "format": rules.format, "avatar": avatars[p], "looks": looks[p], "board": board});
         if mode == Mode::Ranked {
             m["rank"] = ranks[p].clone();
             m["opponent"]["rank"] = ranks[1 - p].clone();
@@ -150,7 +153,7 @@ async fn begin(app: AppRef, sub: i64, mode: Mode, rules: Arc<GameRules>, mut pla
             hub.send(*a, &hello[p]);
         }
         hub.games.insert(id.clone(), LiveGame {
-            sub, tx: tx.clone(), mode, pack: rules.rules_hash.clone(), pack_name: packs::short_name(&rules), ids, names: names.clone(), tags: [db::tag(&accs[0]), db::tag(&accs[1])], avatars: avatars.clone(), ranks: ranks.clone(), started: ranked::now(), turn: game.turn,
+            sub, tx: tx.clone(), mode, pack: rules.rules_hash.clone(), pack_name: packs::short_name(&rules), ids, names: names.clone(), tags: [db::tag(&accs[0]), db::tag(&accs[1])], avatars: avatars.clone(), looks: looks.clone(), board, ranks: ranks.clone(), started: ranked::now(), turn: game.turn,
             current: game.current as i64, actions: 0,
         });
         for (p, a) in ids.iter().enumerate() {
@@ -172,10 +175,20 @@ async fn begin(app: AppRef, sub: i64, mode: Mode, rules: Arc<GameRules>, mut pla
                          "pack_name": pack_name})),
     );
     let timers = app.timers.unwrap_or(rules.timers);
-    let players: [Value; 2] = std::array::from_fn(|p| json!({"name": names[p], "hero": decks[p].hero, "cards": decks[p].cards}));
-    let ctx = Ctx { app, sub, id: id.clone(), mode, rules, timers, ids, names, started: ranked::now(), hello, players, seed };
+    let players: [Value; 2] =
+        std::array::from_fn(|p| json!({"name": names[p], "hero": decks[p].hero, "cards": decks[p].cards, "looks": looks[p]}));
+    let ctx = Ctx { app, sub, id: id.clone(), mode, rules, timers, ids, names, started: ranked::now(), hello, players, seed, board };
     tokio::spawn(run(ctx, game, rx));
     Some(id)
+}
+
+/// A side's looks in a game (0.79): `{"back", "hero"}`, the deck's own (`ws::DeckIn`), else the account's card back
+/// and its hero art for the deck's class; "" = the default back / the base hero.
+fn looks_of(rs: &classichs_engine::ruleset::Ruleset, a: &db::Account, deck: &Value) -> Value {
+    let own = |k: &str| deck[k].as_str().filter(|s| !s.is_empty()).map(str::to_string);
+    let class = deck["hero"].as_str().and_then(|h| rs.class_of_champion(h)).unwrap_or_default();
+    let skin = own("hero_skin").or_else(|| crate::ws::hero_skins(a).get(class).and_then(Value::as_str).map(str::to_string));
+    json!({"back": own("card_back").unwrap_or_else(|| a.card_back.clone()), "hero": skin.unwrap_or_default()})
 }
 
 /// The end of a game: (winner, reason); winner −1 = nobody.
@@ -533,7 +546,7 @@ fn replay(ctx: &Ctx, g: &Game, winner: i64, reason: &str, ended: i64) -> Value {
     let actions: Vec<Value> = g.history.iter().skip(1).map(|h| Value::Object(h.action.clone())).collect();
     json!({"format": "classichs-replay", "v": 1, "game": ctx.id, "mode": ctx.mode.as_str(), "pack": ctx.rules.rules_hash, "game_format": ctx.rules.format,
            "pack_id": ctx.rules.id, "pack_name": packs::short_name(&ctx.rules), "started": ctx.started, "ended": ended,
-           "players": ctx.players, "seed": ctx.seed, "first": -1, "actions": actions,
+           "players": ctx.players, "seed": ctx.seed, "board": ctx.board, "first": -1, "actions": actions,
            "result": {"winner": winner, "reason": reason, "turns": g.turn}, "hash": g.state_hash()})
 }
 

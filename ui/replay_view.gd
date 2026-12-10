@@ -215,6 +215,8 @@ func _show_at(k: int) -> void:
 	view.replay_side = replay.me()
 	view.player_names = [replay.name(0), replay.name(1)]
 	view.player_avatars = [replay.avatar(0), replay.avatar(1)]
+	view.looks = [replay.looks(0), replay.looks(1)]
+	view.board_pick = replay.board()
 	_holder.add_child(view)
 	view.bind(m)
 	_update_labels(k)

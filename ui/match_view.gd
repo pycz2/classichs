@@ -45,6 +45,11 @@ var player_names: Array = ["", ""]
 ## ranks ({rank, stars, legend}; {} = none): shown by the names.
 var player_avatars: Array = ["", ""]
 var player_ranks: Array = [{}, {}]
+## The players' looks by seat ({back, hero}: Looks; {} = the default back and the base hero) and the board's number
+## (Packs.board; -1 = one at random): a server game's, code play's, a replay's; a local game's are this device's
+## (the deck's in the request, else the player's) and a bot's the defaults. Set before bind.
+var looks: Array = [{}, {}]
+var board_pick := -1
 ## Online opponent's emotes are hidden.
 var muted := false
 ## The online session: a NetSession (peer to peer) or a ServerSession (a game server).
@@ -184,7 +189,9 @@ func _ready() -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	var board := TextureRect.new()  # the game's board (Classic's: on a tavern table), else the client's backdrop
-	board.texture = Packs.board(Palette.shell_picture(), replay)  # (of its era or an earlier one; a replay's seek keeps it)
+	board.name = "Board"
+	board.texture = Packs.board(Palette.shell_picture(), replay, board_pick)  # (of its era or an earlier one; a replay's seek keeps it)
+	board_pick = Packs.board_pick
 	board.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	board.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -297,6 +304,7 @@ func _ready() -> void:
 
 func bind(m: Match) -> void:
 	controller = m
+	_take_looks(m)
 	m.busy = func() -> bool: return _busy
 	var fx := SceneFx.make(tutorial.mission.effect) if tutorial else null  # the pack's effect over the board
 	if fx:
@@ -327,7 +335,34 @@ func _keep_replay() -> void:
 		return
 	var me := 1 - m.remote if m.remote >= 0 else maxi(0, m.bots.find(false))
 	var mode := "arena" if arena else ("code" if m.remote >= 0 else ("training" if m.bots.has(true) else "hotseat"))
-	Replay.keep(Replay.from_match(m, [_side_name(0), _side_name(1)], mode, me, player_avatars))
+	var r := Replay.from_match(m, [_side_name(0), _side_name(1)], mode, me, player_avatars)
+	r.data.board = board_pick
+	for p in 2:
+		r.data.players[p].looks = looks[p]
+	Replay.keep(r)
+
+
+## Each side's looks (looks; a local game's: the deck's in the request, else the player's on this device, a bot's
+## the defaults) on its deck pile; a network game's board (board_pick).
+func _take_looks(m: Match) -> void:
+	for p in 2:
+		var d = m.setup_req.get("decks", [{}, {}])[p] if m.setup_req.get("decks") is Array else {}
+		if looks[p].is_empty() and session == null and not replay and not m.bots[p] and d is Dictionary:
+			looks[p] = d.looks if d.get("looks") is Dictionary else {"back": Looks.my_back(), "hero": Looks.my_skin(Decks.card_class(str(d.get("hero", ""))))}
+		if p < _piles.size():
+			_pile_of(p).back = _back(p)
+	var board := get_node_or_null("Board") as TextureRect
+	if board and board_pick >= 0 and board_pick != Packs.board_pick:
+		board.texture = Packs.board(Palette.shell_picture(), false, board_pick)
+
+
+## The card back player p's cards show (their owner's; CardBacks.shown) and the hero art (Looks.skin_of).
+func _back(p: int) -> String:
+	return CardBacks.shown(str(looks[p].get("back", "")))
+
+
+func _skin(p: int) -> String:
+	return str(looks[p].get("hero", ""))
 
 
 ## An online match: the session (and its transport) now live under this view.
@@ -347,6 +382,10 @@ func bind_online(m: Match, s: Node) -> void:
 	player_names[m.remote] = s.remote_name
 	player_avatars[m.viewer()] = s.player_avatar
 	player_avatars[m.remote] = s.remote_avatar
+	looks[m.viewer()] = s.player_looks
+	looks[m.remote] = s.remote_looks
+	if s.board >= 0:
+		board_pick = s.board
 	if s.get("player_rank") is Dictionary:  # (a server game: ranked ones carry both ranks)
 		player_ranks[m.viewer()] = s.player_rank
 		player_ranks[m.remote] = s.remote_rank
@@ -479,9 +518,10 @@ func send_emote(id: String) -> void:
 ## The hero says the emote in its own words (VoiceLines) when it has them.
 func show_emote(p: int, id: String) -> void:
 	var hero := g.players[p].hero.card_id
-	var own := VoiceLines.text(hero, id)
-	show_line(p, own if own != "" else tr(EMOTES[id]))
-	Sound.say(hero, id)  # the hero's recorded line, when the pack has it
+	var skin := Looks.skin_of(hero, _skin(p))  # (a hero skin speaks its own lines when the media has them)
+	var own := VoiceLines.text(skin, id)
+	show_line(p, own if own != "" else (VoiceLines.text(hero, id) if VoiceLines.text(hero, id) != "" else tr(EMOTES[id])))
+	Sound.say(skin if Sound.voice_path(skin, id) != "" else hero, id)  # the hero's recorded line, when the pack has it
 
 
 ## A speech bubble next to player p's hero (emotes, tutorial boss lines).
@@ -1254,6 +1294,7 @@ func show_hint(text: String, seconds := 2.0) -> void:
 
 func open_settings() -> void:
 	var s := SettingsView.new()
+	s.link = session.link if session is ServerSession and session.link is ServerLink else null
 	s.z_index = 100
 	s.back.connect(s.queue_free)
 	s.language_changed.connect(relabel)
@@ -1498,6 +1539,10 @@ func _make_view(e: GameView.Ent, spec: Dictionary) -> EntityView:
 			cv.pivot_offset = Vector2(CardView.SIZE.x / 2.0, CardView.SIZE.y)
 			v = cv
 	v.set_meta("kind", spec.kind)
+	if v is CardView:
+		v.back = _back(e.controller)
+	elif v is HeroView:
+		v.skin = _skin(e.controller)
 	v.clicked.connect(_on_press)
 	v.right_clicked.connect(_on_right_click)
 	v.hovered.connect(_on_hover)
@@ -3000,6 +3045,7 @@ func _burn_from_deck(st: Dictionary) -> void:
 		var pile := _pile_of(p)
 		pile.count = maxi(0, pile.count - 1)
 		var cv := CardView.make(str(ev.get("card", "")))
+		cv.back = _back(p)
 		cv.face_up = cv.card_id != ""
 		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cv.z_index = 62
@@ -3064,6 +3110,7 @@ func _discard(st: Dictionary) -> void:
 	var own: bool = ev.player == viewer()
 	var hv: EntityView = _views.get(ev.entity)
 	var cv := CardView.make(ev.get("card", ""))
+	cv.back = _back(int(ev.player))
 	cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cv.pivot_offset = cv.size / 2.0
 	cv.z_index = 60
@@ -3169,6 +3216,7 @@ func _show_played(st: Dictionary) -> void:
 	var hv: EntityView = _views.get(ev.entity)
 	var hidden: bool = card == "" or (not own and ev.get("secret", false))
 	var cv := CardView.make(card)
+	cv.back = _back(int(ev.get("player", 0)))
 	cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cv.pivot_offset = cv.size / 2.0
 	cv.z_index = 60
@@ -3316,6 +3364,7 @@ func _shuffle(st: Dictionary) -> void:
 ## A card flies from at into player p's deck (after delay seconds); the pile grows by it.
 func _fly_into_deck(card: String, at: Vector2, p: int, delay := 0.0) -> CardView:
 	var cv := CardView.make(card)
+	cv.back = _back(p)
 	cv.face_up = card != ""
 	cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cv.z_index = 62
@@ -3648,6 +3697,7 @@ func _joust_cards(ev: Dictionary) -> Array:
 		var owner := p if i == 0 else 1 - p
 		var own := owner == viewer()
 		var cv := CardView.make(card)
+		cv.back = _back(owner)
 		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cv.z_index = 63
 		cv.pivot_offset = cv.size / 2.0

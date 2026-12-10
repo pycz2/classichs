@@ -30,6 +30,12 @@ var hand := -1:
 			_tip()
 
 var _stack: Control
+## The back its cards show (CardBacks; "" = the player's own): its owner's (Looks).
+var back := "":
+	set(v):
+		back = v
+		if _stack:
+			_stack.queue_redraw()
 
 
 func _tip() -> void:
@@ -94,8 +100,8 @@ func top() -> Vector2:
 	return mouth() - Vector2(CARD.x / 2.0, CARD.y)
 
 
-static func draw_back(ci: CanvasItem, r: Rect2) -> void:
-	CardBacks.draw(ci, r)
+static func draw_back(ci: CanvasItem, r: Rect2, back := "") -> void:
+	CardBacks.draw(ci, r, back)
 
 
 ## The table round the slot: the deck's shadow and the dark opening.
@@ -150,7 +156,7 @@ class _Stack:
 		var q := pile.back_quad()
 		var s := pile.side_quad()
 		# the back of the outermost card, upright (clipped to its quad: the right end leans in)
-		DeckPile.draw_back(self, Rect2(q[0], Vector2(q[1].x - q[0].x, q[3].y - q[0].y)))
+		DeckPile.draw_back(self, Rect2(q[0], Vector2(q[1].x - q[0].x, q[3].y - q[0].y)), pile.back)
 		var clear := Color(0, 0, 0, 0)
 		var dim := Color(0, 0, 0, 0.16)
 		draw_polygon(q, PackedColorArray([clear, dim, dim, clear]))  # (darker where it turns away)

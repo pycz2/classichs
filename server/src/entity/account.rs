@@ -34,6 +34,10 @@ pub struct Model {
     pub signup_key: Option<i64>,
     /// The player's picture: a card id of `db::AVATARS` ("" = not chosen yet: `db::avatar` gives one by the id).
     pub avatar: String,
+    /// The card back for every sub-game of the server ("" = the game's default; `ws::valid_back`).
+    pub card_back: String,
+    /// The hero art per class: a JSON object class -> a hero skin's card id (`ws::valid_skin`).
+    pub hero_skins: String,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

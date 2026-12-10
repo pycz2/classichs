@@ -176,34 +176,59 @@ func test_concede_button_becomes_menu_after_game_over() -> void:
 	v.free()
 
 
-## Hovering the card back swatch (or holding a finger on it), or a back in the open list, shows that back large, on
-## screen; it goes when the pointer leaves (the finger lifts, the list closes).
-func test_hovering_a_card_back_shows_it_large() -> void:
+## The card back is a picture (the size of a card) with its name on hover (a long press on touch: its tooltip);
+## a click opens a window with every back in a grid, each named, the current one marked; a click on one picks it
+## (the picture follows), Esc or a click outside closes the window.
+func test_the_card_back_is_a_picture_with_a_grid_to_choose_from() -> void:
 	_setup()
 	var s := _settings()
-	var swatch := s.find_child("CardBackSwatch", true, false) as CardBacks.Preview
-	var big := s.find_child("CardBackLarge", true, false) as CardBacks.Preview
-	check(swatch != null and big != null, "the swatch and the large preview")
-	check(not big.visible, "hidden at first")
-	swatch.mouse_entered.emit()
-	check(big.visible, "shown on hover")
-	eq(big.back, swatch.back, "the hovered back")
-	check(big.size.x >= 2 * swatch.size.x, "large: %s" % big.size)
-	check(Rect2(Vector2.ZERO, s.get_viewport_rect().size).encloses(big.get_global_rect()), "kept on screen")
-	swatch.mouse_exited.emit()
-	check(not big.visible, "gone on leave")
-	var touch := InputEventScreenTouch.new()
-	touch.pressed = true
-	swatch.gui_input.emit(touch)
-	check(big.visible, "a finger held on it")
-	touch.pressed = false
-	swatch.gui_input.emit(touch)
-	check(not big.visible, "gone when it lifts")
-	var list := (s.find_child("CardBack", true, false) as OptionButton).get_popup()
-	list.id_focused.emit(3)
-	check(big.visible, "a back hovered in the list")
-	eq(big.back, CardBacks.NAMES[3], "that back")
-	list.popup_hide.emit()
-	check(not big.visible, "gone when the list closes")
+	var pic := s.find_child("CardBack", true, false) as Looks.Swatch
+	check(pic != null, "the picture")
+	eq(pic.custom_minimum_size, Vector2(120, 170), "card-sized")
+	eq(pic.tooltip_text, CardBacks.label(CardBacks.DEFAULT), "its name")
+	check(Rect2(Vector2.ZERO, s.get_viewport_rect().size).encloses(pic.get_global_rect()), "on screen")
+	pic.pressed.emit()
+	var w := s.find_child("LooksPicker", true, false)
+	check(w != null, "the grid opens")
+	var grid := w.find_child("Grid", true, false) as GridContainer
+	eq(grid.get_child_count(), CardBacks.NAMES.size() + CardBacks.era_backs().size(), "every back of this version")
+	for b: Looks.Swatch in grid.get_children():
+		eq(b.tooltip_text, CardBacks.label(b.id), b.id + " named")
+		eq(b.marked, b.id == CardBacks.DEFAULT, b.id + ": the current one marked")
+	(grid.get_node("Choice_forge") as Button).pressed.emit()
+	check(s.find_child("LooksPicker", true, false) == null, "closed after a pick")
+	eq([Settings.data.card_back, pic.id, pic.tooltip_text], ["forge", "forge", CardBacks.label("forge")], "picked")
+	pic.pressed.emit()
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	(s.find_child("LooksPicker", true, false) as Control)._unhandled_input(esc)
+	check(s.find_child("LooksPicker", true, false) == null, "Esc closes it")
+	pic.pressed.emit()
+	var click := InputEventMouseButton.new()
+	click.pressed = true
+	(s.find_child("LooksPicker", true, false).get_child(0) as Control).gui_input.emit(click)
+	check(s.find_child("LooksPicker", true, false) == null, "a click outside closes it")
+	eq(Settings.data.card_back, "forge", "unchanged")
 	s.free()
+	_teardown()
+
+
+## On a server the card back and the hero portraits are the account's (`set_looks`), one for all its sub-games: the
+## settings show the server's and keep a new choice there, the device's own unchanged.
+func test_on_a_server_the_looks_are_the_accounts() -> void:
+	_setup()
+	var link := FakeLink.new()
+	link.me = {"card_back": "tide", "hero_skins": {}}
+	var s := SettingsView.new()
+	s.link = link
+	root().add_child(s)
+	var pic := s.find_child("CardBack", true, false) as Looks.Swatch
+	eq(pic.id, "tide", "the account's")
+	pic.pressed.emit()
+	(s.find_child("Choice_hearth", true, false) as Button).pressed.emit()
+	eq(link.sent, [{"t": "set_looks", "card_back": "hearth"}], "kept on the server")
+	eq([link.me.card_back, Settings.data.card_back], ["hearth", CardBacks.DEFAULT], "the device's own unchanged")
+	s.free()
+	link.free()
 	_teardown()

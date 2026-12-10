@@ -97,6 +97,18 @@ func avatar(p: int) -> String:
 	return str(data.players[p].get("avatar", ""))
 
 
+## The player's looks ({back, hero}: Looks; {} in a replay without them).
+func looks(p: int) -> Dictionary:
+	var l = data.players[p].get("looks")
+	return l if l is Dictionary else {}
+
+
+## The board the game was played on (Packs.board's number; -1 in a replay without one: one at random).
+func board() -> int:
+	var b = data.get("board")
+	return int(b) if (b is float or b is int) and b >= 0 else -1
+
+
 func hero(p: int) -> String:
 	return str(data.players[p].get("hero", ""))
 

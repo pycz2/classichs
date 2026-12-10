@@ -318,16 +318,19 @@ func test_card_backs_are_chosen_in_the_settings() -> void:
 	eq(Settings.data.card_back, CardBacks.DEFAULT, "default back")
 	var s := SettingsView.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(s)
-	var pick := s.find_child("CardBack", true, false) as OptionButton
-	eq(pick.item_count, CardBacks.NAMES.size(), "every back offered")
+	var pic := s.find_child("CardBack", true, false) as Looks.Swatch
+	pic.pressed.emit()
+	var grid := s.find_child("LooksPicker", true, false).find_child("Grid", true, false) as GridContainer
+	eq(grid.get_child_count(), CardBacks.NAMES.size() + CardBacks.era_backs().size(), "every back offered")
 	check(CardBacks.NAMES.size() >= 3, "several neutral backs")
 	for n in ["classic", "horde", "druid"]:
 		check(not CardBacks.NAMES.has(n), n + ": a game's back, not offered")
-	pick.item_selected.emit(2)
+	(grid.get_child(2) as Button).pressed.emit()
 	eq(Settings.data.card_back, CardBacks.NAMES[2], "stored")
 	Settings.load_settings()
 	eq(Settings.data.card_back, CardBacks.NAMES[2], "kept after loading")
-	pick.item_selected.emit(0)
+	Settings.data.card_back = CardBacks.DEFAULT
+	Settings.save()
 	s.free()
 
 

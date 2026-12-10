@@ -8,7 +8,7 @@ pub struct Migrator;
 #[async_trait::async_trait]
 impl MigratorTrait for Migrator {
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![Box::new(M1), Box::new(M2), Box::new(M3), Box::new(M4), Box::new(M5), Box::new(M6), Box::new(M7), Box::new(M8), Box::new(M9), Box::new(M10), Box::new(M11), Box::new(M12), Box::new(M13), Box::new(M14), Box::new(M15), Box::new(MChat), Box::new(MSub), Box::new(M20), Box::new(M21), Box::new(MLadder), Box::new(M23), Box::new(M24), Box::new(MArenaModes), Box::new(MAvatars)]
+        vec![Box::new(M1), Box::new(M2), Box::new(M3), Box::new(M4), Box::new(M5), Box::new(M6), Box::new(M7), Box::new(M8), Box::new(M9), Box::new(M10), Box::new(M11), Box::new(M12), Box::new(M13), Box::new(M14), Box::new(M15), Box::new(MChat), Box::new(MSub), Box::new(M20), Box::new(M21), Box::new(MLadder), Box::new(M23), Box::new(M24), Box::new(MArenaModes), Box::new(MAvatars), Box::new(MLooks)]
     }
 }
 
@@ -1319,6 +1319,33 @@ impl MigrationName for MAvatars {
 impl MigrationTrait for MAvatars {
     async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
         m.get_connection().execute_unprepared("ALTER TABLE accounts ADD COLUMN avatar TEXT NOT NULL DEFAULT ''").await?;
+        Ok(())
+    }
+}
+
+/// Looks (0.79): an account's card back (`accounts.card_back`, one for every sub-game) and hero art per class
+/// (`accounts.hero_skins`, a JSON object class -> hero skin card id); a deck's own back and hero art
+/// (`decks.card_back`, `decks.hero_skin`); "" = the player's default (a deck) or the game's (an account).
+struct MLooks;
+
+impl MigrationName for MLooks {
+    fn name(&self) -> &str {
+        "m20261210_000031_looks"
+    }
+}
+
+#[async_trait::async_trait]
+impl MigrationTrait for MLooks {
+    async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
+        let c = m.get_connection();
+        for sql in [
+            "ALTER TABLE accounts ADD COLUMN card_back TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE accounts ADD COLUMN hero_skins TEXT NOT NULL DEFAULT '{}'",
+            "ALTER TABLE decks ADD COLUMN card_back TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE decks ADD COLUMN hero_skin TEXT NOT NULL DEFAULT ''",
+        ] {
+            c.execute_unprepared(sql).await?;
+        }
         Ok(())
     }
 }

@@ -183,3 +183,25 @@ func test_a_server_deck_is_queued_and_a_refusal_stops_the_search() -> void:
 	eq(v.queued, "", "refused: no longer searching")
 	v.free()
 	l.free()
+
+
+## A deck's own looks (0.79): the deck editor's back button opens the deck's hero portrait and card back; a back
+## picked from the grid is the deck's and goes to the server with it; the grid's first choice is the player's usual
+## one (the account's back here), which takes the deck's own away.
+func test_a_deck_gets_its_own_card_back_kept_on_the_server() -> void:
+	var v := _view([{"id": 1, "pack": Packs.CLASSIC, "name": "Mine", "hero": "HERO_08", "cards": _cards(), "updated": 5}])
+	v.link.me["card_back"] = "tide"
+	v.edit_deck(0)
+	(v.find_child("DeckLooks", true, false) as Button).pressed.emit()
+	(v.find_child("DeckBack", true, false) as Button).pressed.emit()
+	var grid := v.find_child("LooksPicker", true, false).find_child("Grid", true, false)
+	eq((grid.get_child(0) as Looks.Swatch).tooltip_text, Looks.default_tip(CardBacks.label("tide")), "first: the usual one")
+	check((grid.get_child(0) as Looks.Swatch).marked, "the deck has none of its own")
+	(grid.get_node("Choice_forge") as Button).pressed.emit()
+	eq(v.editing.card_back, "forge", "the deck's own")
+	var saved: Dictionary = _sent(v, "deck_save").back()
+	eq([saved.id, saved.deck.card_back], [1, "forge"], "sent with the deck")
+	(v.find_child("DeckBack", true, false) as Button).pressed.emit()
+	(v.find_child("LooksPicker", true, false).find_child("Choice_default", true, false) as Button).pressed.emit()
+	eq([v.editing.card_back, _sent(v, "deck_save").back().deck.card_back], ["", ""], "the usual one again")
+	_free(v)
