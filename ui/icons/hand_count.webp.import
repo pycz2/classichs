@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://n383gvw06osi"
+path="res://.godot/imported/hand_count.webp-c2dce552addff9eb98297319569eff6a.image"
+
+[deps]
+
+source_file="res://ui/icons/hand_count.webp"
+dest_files=["res://.godot/imported/hand_count.webp-c2dce552addff9eb98297319569eff6a.image"]
+
+[params]
+

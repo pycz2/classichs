@@ -1,7 +1,7 @@
 ## ru
 
-- Для игроков ничего не меняется (no player-visible change): внешний вид колод в нишах вынесен в data/deck_pile.json, для подбора есть локальная страница.
+- Подсказка у колоды показывает число карт в колоде и в руке двумя маленькими значками с цифрами вместо слов.
 
 ## en
 
-- No player-visible change.
+- The deck's hint shows the cards in the deck and in the hand as two small icons with numbers instead of words.

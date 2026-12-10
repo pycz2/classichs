@@ -7,9 +7,9 @@ shader_type canvas_item;
 uniform vec2 size = vec2(120.0, 170.0);
 uniform vec2 tilt = vec2(0.0);  // radians: x turns the right edge away, y the bottom edge (Tactile.TILT at most)
 uniform float persp = 650.0;
-uniform float place = -1.0;  // where the glint lies when it is not from its place on the screen (the standing deck's)
-uniform float gloss = 0.1;  // Tactile.GLOSS (the standing deck's own: data/deck_pile.json)
-uniform float shade = 0.08;  // a little darker towards the bottom (the standing deck's own too)
+uniform float place = -1.0;  // where the glint lies when it is not from its place on the screen (-1: from it)
+uniform float gloss = 0.1;  // Tactile.GLOSS (the standing deck's own: ui/deck_face.gdshader)
+uniform float shade = 0.08;  // a little darker towards the bottom
 const vec2 TILT = vec2(0.1, 0.08);  // Tactile.TILT
 
 varying vec2 lp;

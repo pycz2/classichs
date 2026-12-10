@@ -132,6 +132,8 @@ ICONS = [
     ("edit", "tournament", "Tournament", "edit the tournament"),
     ("reschedule", "tournament", "Tournament", "move to another time"),
     ("draft", "tournament", "Tournament", "draft cards (pick one of three)"),
+    ("deck_count", "icons", "Match", "the cards left in a player's deck (the deck's hint)"),
+    ("hand_count", "icons", "Match", "the cards in a player's hand (the deck's hint)"),
 ]
 REF = ["play", "tournament", "collection", "settings", "arena"]  # the 5 icons of the style sheets
 
@@ -265,6 +267,9 @@ FINAL = {
     "edit": ("variants/edit/7", "an unrolled scroll with a small bracket drawing and a quill pen", "the quill's feather in blue enamel"),
     "reschedule": ("variants/reschedule/2", "a round clock with a curved arrow around it going forward (clockwise)", "the curved arrow in green enamel"),
     "draft": ("variants/draft/2", "a hand picking the middle one of three cards, lifting it up", "a small blue gem on the lifted card"),
+    "deck_count": ("", "a neat deck of cards: a squared stack seen a little from the side, its thick edge of many card "
+                   "layers clearly visible", "a small blue enamel diamond on the top card's back"),
+    "hand_count": ("", "an open hand from below holding a small fan of three cards", "a small red enamel gem on the middle card"),
     "slash": ("", "ONLY a thick diagonal bar from the lower left to the upper right, with rounded ends, nothing else (it is "
               "laid over other icons to cross them out)", "the bar in red enamel with a thin bronze rim"),
 }
@@ -289,6 +294,7 @@ FINAL_SHEETS = [  # (ids, key colour)
     (["rarity_free", "rarity_common", "rarity_rare", "rarity_epic", "rarity_legendary", "NEUTRAL", "ladder", "slash"], "green"),
     (["wild", "server_open", "wild", "server_open"], "magenta"),  # (redrawn: the vines, the arrow from the viewer; the
 ]                                                                  # last cell of a kind wins, later sheets win)
+FINAL_SHEETS.append((["deck_count", "hand_count", "deck_count", "hand_count"], "magenta"))  # 0.81: the deck's hint (2 tries each)
 FINAL_COLS = 4
 ICON_PX = 128  # the game's pictures (ui/icons/<id>.webp)
 KEYS = {"magenta": ("flat pure magenta (#FF00FF)", "magenta, pink or purple"), "green": ("flat pure chroma-key green (#00FF00)", "green")}
@@ -421,13 +427,15 @@ def studs(n):
             for r, k in enumerate(rows) for i in range(k)]
 
 
-def install():
+def install(only=None):
     """The cut final icons (final/<id>.png) into the game: ui/icons/<id>.webp, ICON_PX square (lossy WebP, the alpha
     lossless: ~8 KB each, a quarter of a PNG); DERIVED ones made in code (mirrored, crossed out, the studs)."""
     dst = ROOT / "ui" / "icons"
     dst.mkdir(exist_ok=True)
     src = OUT / "final"
     for i in [x[0] for x in ICONS] + ["bo1", "bo5", "bo7"]:
+        if only and i not in only:
+            continue
         f = dst / f"{i}.webp"
         base, how = DERIVED.get(i, (i, ""))
         extra = {"mirror": ["-flop"], "slash": ["(", str(src / "slash.png"), "-resize", "80%", ")", "-gravity", "center",
@@ -544,7 +552,7 @@ def main():
         godot("icon_workshop_ref.gd", str(OUT), ",".join(REF))
         return
     if a.step == "install":
-        install()
+        install(a.only)
         return
     if a.step == "review":
         review()
