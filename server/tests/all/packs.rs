@@ -610,6 +610,34 @@ async fn friendly_games_in_a_version_and_its_mode() {
     assert_eq!((m["pack"].as_str(), m["format"].as_str(), m["mode"].as_str()), (Some(hb.as_str()), Some("wild"), Some("friendly")));
 }
 
+/// 0.79 (item 17): a tournament of a version that is not the pack's default is of that version (its rules_hash) and
+/// takes that version's decks; one sent for the default version is refused there.
+#[tokio::test]
+async fn a_tournament_in_a_version_takes_its_decks() {
+    let (zip, ha, hb) = versions_zip();
+    let (addr, app, _http) = server().await;
+    let f = temp_dir();
+    std::fs::write(&f, &zip).unwrap();
+    packs::add(&app, 0, &f, zip.len() as u64, None, None).await.unwrap();
+    let mut a = C::register(addr, "tva").await;
+    let start = classichs_server::events::now_ms() + 3_600_000;
+    a.send(json!({"t": "t_create", "name": "Version cup", "pack": hb, "mode": "wild", "format": "elimination", "options": {},
+                  "series": "conquest", "best_of": 1, "bans": 0, "start_at": start, "max_players": 8})).await;
+    let t = a.want("tournament").await["tournament"].clone();
+    assert_eq!((t["pack"].as_str(), t["mode"].as_str()), (Some(hb.as_str()), Some("wild")));
+    let deck = json!([{"name": "Mine", "hero": classichs_engine::deck::hero("MAGE").unwrap(), "cards": classichs_engine::deck::basic("MAGE")}]);
+    a.send(json!({"t": "t_join", "id": t["id"], "pack": ha, "decks": deck})).await;
+    assert_eq!(a.want("error").await["text"], "This tournament is of another game version");
+    a.send(json!({"t": "t_join", "id": t["id"], "pack": hb, "decks": deck})).await;
+    let joined = loop {
+        let v = a.want("tournament").await["tournament"].clone();
+        if v["entrants"].as_array().is_some_and(|e| !e.is_empty()) {
+            break v;
+        }
+    };
+    assert_eq!(joined["entrants"].as_array().unwrap().len(), 1, "joined with the version's deck");
+}
+
 /// A server pack with versions: each version is registered (the `packs` message lists them), its games are played
 /// in its own rules, queues and standings are per version and format, and a Standard deck check refuses a deck
 /// of cards outside Standard. Old clients (no format) play the default.
