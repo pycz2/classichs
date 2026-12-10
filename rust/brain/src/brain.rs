@@ -9,7 +9,8 @@
 //!    look (one step) orders them; Easy and Medium keep only the best few.
 //! 4. Sequential halving: every remaining action is tried in a new world — the rest of the turn played
 //!    greedily by the evaluation, then (Hard) **the opponent's whole turn** (the engine's bot with the
-//!    sampled hand) — and the worse half drops out; again in the next world. Lethal is ±1 000 000.
+//!    sampled hand) — and the worse half drops out; again in the next world. Lethal is ±1 000 000;
+//!    a loss in the reply adds how the bot stood as that turn began (the line that loses least wins: it never gives up).
 //! 5. A hard time limit (twice the budget plus 0.2 s) stops the search anywhere, even inside a world;
 //!    the best action found so far is played. After it the bot looks again.
 //!
@@ -335,10 +336,21 @@ fn play_plan(w: &Game, me: usize, seq: &[Action], deadline: Duration) -> f64 {
     if !g.game_over && g.current == me && g.phase == "PLAY" {
         g.apply(&json!({"type": "end_turn", "player": me}));
     }
+    // a loss still tells lines apart (the bot never gives up): below -100 by how the bot stood as the opponent's
+    // turn began (0..1), a later loss less bad than a sooner one
+    let stood = |g: &Game| (eval_sh(g, me) + 100.0) / 200.0;
+    let first = (!g.game_over).then(|| stood(&g));
     opponent_turn(&mut g, me, deadline);
+    if let Some(s) = first.filter(|_| lost(&g, me)) {
+        return -101.0 + 0.5 * s;
+    }
     if !g.game_over && g.current == me {
         finish_turn(&mut g, me, deadline, eval_sh);
+        let second = (!g.game_over).then(|| stood(&g));
         opponent_turn(&mut g, me, deadline);
+        if let Some(s) = second.filter(|_| lost(&g, me)) {
+            return -100.5 + 0.5 * s;
+        }
     }
     eval_sh(&g, me)
 }
@@ -493,9 +505,20 @@ fn score_first(w: &Game, me: usize, a: &Action, play_on: bool, reply: bool, dead
         if !g.game_over && g.current == me && g.phase == "PLAY" {
             g.apply(&json!({"type": "end_turn", "player": me}));
         }
+        let before = (!g.game_over).then(|| eval(&g, me));
         opponent_turn(&mut g, me, deadline);
+        if let Some(b) = before.filter(|_| lost(&g, me)) {
+            // lost in the reply whatever: the line that loses least still counts (the most life, Taunt, the fewest
+            // enemy attackers as the opponent's turn began), never every line alike (the bot never gives up)
+            return -WIN + b;
+        }
     }
     eval(&g, me)
+}
+
+/// The game is over and me lost it.
+fn lost(g: &Game, me: usize) -> bool {
+    g.game_over && g.winner != me as i64 && g.winner != -1
 }
 
 /// The rest of the bot's turn: the best action by the evaluation `ev` while it beats ending the turn
