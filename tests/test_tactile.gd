@@ -69,6 +69,20 @@ func test_a_panels_tray_shadow_fades_at_its_ends() -> void:
 	check(Array(cols).any(func(c: Color): return c.a > 0.2), "dark in the middle")
 
 
+## A turned sprite (the sword behind the attack gem) is drawn in the card's own frame, its corners turned round its
+## centre: no transform of its own, which the tilt's shader would read as another place (the badge moved apart from
+## its gem when the card tilted, item 26.1) and which dropped the card's own sway and bump for what came after it.
+func test_a_turned_sprite_is_drawn_in_the_cards_own_frame() -> void:
+	var q := Sprites.corners(Vector2(30, 40), Vector2(20, 10), PI / 2.0)
+	for p in [Vector2(35, 30), Vector2(35, 50), Vector2(25, 50), Vector2(25, 30)]:
+		check(Array(q).any(func(v: Vector2): return v.distance_to(p) < 0.01), "a corner at %s: %s" % [p, q])
+	var unturned := Sprites.corners(Vector2(30, 40), Vector2(20, 10), 0.0)
+	eq(unturned[0], Vector2(20, 35), "top left first")
+	eq(unturned[2], Vector2(40, 45), "bottom right third")
+	var src := FileAccess.get_file_as_string("res://ui/sprites.gd")
+	check(not src.contains("draw_set_transform"), "no transform of its own")
+
+
 func test_a_card_turns_towards_the_cursor_and_back() -> void:
 	var a := CardView.make("VAN_CS2_029")
 	var b := CardView.make("VAN_CS2_024")

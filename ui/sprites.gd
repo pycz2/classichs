@@ -37,8 +37,14 @@ static func draw(ci: CanvasItem, name: String, c: Vector2, w: float, rot := 0.0,
 	var h := w * t.get_height() / float(t.get_width())
 	if rot == 0.0:
 		ci.draw_texture_rect(t, Rect2(c - Vector2(w, h) / 2.0, Vector2(w, h)), false, col)
-	else:
-		ci.draw_set_transform(c, rot)
-		ci.draw_texture_rect(t, Rect2(-Vector2(w, h) / 2.0, Vector2(w, h)), false, col)
-		ci.draw_set_transform(Vector2.ZERO)
+	else:  # (turned corners, not a transform: a card's tilt and sway move it with the rest of the card)
+		ci.draw_polygon(corners(c, Vector2(w, h), rot), PackedColorArray([col]), PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]), t)
 	return true
+
+
+## A rect of size s centred at c, turned by rot round c: top left, top right, bottom right, bottom left.
+static func corners(c: Vector2, s: Vector2, rot: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		out.append(c + (p * s / 2.0).rotated(rot))
+	return out
