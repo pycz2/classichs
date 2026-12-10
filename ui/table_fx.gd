@@ -195,3 +195,84 @@ static func kinds(before: GameView.Ent, now: GameView.Ent) -> Array:
 	if int(now.tags.get("ARMOR", 0)) > int(before.tags.get("ARMOR", 0)):
 		out.append("armor")
 	return out
+
+
+## A splat with the number on it where a character took damage ("-4"; "0" when a Divine Shield took the blow), as
+## the original: it pops up at once and fades quickly. Healing has a soft green burst ("+3"). k: its size (a hero's
+## bigger). With Reduced effects it stands still for its time.
+static func splat(parent: Node, at: Vector2, text: String, heal: bool, k := 1.0, follow: Control = null) -> Splat:
+	var s := Splat.new()
+	s.text = text
+	s.heal = heal
+	s.size = Vector2(Splat.R, Splat.R) * 2.0 * k
+	s.pivot_offset = s.size / 2.0
+	s.position = at - s.size / 2.0
+	s.k = k
+	s._still = not Tactile.fx()
+	s._seed = hash(at) + text.length()
+	s.follow = follow
+	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	s.z_index = 72
+	parent.add_child(s)
+	s._process(0.0)
+	return s
+
+
+class Splat:
+	extends Control
+	const R := 34.0  # its radius at k 1 (a minion's)
+	const LIFE := 0.75  # s
+	const DAMAGE := [Color("f08c00"), Color("ffd43b"), Color("7a3606")]  # its body, its middle, its rim
+	const HEAL := [Color("51cf66"), Color("b2f2bb"), Color("1b5e20")]
+	var text := ""
+	var heal := false
+	var k := 1.0
+	var t := 0.0  # s since it came
+	var follow: Control  # the minion or hero it is on: it moves with it (an attacker going back to its place)
+	var _still := false
+	var _seed := 0
+
+	func _process(delta: float) -> void:
+		t += delta
+		if t >= LIFE:
+			queue_free()
+			return
+		if is_instance_valid(follow) and follow.is_inside_tree():
+			position = follow.position + follow.size * follow.scale / 2.0 - size / 2.0
+		if _still:
+			return
+		# sudden: big at once, settling; it fades over its last half
+		var u := t / LIFE
+		var grow := 0.7 + 0.45 * minf(1.0, u / 0.1) if u < 0.1 else 1.15 - 0.15 * minf(1.0, (u - 0.1) / 0.15)
+		scale = Vector2(grow, grow)
+		modulate.a = 1.0 if u < 0.5 else 1.0 - (u - 0.5) / 0.5
+
+	func _draw() -> void:
+		var c := size / 2.0
+		var r := R * k
+		var cols: Array = HEAL if heal else DAMAGE
+		var rng := RandomNumberGenerator.new()
+		rng.seed = _seed
+		var blot := PackedVector2Array()
+		var n := 14 if heal else 11
+		for i in n * 2:  # spikes and hollows; a heal's burst rounder
+			var a := TAU * i / (n * 2) + rng.randf_range(-0.08, 0.08)
+			var d := r * (rng.randf_range(0.92, 1.0) if i % 2 == 0 else rng.randf_range(0.66, 0.76) if not heal else 0.84)
+			blot.append(c + Vector2(cos(a), sin(a)) * d)
+		var under := PackedVector2Array()
+		for p in blot:
+			under.append(p + Vector2(1.5, 3.0) * k)
+		draw_colored_polygon(under, Color(0, 0, 0, 0.35))  # a soft shadow under it
+		draw_colored_polygon(blot, cols[2])
+		var body := PackedVector2Array()
+		for p in blot:
+			body.append(c + (p - c) * 0.9)
+		draw_colored_polygon(body, cols[0])
+		draw_circle(c + Vector2(-0.08, -0.1) * r, r * 0.5, Color(cols[1], 0.75))  # gentle relief: lit in the middle
+		draw_circle(c + Vector2(-0.25, -0.3) * r, r * 0.16, Color(1, 1, 1, 0.35))
+		var font := ThemeDB.fallback_font
+		var fs := int(r * 0.95)
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var at := c + Vector2(-w / 2.0, fs * 0.36)
+		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(4, int(fs * 0.3)), Color(0.08, 0.04, 0.0))
+		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)

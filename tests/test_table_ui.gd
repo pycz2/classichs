@@ -660,3 +660,117 @@ func test_the_deck_shrinks_with_each_card_drawn() -> void:
 	v._end_batch()
 	eq(counts, [9, 8, 7, 6], "one less with each card (Sprint: four)")
 	v.free()
+
+
+
+## Plays an action's steps through the view (each step's change and its effects); the splats of the step `k`.
+func _splats_of(v: MatchView, a: Dictionary, k: String) -> Array:
+	var r := v.controller._apply(a)
+	var item := {"events": r.events, "snap": v.controller.game.snapshot, "hist": v.controller.game.history.size()}
+	v._begin_batch(item)
+	var out := []
+	for st in MatchView.steps(item.events):
+		var had := v._fx.get_children().size()
+		v._step_fx(st, v._step_apply(st))
+		if st.k == k and out.is_empty():
+			out = v._fx.get_children().slice(had).filter(func(n): return n is TableFx.Splat)
+	v._end_batch()
+	return out
+
+
+func _splat_on(v: MatchView, splats: Array, id: int) -> TableFx.Splat:
+	for s: TableFx.Splat in splats:
+		if (s.position + s.size / 2.0).distance_to(v._center_of(id)) < 2.0:
+			return s
+	return null
+
+
+## Item 28: two minions fighting: a damage splat with its number on each, in the same step (at the same moment).
+func test_a_fight_shows_a_damage_splat_on_both_at_once() -> void:
+	var v := _view({"hero": "HERO_08", "board": [{"card": "VAN_CS2_182"}]}, [false, false], {"hero": "HERO_01", "board": [{"card": "VAN_CS2_179"}]})
+	var me: int = v.g.players[0].board[0].id
+	var foe: int = v.g.players[1].board[0].id
+	var splats := _splats_of(v, {"type": "attack", "player": 0, "attacker": me, "defender": foe}, "attack")
+	eq(splats.size(), 2, "two splats in the blow's step")
+	eq(_splat_on(v, splats, foe).text, "-4", "the defender's: the attacker's 4")
+	eq(_splat_on(v, splats, me).text, "-3", "the attacker's: the defender's 3")
+	check(not _splat_on(v, splats, me).heal, "a damage splat")
+	v.free()
+
+
+## A shielded minion hit: a "0" splat on it in the same step as its shield pops; the other one's real damage with it.
+func test_a_hit_into_a_divine_shield_shows_a_zero_splat() -> void:
+	var v := _view({"hero": "HERO_08", "board": [{"card": "VAN_EX1_032"}]}, [false, false], {"hero": "HERO_01", "board": [{"card": "VAN_CS2_182"}]})
+	var me: int = v.g.players[0].board[0].id
+	var foe: int = v.g.players[1].board[0].id
+	var splats := _splats_of(v, {"type": "attack", "player": 0, "attacker": me, "defender": foe}, "attack")
+	eq(splats.size(), 2, "both at once")
+	eq(_splat_on(v, splats, me).text, "0", "a 0 on the shielded one")
+	check(not (v._views[me] as MinionView).s.has("DIVINE_SHIELD"), "its shield popped in that step")
+	eq(_splat_on(v, splats, foe).text, "-4", "the real damage on the other")
+	v.free()
+
+
+## Every damage of one spell's step shows its splat together (Flamestrike: a shield's 0 too).
+func test_an_area_spell_splats_every_minion_at_once() -> void:
+	var v := _view({"hero": "HERO_08", "hand": ["VAN_CS2_032"]}, [false, false],
+		{"hero": "HERO_01", "board": [{"card": "VAN_EX1_032"}, {"card": "VAN_CS2_182"}, {"card": "VAN_CS2_200"}]})
+	var splats := _splats_of(v, {"type": "play", "player": 0, "entity": v.g.players[0].hand[0].id, "target": -1, "pos": -1, "choice": -1}, "hit")
+	eq(splats.map(func(s): return s.text), ["0", "-4", "-4"], "one splat on each, in one step")
+	v.free()
+
+
+## A hero with armor takes a blow: one splat with the whole damage; armor and health go down in that same step.
+func test_an_armored_hero_shows_one_number_and_changes_at_once() -> void:
+	var v := _view({"hero": "HERO_08", "board": [{"card": "VAN_CS2_182"}]}, [false, false], {"hero": "HERO_01", "armor": 3})
+	var me: int = v.g.players[0].board[0].id
+	var hero: int = v.g.players[1].hero.id
+	var splats := _splats_of(v, {"type": "attack", "player": 0, "attacker": me, "defender": hero}, "attack")
+	eq(splats.map(func(s): return s.text), ["-4"], "one number: the whole blow")
+	var s: GameView.Ent = (v._views[hero] as HeroView).s
+	eq([int(s.tags.get("ARMOR", 0)), s.health()], [0, 29], "armor to 0 and health down by the rest, together")
+	v.free()
+	v = _view({"hero": "HERO_08", "board": [{"card": "VAN_CS2_182"}]}, [false, false], {"hero": "HERO_01", "armor": 6})
+	hero = v.g.players[1].hero.id
+	splats = _splats_of(v, {"type": "attack", "player": 0, "attacker": v.g.players[0].board[0].id, "defender": hero}, "attack")
+	eq(splats.map(func(x): return x.text), ["-4"], "the armor took it all: its number too")
+	s = (v._views[hero] as HeroView).s
+	eq([int(s.tags.get("ARMOR", 0)), s.health()], [2, 30], "armor 6 to 2, health whole")
+	v.free()
+
+
+## Healing shows its own green splat with "+N"; with Reduced effects a splat stands still (no pop, no fade).
+func test_a_heal_splat_and_a_still_one() -> void:
+	var v := _view({"hero": "HERO_08", "damage": 6, "hand": ["VAN_CS2_007"]}, [false, false])
+	var hero: int = v.g.players[0].hero.id
+	var splats := _splats_of(v, {"type": "play", "player": 0, "entity": v.g.players[0].hand[0].id, "target": hero, "pos": -1, "choice": -1}, "hit")
+	eq(splats.map(func(s): return [s.text, s.heal]), [["+6", true]], "a green +6 (Healing Touch heals 8: the hero missed 6)")
+	Settings.data.reduced_fx = true
+	var still := TableFx.splat(v._fx, Vector2(100, 100), "-2", false)
+	still._process(0.1)
+	eq([still.scale, still.modulate.a], [Vector2.ONE, 1.0], "Reduced effects: drawn still")
+	Settings.data.reduced_fx = false
+	var live := TableFx.splat(v._fx, Vector2(100, 100), "-2", false)
+	live._process(0.01)
+	check(live.scale.x != 1.0, "it pops up: %s" % live.scale)
+	v.free()
+
+
+
+## A card cast when drawn (Spider Ambush!) and one put into the hand from the deck without a draw (to_hand: Ancient
+## Harbinger) leave the deck at their own steps: its count goes down then, not at the batch's end.
+func test_cast_when_drawn_and_to_hand_lower_the_deck_at_their_step() -> void:
+	var v := _view({"hero": "HERO_08", "deck": [H.WISP, H.WISP, H.WISP]}, [false, false])
+	var pile := v.find_child("Deck0", true, false) as DeckPile
+	var deck: Array = v.g._ents.values().filter(func(e): return e.zone == "DECK" and e.controller == 0).map(func(e): return e.id)
+	var evs := [{"type": "draw", "player": 0, "entity": deck[0], "card": H.WISP},
+		{"type": "cast_when_drawn", "player": 0, "entity": deck[0], "card": H.WISP},
+		{"type": "to_hand", "player": 0, "entity": deck[1], "card": H.WISP}]
+	v._begin_batch({"events": evs, "snap": v.controller.game.snapshot, "hist": v.controller.game.history.size()})
+	var counts := []
+	for st in MatchView.steps(evs):
+		v._step_apply(st)
+		counts.append([st.k, pile.count])
+	eq(counts, [["topdeck", 2], ["card", 1]], "one less at each one's step")
+	v._end_batch()
+	v.free()
