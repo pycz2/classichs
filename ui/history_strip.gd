@@ -213,7 +213,7 @@ static func _effect_row(ef: Dictionary) -> Control:
 	pic.custom_minimum_size = Vector2(26, 26)
 	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if ef.card != "":
-		pic.draw.connect(func(): Art.paint_in(pic, Rect2(Vector2.ZERO, pic.size), ef.card, "rect"))
+		pic.draw.connect(func(): Art.paint_in(pic, Rect2(Vector2.ZERO, pic.size), ef.card, "rect", "history"))
 	row.add_child(pic)
 	var n := Palette.label(ef.name, 14)  # a long name wraps (Russian names are long), never cut
 	n.custom_minimum_size.x = 150
@@ -267,7 +267,7 @@ func _draw() -> void:
 			elif it[0] == "":
 				draw_style_box(Palette.box(Color("7048e8"), 6), r)
 			else:
-				Art.paint_in(self, r, it[0], "rect")
+				Art.paint_in(self, r, it[0], "rect", "history")
 			if _kind(it) == "burn":  # burnt: darkened, flames along the bottom
 				draw_rect(r, Color(0.15, 0.05, 0, 0.45))
 				for f in 5:

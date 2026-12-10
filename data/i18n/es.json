@@ -1533,5 +1533,8 @@
 "%d d ago": "hace %d d",
 "Offline: they will read it when they log in": "Desconectado: lo leerá al entrar",
 "Change picture": "Cambiar imagen",
-"Your picture": "Tu imagen"
+"Your picture": "Tu imagen",
+"System cursor": "Cursor del sistema",
+"List of decks": "Lista de mazos",
+"Player's picture": "Imagen del jugador"
 }

@@ -267,6 +267,7 @@ func _row(r: Dictionary) -> Control:
 		l.custom_minimum_size = Vector2(cols[i][1] - 12 if i == 0 else cols[i][1] - (44 if i == 1 else 0), 44)
 		if i == 1:  # the player's picture before the tag
 			var av := Avatar.node(tag, 40, str(r.get("avatar", "")))
+			av.window = "ladder"  # (framing.json `ladder`: the picture at this size)
 			av.custom_minimum_size.x = 44
 			h.add_child(av)
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

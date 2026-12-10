@@ -59,30 +59,80 @@ static func select(b: Button, on: bool) -> void:
 		Tactile.dress(b)  # (raised, lit; the tactile look)
 
 
-static var _textures := {}  # "<kind>|<size>|<theme gold>" -> Texture2D
+static var _textures := {}  # "<kind>|<size>|<theme gold>|<pack>" (or a caller's own key) -> ImageTexture
+static var _makers := {}  # the same key -> [its size, a Callable drawing its Image at a pixel size]
+static var _scale := 0.0  # the pixels a unit of the base screen covers, the textures are drawn for (0: not read yet)
+static var _resizes := 0  # the window's size changes (the last one redraws)
 
 
 ## An icon as a size x size texture (tabs, menus' items, Button.icon): the shapes rasterized in code,
 ## a class crest's emblem, or "set:<set key>" (CardText.set_key): the active pack's mark of that set.
 static func texture(kind: String, size: int) -> Texture2D:
 	var key := "%s|%d|%s|%s" % [kind, size, Palette.ui(GOLD).to_html(), CardDb.pack().path if CardDb.pack() else ""]
+	return sharp(key, size, func(px: int) -> Image: return _image(kind, px))
+
+
+## A texture of size x size base units drawn by draw(pixels) at the screen's real pixel size (0.79): its size stays the
+## asked one, its pixels are size x pixel_scale(), so the window's stretch (Retina, a 4K window, the web's
+## devicePixelRatio) shows it sharp. Kept by key; a new scale redraws it in place.
+static func sharp(key: String, size: int, draw: Callable) -> Texture2D:
 	if not _textures.has(key):
-		var pic: Texture2D = Packs.set_mark(kind.substr(4)) if kind.begins_with("set:") else null
-		if kind in CLASSES:
-			pic = Sprites.get_tex("class_" + kind)
-		var img: Image
-		if pic:
-			img = pic.get_image()
-			img.convert(Image.FORMAT_RGBA8)
-			var k := float(size) / maxi(img.get_width(), img.get_height())
-			img.resize(maxi(1, roundi(img.get_width() * k)), maxi(1, roundi(img.get_height() * k)), Image.INTERPOLATE_LANCZOS)
-			var sq := Image.create(size, size, false, Image.FORMAT_RGBA8)
-			sq.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), (Vector2i(size, size) - img.get_size()) / 2)
-			img = relief(sq) if kind in CLASSES else sq  # (a class crest raised too; a set's mark as it is)
-		else:
-			img = _raster(kind, size)
-		_textures[key] = ImageTexture.create_from_image(img)
+		var tex := ImageTexture.create_from_image(draw.call(ceili(size * pixel_scale())))
+		tex.set_size_override(Vector2i(size, size))
+		tex.set_meta("pixels", ceili(size * pixel_scale()))  # (its width in pixels: tests; headless keeps no redraw)
+		_textures[key] = tex
+		_makers[key] = [size, draw]
 	return _textures[key]
+
+
+## The pixels one unit of the 1280x720 base screen covers now (scale_of the root window), following the window.
+static func pixel_scale() -> float:
+	if _scale == 0.0:
+		var root := (Engine.get_main_loop() as SceneTree).root
+		root.size_changed.connect(func() -> void:  # once the window stops changing (a redraw at 4x: ~30 ms an icon)
+			_resizes += 1
+			var mine := _resizes
+			root.get_tree().create_timer(0.25).timeout.connect(func() -> void:
+				if mine == _resizes:
+					set_pixel_scale(scale_of(root.get_stretch_transform()))))
+		_scale = scale_of(root.get_stretch_transform())
+	return _scale
+
+
+## A window's stretch as the icons' scale: rounded up to a quarter (fewer redraws while a window is dragged bigger),
+## 1 to 4.
+static func scale_of(stretch: Transform2D) -> float:
+	return clampf(ceilf(stretch.get_scale().x * 4.0 - 0.01) / 4.0, 1.0, 4.0)
+
+
+## Draws every texture handed out again at a new scale, in place (the same Texture2D objects).
+static func set_pixel_scale(s: float) -> void:
+	pixel_scale()  # (connected to the window once)
+	s = scale_of(Transform2D.IDENTITY.scaled(Vector2(s, s)))
+	if s == _scale:
+		return
+	_scale = s
+	for key in _textures:
+		var m: Array = _makers[key]
+		var tex: ImageTexture = _textures[key]
+		tex.set_image(m[1].call(ceili(m[0] * s)))
+		tex.set_size_override(Vector2i(m[0], m[0]))
+		tex.set_meta("pixels", ceili(m[0] * s))
+
+
+static func _image(kind: String, size: int) -> Image:
+	var pic: Texture2D = Packs.set_mark(kind.substr(4)) if kind.begins_with("set:") else null
+	if kind in CLASSES:
+		pic = Sprites.get_tex("class_" + kind)
+	if not pic:
+		return _raster(kind, size)
+	var img := pic.get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	var k := float(size) / maxi(img.get_width(), img.get_height())
+	img.resize(maxi(1, roundi(img.get_width() * k)), maxi(1, roundi(img.get_height() * k)), Image.INTERPOLATE_LANCZOS)
+	var sq := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	sq.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), (Vector2i(size, size) - img.get_size()) / 2)
+	return relief(sq) if kind in CLASSES else sq  # (a class crest raised too; a set's mark as it is)
 
 
 ## An icon raised under the lamp (relief), a little smaller than its square to leave room for its shadow; the rank
@@ -211,7 +261,8 @@ static func _fill(img: Image, pts: PackedVector2Array, col: Color) -> void:
 static func paint(ci: CanvasItem, kind: String, rect: Rect2) -> void:
 	if kind in CLASSES or kind.begins_with("set:") or Decks.hero(kind) == "":
 		var side := minf(rect.size.x, rect.size.y)
-		ci.draw_texture_rect(texture(kind, maxi(8, ceili(side))), Rect2(rect.get_center() - Vector2(side, side) / 2.0, Vector2(side, side)), false)
+		var at := maxi(8, ceili(side)) if side <= 32 else 8 * ceili(side / 8.0)  # (a growing star: a texture per 8 px)
+		ci.draw_texture_rect(texture(kind, at), Rect2(rect.get_center() - Vector2(side, side) / 2.0, Vector2(side, side)), false)
 		return
 	var side := minf(rect.size.x, rect.size.y)  # a pack's own class: its champion in a gold ring
 	var c := rect.get_center()

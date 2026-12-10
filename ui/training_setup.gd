@@ -311,7 +311,7 @@ class HeroTile:
 	func _draw() -> void:
 		var r := Rect2(Vector2(2, 2), size - Vector2(4, 4))
 		draw_style_box(Palette.box(Palette.of_class(cls).darkened(0.5), 12), r)
-		DeckTiles.strip(self, r.grow(-4), Decks.hero(cls), 0.35)
+		DeckTiles.strip(self, r.grow(-4), Decks.hero(cls), 0.35, "list")
 		DeckTiles.text(self, Vector2(16, size.y - 18), CardText.name(Decks.hero(cls)), 24)
 		var edge := Palette.SELECTED if button_pressed else (Color("c9a74a", 0.6) if is_hovered() else Palette.of_class(cls).darkened(0.2))
 		draw_style_box(Palette.box(Color(0, 0, 0, 0), 12, edge, 5 if button_pressed else 3), r)

@@ -5,15 +5,16 @@ extends RefCounted
 
 
 ## Draws a horizontal strip of a card's picture across rect, darker on the left
-## so white text there stays readable. Framed by the picture's framing for deck rows (framing.json `deck_row`,
-## docs/packs/format.md §7); a picture without it: the band at focus (0 top … 1 bottom) across its whole width.
+## so white text there stays readable. Framed by the picture's framing for its window (framing.json `deck_row`: a
+## card's row; `list`: a hero's band in the rows and tiles of decks; docs/packs/format.md §7); a picture without
+## it: the band at focus (0 top … 1 bottom) across its whole width.
 ## ci keeps the picture it drew: the drawing holds only its RID, and Art's cache frees the pictures it drops (paging far
 ## through the Collection) — a row would show nothing until it is drawn again.
-static func strip(ci: CanvasItem, rect: Rect2, card_id: String, focus := 0.45) -> void:
+static func strip(ci: CanvasItem, rect: Rect2, card_id: String, focus := 0.45, window := "deck_row") -> void:
 	var tex := Art.texture(card_id)
 	ci.set_meta(&"strip_" + card_id, tex)
-	if tex and Art.framed(card_id, "deck_row"):
-		Art.paint_in(ci, rect, card_id, "rect", "deck_row")
+	if tex and Art.framed(card_id, window):
+		Art.paint_in(ci, rect, card_id, "rect", window)
 	elif tex:
 		var tw := float(tex.get_width())
 		var band_h := tw * rect.size.y / rect.size.x
@@ -179,7 +180,7 @@ class DeckRow:
 		var r := Rect2(Vector2(2, 2), size - Vector2(4, 4))
 		var cls := deck.card_class()
 		draw_style_box(Palette.box(Palette.of_class(cls).darkened(0.5), 12), r)
-		DeckTiles.strip(self, r.grow(-3), deck.hero, 0.3)
+		DeckTiles.strip(self, r.grow(-3), deck.hero, 0.3, "list")
 		Icons.paint(self, cls, Rect2(Vector2(10, 14), Vector2(40, 40)))
 		DeckTiles.text(self, Vector2(60, 29), deck.name, 19, Color("f4ead5"), size.x - (104 if format_tip() != "" else 70))
 		var n := deck.cards.size()

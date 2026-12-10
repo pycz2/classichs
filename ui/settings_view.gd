@@ -20,7 +20,7 @@ signal art_changed
 const SLIDERS := [["Music", "music"], ["Sounds", "sfx"]]
 const TOGGLES := [["Screen shake", "Shake", "shake"], ["Fullscreen", "Fullscreen", "fullscreen"],
 	["FPS counter", "Fps", "fps"], ["Performance log", "PerfLog", "perf"],
-	["Reduced effects", "ReducedEffects", "reduced_fx"]]
+	["Reduced effects", "ReducedEffects", "reduced_fx"], ["System cursor", "SystemCursor", "system_cursor"]]
 
 
 func _ready() -> void:

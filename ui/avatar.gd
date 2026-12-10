@@ -24,6 +24,8 @@ var card := "":
 		card = v
 		queue_redraw()
 var selected := false
+## The framing window of the picture (framing.json: `avatar`; `ladder` in the Scoreboard's rows).
+var window := "avatar"
 
 
 static func valid(id: Variant) -> bool:
@@ -64,10 +66,10 @@ static func learn(v: Variant, depth := 0) -> void:
 			learn(x, depth + 1)
 
 
-## The picture: the card's art in a circle of radius r around c, a dark rim and a gold ring.
-static func paint(ci: CanvasItem, c: Vector2, r: float, id: String) -> void:
+## The picture: the card's art in a circle of radius r around c (framed for the window), a dark rim and a gold ring.
+static func paint(ci: CanvasItem, c: Vector2, r: float, id: String, p_window := "avatar") -> void:
 	ci.draw_circle(c, r + 2, Color(0, 0, 0, 0.6))
-	Art.paint_in(ci, Rect2(c - Vector2(r, r), Vector2(r, r) * 2), id, "circle")
+	Art.paint_in(ci, Rect2(c - Vector2(r, r), Vector2(r, r) * 2), id, "circle", p_window)
 	ci.draw_arc(c, r, 0, TAU, 40, Color("c9a74a"), maxf(1.5, r * 0.09), true)
 
 
@@ -142,7 +144,7 @@ func _draw() -> void:
 	var c := size / 2.0
 	var r := minf(size.x, size.y) / 2.0 - 3
 	if card != "":
-		paint(self, c, r, card)
+		paint(self, c, r, card, window)
 	else:
 		TournamentBracket.avatar(self, c, r, who)
 	if selected:

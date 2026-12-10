@@ -150,3 +150,32 @@ func test_icons_are_raised() -> void:
 	check(t.get_used_rect().size.x > 30, "a tournament icon as a texture")
 	var corner := t.get_pixel(43, 44)
 	check(corner.a > 0.02 and corner.get_luminance() < 0.2, "with its shadow: " + str(corner))
+
+
+## 0.79 (item 18): an icon's texture has as many pixels as the screen shows of it (the window's stretch: Retina, 4K and
+## the web's devicePixelRatio included), so it is sharp at any window size; its size stays the asked one. A new scale
+## redraws the textures already handed out in place (a Button.icon set before a resize gets sharp too).
+func test_icons_are_drawn_at_the_real_pixel_size() -> void:
+	var was := Icons.pixel_scale()
+	var t := Icons.texture("settings", 40)
+	var crest := Icons.texture("MAGE", 40)
+	var cup := TournamentIcons.texture("swiss", 40)
+	Icons.set_pixel_scale(2.0)
+	for tex in [t, crest, cup]:
+		eq(tex.get_size(), Vector2(40, 40), "the size stays")
+		eq(tex.get_meta("pixels"), 80, "twice the pixels")  # (headless keeps the first image: get_image can't tell)
+	eq(Icons.texture("settings", 40), t, "the same texture")
+	eq(Icons.texture("play", 24).get_image().get_width(), 48, "a new one at the scale too")
+	Icons.set_pixel_scale(1.3)
+	eq(t.get_meta("pixels"), 60, "1.3 rounds up to 1.5: 60 px")
+	Icons.set_pixel_scale(9.0)
+	eq(t.get_meta("pixels"), 160, "at most 4x")
+	Icons.set_pixel_scale(was)
+	eq(t.get_meta("pixels"), 40, "back")
+
+
+## The scale is the root window's stretch (the window's pixels per base screen unit), at least 1.
+func test_pixel_scale_follows_the_window() -> void:
+	eq(Icons.scale_of(Transform2D.IDENTITY.scaled(Vector2(2.5, 2.5))), 2.5, "a 4K window")
+	eq(Icons.scale_of(Transform2D.IDENTITY.scaled(Vector2(1.125, 1.125))), 1.25, "rounded up to a quarter")
+	eq(Icons.scale_of(Transform2D.IDENTITY.scaled(Vector2(0.5, 0.5))), 1.0, "a small window: 1")

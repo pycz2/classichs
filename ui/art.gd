@@ -175,8 +175,13 @@ const TEXTURES_KEPT := 256
 static var _framing := {}
 ## A window's own framing (framing.json's per-window entries, WINDOWS): card id -> {window: Vector3(x, y, zoom)}.
 static var _window_framing := {}
-## The windows a picture may be framed for on its own: a row of a deck list (DeckTiles.strip), a hero's portrait.
-const WINDOWS := ["deck_row", "hero"]
+## The windows a picture may be framed for on its own: a card's row in a deck list (DeckTiles.strip), a hero's
+## portrait, the match's history, a hero's band in the rows and tiles of decks (`list`), a player's round picture
+## (Avatar) and that picture in the Scoreboard's rows (`ladder`).
+const WINDOWS := ["deck_row", "hero", "history", "list", "avatar", "ladder"]
+## A window without its own entry takes this one's before the card's general framing (a hero's band was framed as
+## a deck row before 0.79; the Scoreboard's picture is a player's picture).
+const FALLBACK := {"list": "deck_row", "ladder": "avatar"}
 ## framing.json of the player's folders, by folder.
 static var _folder_framing := {}
 ## Picture sets: the active pack's art sets (art/<set>/<card id>.jpg|png|webp in the
@@ -435,9 +440,10 @@ static func _xyz(f: Dictionary) -> Vector3:
 	return Vector3(float(f.get("x", 0)), float(f.get("y", 0)), float(f.get("zoom", 1)))
 
 
-## Whether a loaded picture has a framing of its own for a window (WINDOWS).
+## Whether a loaded picture has a framing of its own for a window (WINDOWS), or for the one it falls back to.
 static func framed(card_id: String, window: String) -> bool:
-	return _window_framing.get(card_id, {}).has(window)
+	var own: Dictionary = _window_framing.get(card_id, {})
+	return own.has(window) or own.has(FALLBACK.get(window, ""))
 
 
 ## framing.json of a player's folder ({} when it has none).
@@ -538,10 +544,11 @@ static func paint_in(ci: CanvasItem, rect: Rect2, card_id: String, shape := "rec
 
 ## Where the card's (square) picture lies for a window rect: covering its longer side, centred, unless
 ## framing.json moves it (x, y: by that part of the side, right and down) or zooms it (the side times zoom): the
-## window's own entry (WINDOWS), else the card's general one.
+## window's own entry (WINDOWS), else the one it falls back to (FALLBACK), else the card's general one.
 static func square(rect: Rect2, card_id: String, window := "") -> Rect2:
 	var side := maxf(rect.size.x, rect.size.y)
-	var f: Vector3 = _window_framing.get(card_id, {}).get(window, _framing.get(card_id, Vector3(0, 0, 1)))
+	var own: Dictionary = _window_framing.get(card_id, {})
+	var f: Vector3 = own.get(window, own.get(FALLBACK.get(window, ""), _framing.get(card_id, Vector3(0, 0, 1))))
 	var size := Vector2(side, side) * f.z
 	return Rect2(rect.get_center() + Vector2(f.x, f.y) * side - size / 2.0, size)
 

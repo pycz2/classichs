@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Self-check of the icon workshop tools: every interface icon is listed once, the sheets split the list, and the
+cutter finds the icons of a sheet (a synthetic one: a green sheet of 2 rows x 3 squares). python3 tools/test_icon_workshop.py"""
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import icon_workshop as w  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class IconWorkshop(unittest.TestCase):
+    def test_every_icon_once(self):
+        ids = [i[0] for i in w.ICONS]
+        self.assertEqual(len(ids), len(set(ids)))
+        kinds = re.search(r"const KINDS := \[(.*?)\]", (ROOT / "tests/test_icons.gd").read_text(), re.S).group(1)
+        classes = re.search(r"const CLASSES := \[(.*?)\]", (ROOT / "ui/icons.gd").read_text()).group(1)
+        for k in re.findall(r'"(\w+)"', kinds + classes):
+            self.assertIn(k, ids)
+        self.assertTrue(set(w.REF) <= set(ids))
+
+    def test_sheets_split_the_list(self):
+        sheets = w.var_sheets()
+        self.assertEqual(sum(sheets, []), [i[0] for i in w.ICONS])
+        self.assertTrue(all(1 <= len(s) <= w.PER_SHEET for s in sheets))
+        p = w.var_prompt(3, ["bracket", "swiss"])
+        self.assertIn('Row 2: 7 different icons for "the Swiss system', p)
+        self.assertIn("./out/var_03.png", p)
+
+    def test_cutter_finds_each_icon(self):
+        with tempfile.TemporaryDirectory() as d:
+            sheet = Path(d) / "sheet.png"
+            draw = []
+            for r in range(2):
+                for c in range(3):
+                    x, y = 40 + c * 120, 30 + r * 110
+                    draw += ["-draw", f"rectangle {x},{y} {x + 50 + c * 10},{y + 60}"]
+            subprocess.run(["magick", "-size", "420x260", "xc:#00ff00", "-fill", "#d0a040", *draw, str(sheet)], check=True)
+            subprocess.run([w.GODOT, "--headless", "--path", str(ROOT), "--script", "res://tools/icon_workshop_cut.gd", "--",
+                            str(sheet), d, "2", "3", "a,b"], check=True, capture_output=True)
+            got = sorted(str(p.relative_to(d)) for p in Path(d).glob("*/*.png"))
+            self.assertEqual(got, ["a/1.png", "a/2.png", "a/3.png", "b/1.png", "b/2.png", "b/3.png"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -41,6 +41,7 @@ func _ready() -> void:
 	add_child(PackInstallsView.new())  # game packs installing or uploading, over every screen
 	add_child(PerfLog.new())  # the performance log, when the settings (or ?perf=1, --perf) say so
 	add_child(TouchInput.new())  # a finger drag scrolls any list, also over its buttons
+	add_child(GameCursor.new())  # the game's own pointer (or the system's, as the settings say)
 	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD) and DisplayServer.is_touchscreen_available():
 		add_child(KeyboardLift.new())  # a field under the on-screen keyboard rises above it
 	if TouchInput.phone:

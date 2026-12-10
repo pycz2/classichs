@@ -259,8 +259,10 @@ func test_missing_art_and_other_references() -> void:
 		"art/painted/framing.json": "{\"squire\": {\"zoom\": 9}}"}), 0)
 	check(not _find(c2, PackCheck.ERROR, "squire.zoom: 9 out of range").is_empty(), "framing.json against its schema: " + str(_bad(c2)))
 	c2 = run(source("art5", {"manifest.json": man.replace(", \"logo\": \"ui/logo.png\"", ""), "art/painted/squire.png": "png",
-		"art/painted/framing.json": "{\"squire\": {\"x\": 0.1, \"deck_row\": {\"y\": 0.2}, \"hero\": {\"zoom\": 9}}}"}), 0)
+		"art/painted/framing.json": "{\"squire\": {\"x\": 0.1, \"deck_row\": {\"y\": 0.2}, \"hero\": {\"zoom\": 9}, \"history\": {\"zoom\": 2}, \"list\": {\"y\": 0.1}, \"avatar\": {\"x\": 0.1}, \"ladder\": {\"zoom\": 1.2}}}"}), 0)
 	check(_find(c2, PackCheck.ERROR, "squire.deck_row").is_empty(), "a deck row's own framing: " + str(_bad(c2)))
+	for w in ["history", "list", "avatar", "ladder"]:
+		check(_find(c2, PackCheck.ERROR, "squire." + w).is_empty() and _find(c2, PackCheck.ERROR, w).is_empty(), "the %s's own framing: %s" % [w, _bad(c2)])
 	check(not _find(c2, PackCheck.ERROR, "squire.hero.zoom: 9 out of range").is_empty(), "a hero's own, checked too: " + str(_bad(c2)))
 	check(not _find(c, PackCheck.WARNING, "no picture for 11 cards").is_empty(), "cards without pictures: a warning")
 	check(not _find(c, PackCheck.WARNING, "1 pictures of no card (nobody)").is_empty(), "a picture of no card: a warning")
