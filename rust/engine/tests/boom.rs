@@ -475,6 +475,10 @@ fn crystalsmith_kangor_doubles_healing() {
     let mut t = scene!({"board": ["BOT_236"], "hand": ["VAN_CS2_007"]}, {});
     t.g.em(t.hero(0)).damage = 20;
     let h = t.hero(0);
+    // the card's text shows it: #8 → 16 (text_nums [d, dk, h, hk]: healing n*2)
+    let card = t.hand_id("VAN_CS2_007");
+    let st = classichs_engine::api::snapshot(&t.g, 0);
+    assert_eq!(st["entities"][card.to_string()]["text_nums"], json!([0, 1, 0, 2]));
     t.play("VAN_CS2_007", h); // Healing Touch: 8
     assert_eq!(t.hp(0), 10 + 16);
 }
