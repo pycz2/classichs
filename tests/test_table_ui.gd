@@ -80,7 +80,7 @@ func test_a_finger_on_a_deck_shows_its_count() -> void:
 	var tip := own.position.y + own.back_quad()[0].y
 	check(tip >= clock.position.y + clock.size.y, "the deck stays below the clock (its turn line too): %s" % tip)
 	var q := own.back_quad()
-	eq(q[3].y - q[0].y, DeckPile.CARD.y, "it stands whole, as the original's: the back a whole card tall")
+	eq(q[3].y - q[0].y, own.card.y, "it stands whole, as the original's: the back a whole card tall")
 	var niche := own.niche()
 	for p in q + own.side_quad():
 		check(niche.has_point(p), "in its niche in the table's right edge: %s in %s" % [p, niche])
@@ -103,7 +103,7 @@ func test_a_drawn_card_comes_up_out_of_the_slot() -> void:
 	v._reconcile({999: {"kind": "hand", "pos": Vector2(500, 600), "scale": 1.0, "rot": 0.0, "own": true}})
 	var cv: CardView = v._views[card.id]
 	check(cv.position.distance_to(v._piles[0].mouth() - cv.pivot_offset) < 1.0, "its foot at the deck's foot: %s" % [cv.position + cv.pivot_offset])
-	check(absf(cv.scale.y - cv.scale.x) < 0.01 and absf(cv.size.x * cv.scale.x - DeckPile.CARD.x) < 2.0, "as big as the deck's card: %s" % cv.scale)
+	check(absf(cv.scale.y - cv.scale.x) < 0.01 and absf(cv.size.x * cv.scale.x - v._piles[0].card.x) < 2.0, "as big as the deck's card: %s" % cv.scale)
 	Anim.instant = true
 	v.free()
 

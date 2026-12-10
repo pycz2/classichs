@@ -5,8 +5,11 @@ extends Control
 ## shows is the game's own code. The page says which through the address's hash:
 ## `#effect=<id>&card=<card id>&reduced=0|1&loop=0|1&n=<a counter: a new one plays it again>` (desktop and tests: the
 ## same words as command line user arguments). The effect starts again after its hold while loop is on.
+## `#mode=deck&…` shows the decks in their niches instead (deck(); the page ~/ClassicHS-local/pages/deck-niche/, made by
+## tools/deck_niche_page.py).
 
 const CATALOG := "res://showcase/effects.json"
+const DECK_CARD := "VAN_CS2_120"  # what the decks of mode=deck hold
 const GAP := 900  # msec before a step without its own wait
 const HOLD := 2200  # msec to look after the last step
 const HEROES := ["HERO_08", "HERO_01"]
@@ -25,6 +28,8 @@ var t0 := 0
 var error := ""  # why the effect could not play ("" when it did)
 var _hash := "-"
 var _note := Label.new()
+var _deck := {}  # the deck niches' request shown now (mode=deck)
+var _board := -1  # the board picture the deck niches show (MatchView.board_pick)
 
 
 func _ready() -> void:
@@ -39,21 +44,29 @@ func _ready() -> void:
 	_note.add_theme_constant_override("outline_size", 4)
 	add_child(_note)
 	if not OS.has_feature("web"):
-		start(parse("&".join(OS.get_cmdline_user_args())))
+		show_request(parse("&".join(OS.get_cmdline_user_args())))
 
 
-## The request from the hash's words: {effect, card, reduced, loop, n}.
+## The request from the hash's words: {effect, card, reduced, loop, n} (mode=deck: deck()'s words too).
 static func parse(words: String) -> Dictionary:
-	var out := {"effect": "", "card": "", "reduced": false, "loop": true, "n": ""}
+	var out := {"effect": "", "card": "", "reduced": false, "loop": true, "n": "", "mode": "", "own": "30", "opp": "30",
+		"draw": "", "who": "own", "v": "", "area": ""}
 	for w in words.trim_prefix("#").split("&", false):
 		var kv := w.split("=")
 		var v := kv[1].uri_decode() if kv.size() > 1 else ""
 		match kv[0]:
-			"effect", "card", "n":
+			"effect", "card", "n", "mode", "own", "opp", "draw", "who", "v", "area":
 				out[kv[0]] = v
 			"reduced", "loop":
 				out[kv[0]] = v == "1" or v == "true"
 	return out
+
+
+func show_request(r: Dictionary) -> void:
+	if r.mode == "deck":
+		deck(r)
+	else:
+		start(r)
 
 
 func _process(_d: float) -> void:
@@ -61,7 +74,7 @@ func _process(_d: float) -> void:
 		var h := str(JavaScriptBridge.eval("location.hash", true))
 		if h != _hash:
 			_hash = h
-			start(parse(h))
+			show_request(parse(h))
 	while not plan.is_empty() and Time.get_ticks_msec() - t0 >= plan[0][0]:  # (a restart sets t0 anew)
 		plan.pop_front()[1].call()
 
@@ -73,6 +86,10 @@ func start(r: Dictionary) -> void:
 	error = ""
 	Settings.data.reduced_fx = bool(r.reduced)
 	_clear()
+	if not _deck.is_empty():  # (back from the deck niches)
+		_deck = {}
+		_crop("")
+		DeckPile.tune(DeckPile._load())
 	var e: Dictionary = effects.get(r.effect, effects[order[0]])
 	subject = str(e.get("subject", ""))
 	var want := str(r.card)
@@ -94,6 +111,65 @@ func start(r: Dictionary) -> void:
 	plan.append([t + int(e.get("hold", HOLD)), func(): if req.loop: start(req)])
 	_note.text = "%s%s" % [e.title, ("  ·  " + error) if error != "" else ""]
 	move_child(_note, -1)
+
+
+## The decks in their niches (mode=deck): the real table, each deck with `own` / `opp` cards (0…30), cropped to `area`
+## ("x,y,w,h" of the 1280x720 table; the page sizes the demo to show it bigger), the decks' look from `v` (JSON in
+## data/deck_pile.json's form: DeckPile.tune, live); a new `draw` (a counter) draws a card from `who`'s deck (own|opp)
+## with the game's own animation: the table set again with the other player to move, who ends the turn.
+func deck(r: Dictionary) -> void:
+	var was := _deck
+	_deck = r
+	if r.v != was.get("v", "-"):
+		var d = JSON.parse_string(r.v) if r.v != "" else null
+		DeckPile.tune(d if d is Dictionary else DeckPile._load())
+	_crop(r.area)
+	var draw: bool = r.draw not in ["", "0", was.get("draw", "")]
+	if view == null or draw or [r.own, r.opp, r.reduced] != [was.get("own"), was.get("opp"), was.get("reduced")]:
+		_deck_table(int(r.own), int(r.opp), str(r.who) if draw else "", r.reduced)
+
+
+func _deck_table(own: int, opp: int, who: String, reduced: bool) -> void:
+	_clear()
+	error = ""
+	Settings.data.reduced_fx = reduced
+	var players := []
+	for i in 2:
+		var cards := []
+		cards.resize(clampi(own if i == 0 else opp, 0, 60))
+		cards.fill(DECK_CARD)
+		players.append({"hero": HEROES[i], "mana": 10, "max_mana": 10, "deck": cards})
+	var mover := 1 if who == "own" else 0  # (it ends the turn: the other one draws)
+	m = Match.new()
+	m.bot_delay = 99999.0
+	error = m.setup({"scenario": {"current": mover, "players": players}}, [false, true])
+	_note.text = error
+	if error != "":
+		m = null
+		return
+	view = MatchView.new()
+	view.board_pick = _board  # (the same board each time: only the decks change)
+	add_child(view)
+	_board = view.board_pick
+	view.bind(m)
+	move_child(_note, -1)
+	t0 = Time.get_ticks_msec()
+	if who != "":
+		plan.append([300, func(): if m: m.submit({"type": "end_turn", "player": mover})])
+
+
+## Shows only `area` of the table ("x,y,w,h"; "" the whole table), filling the window.
+func _crop(area: String) -> void:
+	var a := area.split_floats(",")
+	var r := Rect2(a[0], a[1], maxf(a[2], 40), maxf(a[3], 40)) if a.size() == 4 else Rect2(0, 0, 1280, 720)
+	get_tree().root.content_scale_size = Vector2i(r.size)
+	if r == Rect2(0, 0, 1280, 720):
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	else:
+		set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		size = Vector2(1280, 720)
+		position = -r.position
+	_note.position = r.position + Vector2(12, 8)
 
 
 func _clear() -> void:
