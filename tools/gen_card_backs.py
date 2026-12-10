@@ -16,7 +16,7 @@ import os
 import subprocess
 from pathlib import Path
 
-CODEX = os.environ.get("CODEX", "/Applications/ChatGPT.app/Contents/Resources/codex")
+CODEX = os.environ.get("CODEX", "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex")
 ROOT = Path(__file__).resolve().parent.parent
 RAW = Path.home() / "ClassicHS-local" / "0.78" / "A" / "backs_raw"
 
@@ -31,6 +31,11 @@ STYLE = ("The back of a playing card of a fantasy card game, portrait 2:3, full 
          "margins, no transparency, no card shown in a scene, only the flat artwork. Absolutely no text, letters, numbers, "
          "logos or watermarks. An original design: do not copy any existing game's card back or logo.")
 COMMON = {
+    # (0.81: the three first drawn in code, ui/card_backs.gd, painted with their idea and colours kept)
+    "arcane": "a single five-pointed star inside a plain thin ring, pale lilac and silver on deep royal purple",
+    "gold": "a round sun disc with a ring of short straight rays and a small diamond at its centre, bright polished "
+            "gold on darker antique gold",
+    "night": "a crescent moon with two or three tiny stars beside it, pale ivory on deep midnight blue",
     "hearth": "a single stylised flame, amber and warm orange on dark brown leather",
     "runes": "a single angular rune inside a plain ring, pale silver on deep indigo",
     "dragon": "a dragon's head in profile, gold on deep crimson",

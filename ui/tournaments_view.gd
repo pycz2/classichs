@@ -1076,10 +1076,11 @@ func show_add_bots() -> void:
 				break
 	var most := mini(TournamentBracket.n(free.get(bot_level)), room)
 	bot_count = clampi(bot_count, 1, maxi(most, 1))
-	var v := _dialog(tr("Add bots"), Vector2(760, 500), "AddBotsDialog")
+	var v := _dialog(tr("Add bots"), Vector2(760, 580), "AddBotsDialog")
 	_wrap(_lbl(tr("Bots play their own matches at their level: they bring decks of this game, ban, pick and play every game to the end."), 17, Palette.MUTED, v), 730)
-	_lbl(tr("Level"), 20, Palette.TEXT, v)
+	_lbl(tr("Level"), 20, Palette.TEXT, v).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER  # (over the levels' middle)
 	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("h_separation", 8)
 	row.add_theme_constant_override("v_separation", 8)
 	v.add_child(row)
@@ -1088,7 +1089,10 @@ func show_add_bots() -> void:
 		var n := TournamentBracket.n(free.get(l))
 		var b := _btn("%s\n%s" % [names[l], tr("%d free") % n], "BotLevel_" + l, func():
 			bot_level = l
-			show_add_bots(), 176, 70, row)
+			show_add_bots(), 176, 136, row)
+		b.icon = Icons.texture("level_" + l, 60)  # the level's picture (as Training's) over its name
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		mark(b, l == bot_level)
 		b.disabled = n == 0
 	_lbl(tr("How many"), 20, Palette.TEXT, v)
@@ -2033,7 +2037,7 @@ class Pips:
 			draw_arc(c, r, 0, TAU, 24, color.darkened(0.2), 2.0, true)
 
 
-## A trophy: a cup in a colour (the status's).
+## A trophy: the tournament icon (ui/icons/tournament.webp) on a disc in a colour (the status's).
 class Trophy:
 	extends Control
 	func _draw() -> void:
@@ -2042,14 +2046,7 @@ class Trophy:
 	static func cup(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
 		ci.draw_circle(c, r, Color(col, 0.16))
 		ci.draw_arc(c, r, 0, TAU, 32, Color(col, 0.6), 2.0, true)
-		var s := r / 24.0
-		var bowl := PackedVector2Array([c + Vector2(-11, -12) * s, c + Vector2(11, -12) * s, c + Vector2(9, -1) * s,
-			c + Vector2(4, 4) * s, c + Vector2(-4, 4) * s, c + Vector2(-9, -1) * s])
-		ci.draw_colored_polygon(bowl, col)
-		ci.draw_arc(c + Vector2(-11, -6) * s, 5 * s, PI * 0.5, PI * 1.5, 10, col, 2.5 * s)
-		ci.draw_arc(c + Vector2(11, -6) * s, 5 * s, -PI * 0.5, PI * 0.5, 10, col, 2.5 * s)
-		ci.draw_rect(Rect2(c + Vector2(-2, 4) * s, Vector2(4, 6) * s), col)
-		ci.draw_rect(Rect2(c + Vector2(-8, 10) * s, Vector2(16, 4) * s), col)
+		Icons.paint(ci, "tournament", Rect2(c - Vector2(r, r) * 0.7, Vector2(r, r) * 1.4))
 
 
 ## When things happen: each stage with its time and a live countdown to it (the passed ones lit), and what it brings,

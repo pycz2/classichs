@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://tv71u6prk1hc"
+path="res://.godot/imported/cursor_drag.webp-e70c1b6243b24850a1af9e0f69982c2d.image"
+
+[deps]
+
+source_file="res://ui/icons/cursor_drag.webp"
+dest_files=["res://.godot/imported/cursor_drag.webp-e70c1b6243b24850a1af9e0f69982c2d.image"]
+
+[params]
+

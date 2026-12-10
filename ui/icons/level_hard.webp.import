@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dhmd7y113inkq"
+path="res://.godot/imported/level_hard.webp-5b2c638997fc02762a8b0a0806d83a7a.image"
+
+[deps]
+
+source_file="res://ui/icons/level_hard.webp"
+dest_files=["res://.godot/imported/level_hard.webp-5b2c638997fc02762a8b0a0806d83a7a.image"]
+
+[params]
+

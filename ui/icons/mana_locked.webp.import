@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://s8gmo1htxfoh"
+path="res://.godot/imported/mana_locked.webp-c4043b05a70da3b6bb1cfa8a118d33cf.image"
+
+[deps]
+
+source_file="res://ui/icons/mana_locked.webp"
+dest_files=["res://.godot/imported/mana_locked.webp-c4043b05a70da3b6bb1cfa8a118d33cf.image"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://biyul7rsswanv"
+path="res://.godot/imported/mana_full.webp-a9958d492333ec79fce1a375abb814b2.image"
+
+[deps]
+
+source_file="res://ui/icons/mana_full.webp"
+dest_files=["res://.godot/imported/mana_full.webp-a9958d492333ec79fce1a375abb814b2.image"]
+
+[params]
+

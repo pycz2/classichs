@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cb0re5eqqa3d5"
+path="res://.godot/imported/mana_spent.webp-5e775b4dbc69ccfb3bfa739566fc911c.image"
+
+[deps]
+
+source_file="res://ui/icons/mana_spent.webp"
+dest_files=["res://.godot/imported/mana_spent.webp-5e775b4dbc69ccfb3bfa739566fc911c.image"]
+
+[params]
+

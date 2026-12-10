@@ -500,7 +500,7 @@ Classic's (`packs/classic/ui/theme.json`) is its tavern look. Presentation only:
 | `panel.texture`, `panel.texture_margin` | A 9-slice picture in `ui/` for popups, tooltips and plain panels (the frames screens draw stay flat). |
 | `fonts.title`, `fonts.body` | `ui/fonts/<file>.ttf|otf`: headings and the game's name (its menu's title; its tile in the library without `ui/tile`); all other interface text (default: the client's Alegreya, bold for titles). A variable font with a `wght` axis gets the weights the interface asks for. It must cover every language of the pack (Latin with diacritics, Cyrillic…). Card texts keep the client's own font (the card layout is measured with it). |
 | `end_turn.button`, `border`, `text`, `ready`, `ready_border` | End Turn while moves are left and when none are (default: the button colours and `ok`). |
-| `mana` | The mana crystals of the game screen. |
+| `mana` | Not used since 0.81: the mana crystals of the game screen are pictures, the same in every game. |
 | `rarities` | `{rarity id: colour}`: the rarity gems; wins over `manifest.json` `colors.rarities`. |
 | `menu.shade`, `menu.particles` | The game's menu: a tint over its picture, and a scene effect by name (§12): `embers` (Classic), `rain` (streaks in the accent colours), `snow` or `none`. |
 | `menu.crest` | A picture in `ui/` drawn above the game's name in the menu, the name in embossed gold letters with a sweeping shine (Classic: `ui/crest.png`, its gold dragon). A `logo` in the manifest wins over it; without either the name is plain, in the title font and the accent colour. |
