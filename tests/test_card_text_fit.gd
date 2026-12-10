@@ -1,7 +1,6 @@
 extends TestCase
-## Card faces of every pack: no card's text sticks out of its box or runs into a gem, in Russian and English,
-## at the hand's scale and the big card's (CardLayout: the Classic pack's written layouts, the others' fitted
-## ones); a passive Hero Power shows no cost; an Unidentified item's related cards are its own variants.
+## Card faces of the expansions: a text with game values is fitted anew (every pack's faces: test_card_text_auto.gd);
+## a passive Hero Power shows no cost; an Unidentified item's related cards are its own variants.
 
 const EXPANSIONS := "res://build/packs"  # tools/build_packs.sh (./run_tests.sh builds them)
 const SCALES := [1.0, 1.9]  # the hand's card, the big card (the collection's; the match's is 1.8)
@@ -21,30 +20,6 @@ func _classic() -> void:
 	Packs.set_active(Packs.all().filter(func(p): return p.id() == Packs.CLASSIC and p.builtin())[0])
 
 
-func test_no_card_text_of_any_pack_sticks_out() -> void:
-	var packs: Array = Packs.all().filter(func(p: Pack): return p.builtin())
-	for f in DirAccess.get_files_at(ProjectSettings.globalize_path(EXPANSIONS)):
-		if f.ends_with(".cardpack"):
-			packs.append(_expansion(f.get_basename()))
-	check(packs.size() >= 14, "the built-in packs and the expansions: %d" % packs.size())
-	var bad := []
-	var seen := {}  # card id|lang|text: one check for a text that many packs share
-	for p: Pack in packs:
-		_use(p)
-		for id in CardDb.all_ids():
-			for lang in ["ru", "en"]:
-				var key := "%s|%s|%s|%s" % [id, lang, CardText.rich(id, CardText.hs_locale(lang)), CardText.name(id, CardText.hs_locale(lang))]
-				if seen.has(key):
-					continue
-				seen[key] = true
-				for k: float in SCALES:
-					var pr := CardLayout.problems(id, lang, k).filter(func(x): return x != "no layout")
-					if not pr.is_empty():
-						bad.append("%s %s %s x%s %s" % [p.id(), id, lang, k, pr])
-	_classic()
-	eq(bad.slice(0, 10), [], "%d card faces stick out" % bad.size())
-
-
 func test_a_text_with_game_values_is_fitted_anew() -> void:
 	var p := _expansion("msg")
 	if p == null:
@@ -53,11 +28,11 @@ func test_a_text_with_game_values_is_fitted_anew() -> void:
 	_use(p)
 	var args := ["4/4", ""]
 	for lang in ["ru", "en"]:  # Jade Behemoth with a 4/4 Golem next: the "4" clear of the attack gem
-		var e := CardLayout.entry("CFM_343", lang, args)
 		for k in SCALES:
+			var e := CardLayout.at("CFM_343", lang, k, args)
 			var para := CardLayout.paragraph("CFM_343", lang, k, args)
-			check(not CardLayout.ink_rects("CFM_343", lang, para, k, args).any(CardLayout._hits_gem), "%s x%s: clear of the gems %s" % [lang, k, e])
-		check("".join(e.lines).contains("4/4"), "%s: the lines say 4/4: %s" % [lang, e.lines])
+			check(not CardLayout.ink_rects("CFM_343", lang, para, k, args).any(func(r): return CardLayout._hits(r, CardLayout.GEMS)), "%s x%s: clear of the gems %s" % [lang, k, e])
+			check("".join(e.lines).contains("4/4"), "%s: the lines say 4/4: %s" % [lang, e.lines])
 	_classic()
 
 

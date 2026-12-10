@@ -203,20 +203,20 @@ func lang() -> String:
 	return l if l in CardLayout.LANGS else "en"
 
 
-## Name and text, laid out by CardLayout (the same measurement the checks use).
+## Name and text, laid out by CardLayout at this card's size (the same measurement the checks use).
 func _draw_words(k: float) -> void:
 	var lg := lang()
-	var sz := CardLayout.of(card_id, lg)
+	var e := CardLayout.at(card_id, lg, k, text_args)
 	var name := CardText.name(card_id, CardText.hs_locale(lg))
 	var nf := CardLayout.name_font()
-	var ns := int(sz.name * k)
+	var ns := int(e.name)
 	var nw := nf.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x
 	var nb := Rect2(CardLayout.NAME_BOX.position * k, CardLayout.NAME_BOX.size * k)
 	var bend := 2.0 if CardDb.card(card_id).get("type") == "MINION" else 0.0  # (a minion's banner bends up in the middle)
 	var at := Vector2(nb.get_center().x - nw / 2.0, nb.get_center().y + ns * 0.36 - (1.0 + bend) * k)
 	draw_string_outline(nf, at, name, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, maxi(2, int(3 * k)), Color.BLACK)
 	draw_string(nf, at, name, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, Color("f4ead5"))
-	var p := CardLayout.paragraph(card_id, lg, k, text_args)
+	var p: TextParagraph = e.p
 	var rects := CardLayout.line_rects(card_id, lg, p, k, text_args)
 	for i in rects.size():
 		var r: Rect2 = rects[i]
@@ -224,11 +224,10 @@ func _draw_words(k: float) -> void:
 	if show_boxes:
 		draw_rect(nb, Color(0.2, 0.6, 1, 0.8), false, 1)
 		draw_rect(Rect2(CardLayout.TEXT_BOX.position * k, CardLayout.TEXT_BOX.size * k), Color(0.2, 0.6, 1, 0.8), false, 1)
-		for r in CardLayout.ink_rects(card_id, lg, CardLayout.paragraph(card_id, lg, 1.0, text_args), 1.0, text_args):
+		for r in CardLayout.ink_rects(card_id, lg, p, k, text_args):
 			draw_rect(Rect2(r.position * k, r.size * k), Color(0.2, 0.9, 0.3, 0.6), false, 1)
-		if CardDb.card(card_id).get("type") in CardLayout.GEM_TYPES:
-			for g in CardLayout.GEMS:
-				draw_arc(g[0] * k, g[1] * k, 0, TAU, 32, Color(1, 0.3, 0.2, 0.8), 1)
+		for g in CardLayout.obstacles(card_id):
+			draw_arc(g[0] * k, g[1] * k, 0, TAU, 32, Color(1, 0.3, 0.2, 0.8), 1)
 
 
 func _draw() -> void:
@@ -426,7 +425,7 @@ func _draw_card() -> void:
 	var race := CardText.race(card_id, CardText.hs_locale(lang()))
 	if race != "":  # the race on a plate across the bottom edge, between the gems
 		var rf := CardLayout.name_font()
-		var rs := int(8 * k)
+		var rs := int(CardLayout.at(card_id, lang(), k, text_args).race)
 		var rw := rf.get_string_size(race, HORIZONTAL_ALIGNMENT_LEFT, -1, rs).x
 		var plate := Rect2(Vector2(60 * k - rw / 2.0 - 5 * k, 158 * k), Vector2(rw + 10 * k, 11 * k))
 		draw_style_box(Palette.raw_box(Color("2a2118"), int(4 * k), Frames.GOLD.darkened(0.25), maxi(1, int(1.5 * k))), plate)
