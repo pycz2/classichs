@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cards: cards.json, card texts and layout — Classic HS for developers</title>
+<title>Cards: cards.json and card texts — Classic HS for developers</title>
 <meta name="description" content="Classic Heroes Showdown: how to make your own card game — the game pack format, Lua card scripts, the engine API, testing.">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,7 +31,7 @@
     <p class="side-h">Guides</p><ul><li><a href="../en/index.html">Overview</a></li><li><a href="../en/packs.html">Make your own game</a></li><li><a href="../en/lua.html">Card scripts in Lua</a></li><li><a href="../en/api.html">Engine API (g.*)</a></li><li><a href="../en/testing.html">Testing and validating</a></li><li><a href="../en/architecture.html">Architecture</a></li></ul>
     <p class="side-h">Reference (English)</p><ul><li><a href="../ref/format.html">Pack format</a></li><li><a href="../ref/rules.html">rules.json</a></li><li><a href="../ref/cards.html" aria-current=page>cards.json</a></li><li><a href="../ref/fx.html">Visual effects</a></li><li><a href="../ref/lua.html">The Lua subset</a></li><li><a href="../ref/api.html">Hooks and g.* (source)</a></li></ul>
   </details>
-<h1 id="cards-cardsjson-card-texts-and-layout">Cards: <code>cards.json</code>, card texts and layout</h1>
+<h1 id="cards-cardsjson-and-card-texts">Cards: <code>cards.json</code> and card texts</h1>
 <p>Schema: <a href="https://github.com/pycz2/classichs/blob/main/docs/packs/schema/cards.schema.json">schema/cards.schema.json</a>. <code>cards.json</code> is an array of card objects, one per card (tokens, champions and powers included).</p>
 <h2 id="1-a-card">1. A card<a class="anchor" href="#1-a-card" aria-hidden="true">#</a></h2>
 <pre class="code"><span class="code-lang">json</span><code>{<span class="tp">&quot;id&quot;</span>: <span class="ts">&quot;VAN_CS2_029&quot;</span>, <span class="tp">&quot;type&quot;</span>: <span class="ts">&quot;SPELL&quot;</span>, <span class="tp">&quot;class&quot;</span>: <span class="ts">&quot;MAGE&quot;</span>, <span class="tp">&quot;rarity&quot;</span>: <span class="ts">&quot;FREE&quot;</span>, <span class="tp">&quot;set&quot;</span>: <span class="ts">&quot;VANILLA&quot;</span>, <span class="tp">&quot;collectible&quot;</span>: <span class="tk">true</span>,
@@ -59,15 +59,15 @@
 <p>Card text markup (what the client understands today, <code>game/card_text.gd</code>):</p>
 <ul><li><code>&lt;b&gt;…&lt;/b&gt;</code>, <code>&lt;i&gt;…&lt;/i&gt;</code>: bold (keywords) and italic (flavour in brackets).</li><li><code>$N</code>: a number that spell power raises (shown bold and raised when it is).</li><li><code>#N</code>: a number that healing modifiers change (shown as is).</li><li><code>N |4(singular,plural)</code>: the word form for the number before it.</li><li><code>[x]</code> at the start: the text has hand-placed line breaks (<code>\n</code>).</li><li>Anything else in <code>[ ]</code> is shown literally (no BBCode injection from a pack).</li></ul>
 <p>Missing text falls back to <code>default_locale</code>, then to the id.</p>
-<h2 id="3-layout-layoutltlanggtjson-optional">3. Layout (<code>layout/&lt;lang&gt;.json</code>, optional)<a class="anchor" href="#3-layout-layoutltlanggtjson-optional" aria-hidden="true">#</a></h2>
-<p>Card id → <code>{name, text, lines?, valign?, dy?}</code>: font sizes of the name and the text, the text already split into rich lines (<code>[b]bold[/b]</code>, <code>[lb]</code> for <code>[</code>), <code>valign: &quot;top&quot;</code> (else centred) and a vertical shift in pixels. The Classic pack ships the layouts tuned for its 8 languages (<code>data/card_layout</code>). Without a layout the client measures and wraps the text itself.</p>
+<h2 id="3-layout">3. Layout<a class="anchor" href="#3-layout" aria-hidden="true">#</a></h2>
+<p>The client fits every card's name, text and tribe itself, at the size the card is drawn (<code>game/card_layout.gd</code>). A pack carries no layout. An older pack may still have a <code>layout/</code> folder (hand-tuned layouts, up to 0.79): it is allowed and ignored.</p>
 <h2 id="4-classic-where-the-data-comes-from">4. Classic: where the data comes from<a class="anchor" href="#4-classic-where-the-data-comes-from" aria-hidden="true">#</a></h2>
 <p><code>packs/classic/recipe.json</code> builds <code>cards.json</code> from <code>data/cards.json</code> (HearthstoneJSON, 534 cards):</p>
 <div class="table"><table><thead><tr><th>HearthstoneJSON</th><th>Pack</th></tr></thead><tbody><tr><td><code>type</code> <code>HERO</code>, <code>HERO_POWER</code></td><td><code>CHAMPION</code>, <code>POWER</code> (others unchanged)</td></tr><tr><td><code>cardClass</code></td><td><code>class</code></td></tr><tr><td><code>mechanics</code></td><td><code>keywords</code> (names unchanged; mapped in <code>rules.json</code>)</td></tr><tr><td><code>referencedTags</code></td><td><code>refs</code></td></tr><tr><td><code>spellDamage</code>, <code>overload</code></td><td><code>spell_power</code>, <code>mana_lock</code></td></tr><tr><td><code>elite</code></td><td><code>unique</code></td></tr><tr><td><code>dbfId</code>, <code>legacyDbfId</code></td><td><code>code_id</code>, <code>legacy_code_id</code></td></tr><tr><td><code>name</code>, <code>text</code> (<code>enUS</code>, <code>ruRU</code>, <code>deDE</code>, <code>frFR</code>, <code>esES</code>, <code>ptBR</code>, <code>itIT</code>, <code>plPL</code>)</td><td><code>locales/&lt;en ru de fr es pt_BR it pl&gt;.json</code></td></tr></tbody></table></div>
 <p><code>packs/classic/cards.patch.json</code> adds the champions' <code>power</code> (as <code>rust/engine/src/state.rs</code> and <code>missions.rs</code> give them: <code>HERO_0n</code> → <code>VAN_HERO_0nbp</code>, Jaraxxus → <code>VAN_EX1_tk33</code>, tutorial bosses → their mission's power, the rest Fireblast) and every card's <code>fx</code> (<a href="fx.html">fx.md</a> §3).</p>
 <p class="src"><a href="https://github.com/pycz2/classichs/blob/main/docs/packs/cards.md">docs/packs/cards.md</a></p>
   </main>
-  <aside class="toc"><p class="side-h">On this page</p><ul><li class="l2"><a href="#1-a-card">1. A card</a></li><li class="l2"><a href="#2-texts-localesltlanggtjson">2. Texts (locales/&lt;lang&gt;.json)</a></li><li class="l2"><a href="#3-layout-layoutltlanggtjson-optional">3. Layout (layout/&lt;lang&gt;.json, optional)</a></li><li class="l2"><a href="#4-classic-where-the-data-comes-from">4. Classic: where the data comes from</a></li></ul></aside>
+  <aside class="toc"><p class="side-h">On this page</p><ul><li class="l2"><a href="#1-a-card">1. A card</a></li><li class="l2"><a href="#2-texts-localesltlanggtjson">2. Texts (locales/&lt;lang&gt;.json)</a></li><li class="l2"><a href="#3-layout">3. Layout</a></li><li class="l2"><a href="#4-classic-where-the-data-comes-from">4. Classic: where the data comes from</a></li></ul></aside>
 </div>
 <footer><p>Classic Heroes Showdown · MIT · <a href="https://github.com/pycz2/classichs">GitHub</a></p></footer>
 </body>
