@@ -46,6 +46,8 @@ h3{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.05e
    <label><input type="checkbox" id="reduced"> уменьшенные эффекты</label>
    <label><input type="checkbox" id="loop" checked> по кругу</label>
    <button id="again">Сначала</button>
+   <button id="prev" title="Предыдущий эффект (←)">◀ Предыдущий</button>
+   <button id="next" title="Следующий эффект (→)">Следующий ▶</button>
   </div>
   <div class="note">Демо: настоящий код игры (веб-сборка сцены showcase/showcase.gd), стол собирается из сценария, ходы делаются по правилам.</div>
   <div class="ctl" id="rmbar"></div>
@@ -53,7 +55,8 @@ h3{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.05e
  </section>
  <section class="side">
   <div class="tabs"><button data-t="effects">Эффекты</button><button data-t="cards">Карты</button>
-   <input type="search" id="q" placeholder="Поиск: имя, id"><span class="note" id="count"></span></div>
+   <input type="search" id="q" placeholder="Поиск: имя, id">
+   <select id="marked"><option value="">все</option><option value="has">с замечаниями</option><option value="none">без замечаний</option></select><span class="note" id="count"></span></div>
   <div id="list"></div><div class="note" id="more"></div>
  </section>
 </div>
@@ -64,8 +67,8 @@ const DEMO = `http://127.0.0.1:${D.port}/effects/demo/index.html`;
 const EF = Object.fromEntries(D.effects.map(e => [e.id, e]));
 const CD = Object.fromEntries(D.cards.map(c => [c.id, c]));
 let UI = {}; try { UI = JSON.parse(localStorage.getItem('classichs-effects-ui') || '{}'); } catch(e) {}
-const S = {effect: EF[UI.effect] ? UI.effect : D.effects[0].id, card: '', reduced: !!UI.reduced, loop: UI.loop !== false, tab: UI.tab || 'effects', q: '', n: 0};
-function keep(){ try { localStorage.setItem('classichs-effects-ui', JSON.stringify({effect: S.effect, reduced: S.reduced, loop: S.loop, tab: S.tab})); } catch(e) {} }
+const S = {effect: EF[UI.effect] ? UI.effect : D.effects[0].id, card: '', reduced: !!UI.reduced, loop: UI.loop !== false, tab: UI.tab || 'effects', q: '', marked: UI.marked || '', n: 0};
+function keep(){ try { localStorage.setItem('classichs-effects-ui', JSON.stringify({effect: S.effect, reduced: S.reduced, loop: S.loop, tab: S.tab, marked: S.marked})); } catch(e) {} }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]); }
 const nm = id => CD[id] ? (CD[id].n.ru || CD[id].n.en || id) : id;
 
@@ -119,19 +122,35 @@ function render(){
   const q = S.q.trim().toLowerCase(), list = $('list');
   list.innerHTML = ''; shown = 0;
   if (S.tab === 'effects') {
-    rows = D.effects.filter(e => !q || (e.title + ' ' + e.id + ' ' + e.about).toLowerCase().includes(q));
+    rows = effectRows();
     let group = '';
     list.innerHTML = rows.map(e => (e.group !== group ? `<h3>${esc(group = e.group)}</h3>` : '') + effectHtml(e)).join('');
     shown = rows.length;
     $('count').textContent = rows.length + ' эффектов';
   } else {
-    rows = D.cards.filter(c => !q || (c.id + ' ' + c.n.ru + ' ' + c.n.en).toLowerCase().includes(q));
+    rows = D.cards.filter(c => (!q || (c.id + ' ' + c.n.ru + ' ' + c.n.en).toLowerCase().includes(q)) && marked('card:' + c.id));
     $('count').textContent = rows.length + ' карт';
     more();
   }
   boxes();
   document.querySelectorAll('.ef').forEach(x => x.classList.toggle('on', x.dataset.id === S.effect));
 }
+// the remark filter: an item "has" a remark when it has a verdict or a text (the remarks kit's RM)
+function marked(key){ if (!S.marked) return true; const r = RM.items[key], has = !!(r && (r.verdict || (r.text || '').trim())); return S.marked === 'has' ? has : !has; }
+function effectRows(){ const q = S.q.trim().toLowerCase();
+  return D.effects.filter(e => (!q || (e.title + ' ' + e.id + ' ' + e.about).toLowerCase().includes(q)) && marked('effect:' + e.id)); }
+// the previous / next effect of the list as filtered now (the search and the remark filter)
+function step(d){
+  const list = effectRows(); if (!list.length) return;
+  const i = list.findIndex(e => e.id === S.effect);
+  play(list[i < 0 ? (d > 0 ? 0 : list.length - 1) : (i + d + list.length) % list.length].id, '');
+  const on = document.querySelector('.ef.on'); if (on) on.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+}
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+document.addEventListener('keydown', ev => {
+  if (ev.target.closest('input,textarea,select') || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+  if (ev.key === 'ArrowLeft') { step(-1); ev.preventDefault(); } else if (ev.key === 'ArrowRight') { step(1); ev.preventDefault(); }
+});
 function more(){
   if (S.tab !== 'cards') return;
   $('list').insertAdjacentHTML('beforeend', rows.slice(shown, shown + 50).map(cardHtml).join(''));
@@ -142,11 +161,13 @@ function boxes(){ document.querySelectorAll('.rmc:empty').forEach(e => e.append(
 new IntersectionObserver(es => { if (es[0].isIntersecting && shown < rows.length) more(); }, {rootMargin: '600px'}).observe($('more'));
 $('list').addEventListener('click', ev => {
   const p = ev.target.closest('[data-play]');
-  if (p) { play(p.dataset.play, p.dataset.card || ''); window.scrollTo({top: 0, behavior: 'smooth'}); return; }
+  if (p) { play(p.dataset.play, p.dataset.card || '');  // the demo sticks at the top; on a narrow screen bring it back only if it is out of sight
+    if ($('frame').getBoundingClientRect().bottom < 0) $('frame').scrollIntoView({behavior: 'smooth'}); return; }
   const c = ev.target.closest('[data-c]');
   if (c) play(c.closest('.ef').dataset.id, c.dataset.c);
 });
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; render(); });
+$('marked').value = S.marked; $('marked').onchange = () => { S.marked = $('marked').value; render(); };
 let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { S.q = $('q').value; render(); }, 200); };
 rmBar($('rmbar'), 'эффекты и анимации'); rmGeneral($('general'));
 render(); play(); start();
