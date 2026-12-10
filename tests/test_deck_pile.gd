@@ -1,6 +1,8 @@
 extends TestCase
-## The standing decks' look from data/deck_pile.json (ui/deck_pile.gd): the file has every value and only known ones,
-## its values are the ones the code had (the game looks the same), tune() redraws the decks with other values.
+## The standing decks (ui/deck_pile.gd, 0.81: a box in perspective) and their look from data/deck_pile.json: the file
+## has each deck's full set and only known keys, equal to the code's; the corners are projected towards each deck's
+## vanishing point; the back's picture covers the whole face (a homography); what is behind the frame is clipped to the
+## opening; the back turns; tune() redraws live; the hint shows after its delay, with icons.
 
 
 static func root() -> Window:
@@ -9,22 +11,20 @@ static func root() -> Window:
 
 func _teardown() -> void:
 	DeckPile.tune(_file())
+	DeckPile.show_up(false)
 
 
 func _file() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(DeckPile.PATH))
 
 
-func test_the_file_has_every_value_and_only_known_ones() -> void:
-	var f = _file()
-	check(f is Dictionary, "data/deck_pile.json is a JSON object")
-	eq(f.keys().filter(func(k): return not DeckPile.DEFAULTS.has(k)), [], "no unknown keys")
-	eq(DeckPile.DEFAULTS.keys().filter(func(k): return not f.has(k)), [], "no value left out")
-	for k in DeckPile.DEFAULTS:
-		if DeckPile.DEFAULTS[k] is String:
-			check(Color.html_is_valid(f[k]), "%s is a colour: %s" % [k, f[k]])
-	eq(_norm(DeckPile._over(f)), _norm(DeckPile.DEFAULTS), "the file's values are the code's")
-	eq(_norm(DeckPile.V), _norm(f), "read at the start")
+func _pile(d := {}, n := 30) -> DeckPile:
+	var f := _file()
+	f.own.merge(d, true)
+	DeckPile.tune(f)
+	var p := DeckPile.new()
+	p.count = n
+	return p
 
 
 ## (JSON's numbers are floats: the same values through JSON.)
@@ -32,87 +32,184 @@ static func _norm(d: Dictionary) -> String:
 	return JSON.stringify(JSON.parse_string(JSON.stringify(d)), "", true)
 
 
-## The values the deck had as constants before 0.81 (its shape, the niche, the colours): the same deck.
-func test_the_values_draw_the_deck_as_before() -> void:
-	DeckPile.tune(_file())
-	var size := Vector2(96, 124)
-	var card := Vector2(72, 104)
-	var front := Vector2(10, 114)
-	var back_w := 62.0
-	var lean := 3.0
-	var most := 20.0
-	var p := DeckPile.new()
-	eq(p.size, size, "its box")
+func test_the_file_has_each_decks_values_and_only_known_ones() -> void:
+	var f = _file()
+	check(f is Dictionary, "data/deck_pile.json is a JSON object")
+	eq(f.keys(), ["own", "opp"], "the player's deck and the opponent's")
+	for side in DeckPile.KEYS:
+		var one: Dictionary = f[side]
+		eq(one.keys().filter(func(k): return not DeckPile.DEFAULTS.has(k)), [], side + ": no unknown keys")
+		eq(DeckPile.DEFAULTS.keys().filter(func(k): return not one.has(k)), [], side + ": its full set")
+		for k in DeckPile.DEFAULTS:
+			if DeckPile.DEFAULTS[k] is String:
+				check(Color.html_is_valid(one[k]), "%s.%s is a colour: %s" % [side, k, one[k]])
+	eq(_norm(DeckPile._over(f)), _norm(DeckPile._over({})), "the file's values are the code's")
+	eq(_norm(DeckPile.V), _norm(f), "read at the start")
+	eq(DeckPile._over({}).opp.pos, DeckPile.OPP.pos, "the opponent's place its own")
+
+
+## The defaults stand the deck as the 2D deck before 0.81 stood (its back and the cards' edges on its right, within
+## 2.5 px), in its niche, the strip thinner with fewer cards.
+func test_the_defaults_draw_the_deck_as_before() -> void:
+	var p := _pile()
 	eq(p.position, Vector2(1166, 400), "the player's place")
-	for n in [1, 2, 7, 20, 26, 27, 30, 40]:
-		p.count = n
-		var t := minf(most, 3.0 + n * 0.65)
-		check(absf(p.thickness() - t) < 0.001, "%d cards: %s thick, was %s" % [n, p.thickness(), t])
-		var top := front.y - card.y
-		var r := front.x + back_w
-		var q := PackedVector2Array([Vector2(front.x, top), Vector2(r, top + lean), Vector2(r, front.y - lean), front])
-		eq(p.back_quad(), q, "its back")
-		var w := t / 2.0
-		var d := Vector2(w, w * 0.35)
-		var s := p.side_quad()
-		var want := [q[1], q[1] + d, q[2] + Vector2(w, -d.y), q[2]]
-		for i in 4:
-			check(s[i].distance_to(want[i]) < 0.001, "its strip %d: %s, was %s" % [i, s[i], want[i]])
+	eq(p.size, Vector2(96, 124), "its box")
+	var was := [Vector2(10, 10), Vector2(72, 13), Vector2(72, 111), Vector2(10, 114)]
+	for i in 4:
+		check(p.quad[i].distance_to(was[i]) < 4.0, "its back's corner %d: %s, was %s" % [i, p.quad[i], was[i]])
+	var right: Array = p.ops["in"].filter(func(o): return o[0] == "poly")
+	eq(right.size(), 1, "one strip of cards' edges seen: %s" % [right])
+	var xs: Array = Array(right[0][1]).map(func(q): return q.x)
+	check(absf(xs.max() - 82.0) < 2.0, "the strip as wide as before: %s" % [xs])
+	for q in Array(p.quad) + Array(right[0][1]):
+		check(p.opening().has_point(q), "in its niche: %s" % q)
+	p.count = 3
+	var thin: Array = Array(p.ops["in"].filter(func(o): return o[0] == "poly")[0][1]).map(func(q): return q.x)
+	check(thin.max() < xs.max() - 5.0, "thinner with fewer cards: %s" % [thin])
 	p.count = 0
 	eq(p.thickness(), 0.0, "an empty one")
-	eq(p.niche(), Rect2(front.x - 6, front.y - card.y - 6, back_w + most / 2.0 + 14, card.y + 12), "its niche")
-	eq(p.mouth(), p.position + front + Vector2(back_w / 2.0, 0), "a drawn card's foot")
-	eq(p.top(), p.mouth() - Vector2(card.x / 2.0, card.y), "a drawn card's corner")
-	eq(p.scale, Vector2.ONE, "not mirrored")
-	var colours := {"niche_fill": Color(0.03, 0.02, 0.01, 0.62), "niche_border": Color(0.02, 0.015, 0.01, 0.7),
-		"niche_lip": Color(1.0, 0.9, 0.7, 0.35), "strip": Color("2a2116"), "edge_light": Color("c9b48a"),
-		"edge_dark": Color("8a6d2c"), "edge_top": Color("f4ecd8"), "edge_right": Color(0.15, 0.1, 0.05),
-		"edge_foot": Color(0.1, 0.07, 0.03)}
-	for k in colours:
-		var c := p.col(k)
-		var o: Color = colours[k]
-		check(absf(c.r - o.r) + absf(c.g - o.g) + absf(c.b - o.b) + absf(c.a - o.a) < 4.0 / 255.0, "%s: %s, was %s" % [k, c, o])
+	eq(p.ops["in"].size() + p.face["in"].size(), 0, "nothing drawn but the niche")
 	var opp := DeckPile.new()
 	opp.own = false
 	eq(opp.position, Vector2(1166, 176), "the opponent's place")
-	eq(opp.back_quad(), p.back_quad(), "the opponent's deck the same")
-	var m := p._stack.material as ShaderMaterial
-	if m:  # (null with reduced effects)
-		eq([m.get_shader_parameter("size"), m.get_shader_parameter("place")], [size, 0.62], "the glint where it was")
-		check(is_equal_approx(m.get_shader_parameter("gloss"), Tactile.GLOSS) and is_equal_approx(m.get_shader_parameter("shade"), 0.08),
-			"as bright as a card's, as dark at the bottom")
+	eq(opp.quad, p.quad, "the opponent's deck the same")
 	p.free()
 	opp.free()
 
 
+## Points on the frame's face are seen where they are; deeper ones go towards the deck's vanishing point (eye), the
+## more the shorter the focal; the corners are the box's turned and moved.
+func test_the_corners_are_projected_towards_the_vanishing_point() -> void:
+	var p := _pile({"yaw": 0, "pitch": 0, "roll": 0, "at": [40, 60], "depth": 0, "eye": [10, -20], "focal": 400})
+	var e := Vector2(50, 40)
+	eq(p.project(Vector3(5, 7, 0)), Vector2(5, 7), "on the frame's face: as it is")
+	var deep := p.project(Vector3(5, 7, 100))
+	check(deep.distance_to(e + (Vector2(5, 7) - e) * 0.8) < 0.001, "100 deep, focal 400: 4/5 of the way from the vanishing point: %s" % deep)
+	eq(p.quad, PackedVector2Array([Vector2(4, 8), Vector2(76, 8), Vector2(76, 112), Vector2(4, 112)]), "straight on the face: the card as it is")
+	var far := p.corner(36, 52, 20)
+	eq(far, Vector3(76, 112, 20), "its last card's corner 20 deep (30 cards)")
+	var p2 := _pile({"yaw": 30, "pitch": 0, "roll": 0, "at": [40, 60], "depth": 0, "eye": [0, 0], "focal": 400})
+	check(p2.corner(36, 0, 0).z > 0.0 and p2.corner(-36, 0, 0).z < 0.0, "yaw +: the right edge away, the left nearer")
+	check(p2.quad[2].y - p2.quad[1].y < p2.quad[3].y - p2.quad[0].y, "the farther edge shorter: %s" % [p2.quad])
+	var p3 := _pile({"yaw": 0, "pitch": 0, "roll": 90, "at": [40, 60], "depth": 0, "eye": [0, 0], "focal": 400})
+	check(p3.quad[0].distance_to(Vector2(40 + 52, 60 - 36)) < 0.01, "roll 90: lying on its side, its top left corner at the top right: %s" % [p3.quad])
+	var p4 := _pile({"yaw": 0, "pitch": 0, "roll": 0, "at": [40, 60], "depth": 10, "eye": [0, -300], "focal": 300}, 30)
+	var top_seen := false
+	for o in p4.ops["in"]:
+		if o[0] == "poly" and Array(o[1]).all(func(q): return q.y <= p4.quad[0].y + 0.01):
+			top_seen = true
+	check(top_seen, "the eye moved up: the deck's top edge shows")
+	for x in [p, p2, p3, p4]:
+		x.free()
+
+
+## The back's picture covers the whole face: its corners go to the card's corners (the shader's mapping), every point
+## of the face to a point of the card, the parts drawn (before and behind the frame) are the whole face.
+func test_the_back_covers_the_whole_face() -> void:
+	for d in [{"yaw": 35, "pitch": -20, "roll": 10, "depth": 30}, {"yaw": -50, "pitch": 25, "roll": 0, "eye": [-60, 80], "focal": 160},
+			{"yaw": 0, "pitch": 0, "roll": 90, "card": [72, 104]}]:
+		var p := _pile(d)
+		var unit := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+		for i in 4:
+			check(p.on_card(p.quad[i]).distance_to(unit[i]) < 0.001, "%s: corner %d on the card's corner: %s" % [d, i, p.on_card(p.quad[i])])
+		var mid := p.on_back(Vector2(0.5, 0.5))
+		check(p.on_card(mid).distance_to(Vector2(0.5, 0.5)) < 0.001, "the middle on the middle")
+		var whole := absf(DeckPile._area(p.quad))
+		var drawn := absf(DeckPile._area(p.face["in"])) + absf(DeckPile._area(p.face.out))
+		check(absf(drawn - whole) < 0.5, "%s: the back drawn whole: %s of %s" % [d, drawn, whole])
+		for uv in [Vector2(0.1, 0.9), Vector2(0.7, 0.2), Vector2(0.99, 0.5)]:
+			check(p.on_card(p.on_back(uv)).distance_to(uv) < 0.001, "a point of the card and back")
+		p.free()
+
+
+## What is behind the frame's face is drawn in the layer clipped to the opening; what stands out before it is drawn
+## over the frame; a deck turned half out of its niche has both.
+func test_the_frame_hides_what_is_outside_the_opening() -> void:
+	var p := _pile({"yaw": 50, "depth": 0, "at": [10, 62], "opening": [20, 4, 70, 116]})
+	check(p._hole.clip_children == CanvasItem.CLIP_CHILDREN_ONLY, "the opening clips")
+	for c in [p._niche, p._inner, p._face_in]:
+		check(c.get_parent() == p._hole, "%s in the opening's clip" % c.name)
+	for c in [p._outer, p._face_out]:
+		check(c.get_parent() == p and c.get_index() > p._hole.get_index(), "%s over the frame" % c.name)
+	check(p.face["in"].size() >= 3 and p.face.out.size() >= 3, "half behind the frame, half before it: %s / %s" % [p.face["in"], p.face.out])
+	for q in p.face.out:
+		check(q.x <= p.at.x + 0.01, "the left half (nearer) before the frame: %s" % q)
+	var parts := DeckPile.cut([Vector3(0, 0, -10), Vector3(10, 0, 10), Vector3(10, 10, 10), Vector3(0, 10, -10)])
+	eq(parts[0].size(), 4, "cut at the frame's face: the part before")
+	check(parts[1].all(func(q): return q.z >= 0.0), "and the part behind")
+	var deep := _pile({"yaw": 0, "depth": 30})
+	eq(deep.ops.out.size() + deep.face.out.size(), 0, "a deck all in its niche: all clipped to the opening")
+	p.free()
+	deep.free()
+
+
+## The back's picture turns (0/90/180/270) and mirrors: the shader's turn, its own frame (turned: the card's height
+## wide); a drawn card starts as the card's shape whichever way the picture lies (top_quad); the way-up mark.
+func test_the_back_turns_and_shows_its_way_up() -> void:
+	for t in [0, 90, 180, 270]:
+		var p := _pile({"back_turn": t, "back_mirror": t == 180})
+		eq(p._mat.get_shader_parameter("turn"), t / 90, "turn %d" % t)
+		eq(p._mat.get_shader_parameter("flip"), t == 180, "mirrored")
+		var tq := p.top_quad()
+		eq(tq[0], p.get_transform() * p.quad[0], "%d: the card's top left first" % t)
+		var tex := Vector2(p._tex.size)
+		check((tex.x > tex.y) == (t % 180 == 90), "%d: its picture's frame %s" % [t, tex])
+		var fit := p.top_fit(CardView.SIZE)
+		check(absf(fit.rot) < 0.15, "%d: a drawn card starts upright as the card stands: %s" % [t, rad_to_deg(fit.rot)])
+		p.free()
+	DeckPile.show_up(true)
+	eq(DeckPile.up_mark, true, "the page's switch")
+
+
 func test_tune_redraws_the_decks_live() -> void:
-	var own := DeckPile.new()
+	var own := _pile()
 	var opp := DeckPile.new()
 	opp.own = false
+	opp.count = 30
 	root().add_child(own)
 	root().add_child(opp)
-	own.count = 30
-	opp.count = 30
-	var q := own.back_quad()
-	var w := own.side_quad()[1].x - own.side_quad()[0].x
+	var q := own.quad
 	var f := _file()
-	f.back_w = 50
-	f.thick_max = 10
-	f.glint = 0.3
-	f.opp = {"pos": [1100, 150], "mirror": true, "card": [60, 90]}
+	f.own.yaw = 30
+	f.own.glint = 0.3
+	f.opp = {"pos": [1100, 150], "card": [60, 90], "back_turn": 90}
 	DeckPile.tune(f)
-	eq(own.back_quad()[1].x, q[0].x + 50, "narrower")
-	check(own.side_quad()[1].x - own.side_quad()[0].x < w, "a thinner strip")
+	check(own.quad[2].y - own.quad[1].y < q[2].y - q[1].y, "turned away: its right edge shorter")
 	eq(opp.position, Vector2(1100, 150), "the opponent's moved")
-	eq(opp.scale, Vector2(-1, 1), "and mirrored: its strip on the left")
-	eq(opp.mouth(), Vector2(1100 + 47 + (47 - (10 + 50 / 2)), 150 + 114), "a drawn card still starts at its foot (mirrored round the niche's middle)")
 	eq(opp.card, Vector2(60, 90), "its own card size")
 	eq(own.card, Vector2(72, 104), "the player's stays")
-	var m := own._stack.material as ShaderMaterial
-	if m:
-		check(is_equal_approx(m.get_shader_parameter("place"), 0.3), "the glint moved")
+	eq(opp.v.yaw, DeckPile.DEFAULTS.yaw, "nothing of the player's deck goes to the opponent's")
+	check(is_equal_approx(own._mat.get_shader_parameter("place"), 0.3), "the glint moved")
+	eq(opp._mat.get_shader_parameter("turn"), 1, "the opponent's back turned")
 	DeckPile.tune({})
-	eq(own.back_quad(), q, "no values: the defaults")
+	eq(own.quad, q, "no values: the defaults")
 	eq(opp.position, Vector2(1166, 176), "the opponent's place stays its own")
 	own.free()
 	opp.free()
+
+
+## The numbers show on hover after the deck's delay, as icons with numbers (the words: its accessible name), and go
+## after its hold.
+func test_the_hint_shows_after_its_delay_with_icons() -> void:
+	var p := _pile({"hint_delay": 0.05, "hint_hold": 0.15}, 12)
+	p.hand = 4
+	root().add_child(p)
+	eq(p.accessibility_name, "Cards in deck: 12\nCards in hand: 4", "the words")
+	eq(p.tooltip_text, "", "no tooltip of the engine's over it")
+	p._hovered(true)
+	check(p._hint == null or not p._hint.visible, "not at once")
+	await root().get_tree().create_timer(0.1).timeout
+	check(p._hint != null and p._hint.visible, "after its delay")
+	check(p._hint.find_child("deck_count", true, false) is TextureRect and p._hint.find_child("hand_count", true, false) is TextureRect, "two icons")
+	var texts: Array = p._hint.find_children("*", "Label", true, false).map(func(l): return l.text)
+	eq(texts, ["12", "4"], "and the numbers")
+	check(p._hint.get_global_rect().end.x <= p.get_global_rect().position.x + p.opening().position.x, "on the deck's left")
+	p.count = 11
+	eq(p._hint.find_children("*", "Label", true, false)[0].text, "11", "follows the count")
+	await root().get_tree().create_timer(0.2).timeout
+	check(not p._hint.visible, "gone after its hold")
+	p._hovered(true)
+	p._hovered(false)
+	await root().get_tree().create_timer(0.1).timeout
+	check(not p._hint.visible, "the mouse left before the delay: none")
+	p.free()

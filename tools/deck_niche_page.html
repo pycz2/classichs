@@ -47,7 +47,8 @@ textarea{width:100%;min-height:160px;font:12px/1.35 ui-monospace,Menlo,monospace
   <h1>Колоды в нишах</h1>
   <div class="row" id="zoom"><span class="note">Масштаб:</span><button data-z="1">1×</button><button data-z="2">2×</button>
    <button data-z="3">3×</button><button data-z="0">Весь стол</button>
-   <label class="note"><input type="checkbox" id="reduced"> уменьшенные эффекты</label></div>
+   <label class="note"><input type="checkbox" id="reduced"> уменьшенные эффекты</label>
+   <label class="note"><input type="checkbox" id="up"> показать ориентацию рубашки</label></div>
   <div class="view" id="view"><div class="stage" id="stage"><div class="frame" id="frame"><div class="off" id="off">Загрузка…</div></div>
    <img class="ref" id="ref" alt="оригинал" draggable="false"></div></div>
   <div class="row"><span style="width:130px">Моя колода</span><input type="range" id="own" min="0" max="30" step="1"><input type="number" id="ownN" min="0" max="60">
@@ -65,7 +66,9 @@ textarea{width:100%;min-height:160px;font:12px/1.35 ui-monospace,Menlo,monospace
  </section>
  <section class="side">
   <div class="top">
-   <div class="row"><span class="note">Правлю:</span><button data-side="own">Мою колоду</button><button data-side="opp">Колоду соперника</button></div>
+   <div class="row"><button data-side="own">Моя колода</button><button data-side="opp">Колода соперника</button>
+    <button id="copyOwn" title="Все значения моей колоды, кроме места на столе">Скопировать с моей колоды</button></div>
+   <div class="row"><span class="note">Заготовки:</span><span id="presets"></span></div>
    <div class="row"><button id="resetAll">Сбросить</button><button id="export">Выгрузить</button>
     <label class="file">Загрузить<input type="file" id="import" accept=".json,application/json" hidden></label>
     <span class="note" id="status"></span></div>
@@ -79,34 +82,24 @@ textarea{width:100%;min-height:160px;font:12px/1.35 ui-monospace,Menlo,monospace
 <script>
 const D = /*DATA*/null;
 const $ = id => document.getElementById(id);
-const DEMO = `http://127.0.0.1:${D.port}/${D.demo}`;
-const KEY = 'classichs-deck-niche';
+// opened from a server (pages.py serve): the demo from the same one; from the file: from the local server
+const DEMO = location.protocol.startsWith('http') ? new URL('demo/index.html', location.href).href : `http://127.0.0.1:${D.port}/${D.demo}`;
+const KEY = 'classichs-deck-niche-3d';
+const SIDES = ['own', 'opp'];
 const clone = x => JSON.parse(JSON.stringify(x));
 const BASE = D.values;
 const FIELDS = D.groups.flatMap(g => g.fields);
-let S = {values: clone(BASE), own: 30, opp: 30, zoom: 2, side: 'own', reduced: false,
-  ref: {on: false, op: 0.5, x: 1150, y: 120, s: 0.9, src: ''}};
+let S = {values: clone(BASE), own: 30, opp: 30, zoom: 2, side: 'own', reduced: false, up: false,
+  ref: {on: false, op: 0.5, x: 1162, y: 91, s: 0.9, src: ''}};
 try { const k = JSON.parse(localStorage.getItem(KEY) || 'null'); if (k) S = Object.assign(S, k, {ref: Object.assign(S.ref, k.ref || {})}); } catch(e) {}
 S.values = over(S.values);
 let draws = 0, who = 'own';
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
-// the game's rule for a values file: the game's values with the file's over them, the opponent's place kept (DeckPile._over)
-function over(x){ const v = Object.assign(clone(BASE), clone(x || {})); v.opp = Object.assign(clone(BASE.opp || {}), (x || {}).opp || {}); return v; }
-// a field the opponent's deck may have its own of (not its place, not the player's own place or mirror)
-const sided = k => !k.includes('.') && k !== 'pos' && k !== 'mirror';
-function get(k, side){
-  const v = S.values;
-  if (k.startsWith('opp.')) { const n = k.slice(4); return n in v.opp ? v.opp[n] : v[n]; }
-  if (side === 'opp' && sided(k) && k in v.opp) return v.opp[k];
-  return v[k];
-}
-function baseOf(k){ if (k.startsWith('opp.')) { const n = k.slice(4); return BASE.opp && n in BASE.opp ? BASE.opp[n] : BASE[n]; } return BASE[k]; }
-function put(k, val){
-  if (k.startsWith('opp.')) S.values.opp[k.slice(4)] = val;
-  else if (S.side === 'opp' && sided(k)) S.values.opp[k] = val;
-  else S.values[k] = val;
-  changed();
-}
+// the game's rule for a values file: each deck the game's values with the file's over them (DeckPile._over)
+function over(x){ const v = {}; for (const s of SIDES) v[s] = Object.assign(clone(BASE[s]), clone(((x || {})[s]) || {})); return v; }
+const get = k => S.values[S.side][k];
+const baseOf = k => BASE[S.side][k];
+function put(k, val){ S.values[S.side][k] = val; changed(); }
 
 // --- the demo ---
 let live = false, pending = 0;
@@ -114,7 +107,7 @@ function area(){ return S.zoom ? D.area : [0, 0, 1280, 720]; }
 function scale(){ return S.zoom || Math.max(0.3, ($('view').clientWidth - 2) / 1280); }
 function url(){
   return DEMO + '#' + new URLSearchParams({mode: 'deck', own: S.own, opp: S.opp, area: area().join(','), reduced: S.reduced ? 1 : 0,
-    draw: draws, who, v: JSON.stringify(S.values)});
+    up: S.up ? 1 : 0, draw: draws, who, v: JSON.stringify(S.values)});
 }
 function push(){  // (one update a frame, however fast the sliders move)
   if (pending) return;
@@ -143,7 +136,8 @@ function start(){  // the demo needs http: is the server up?
 document.querySelectorAll('#zoom button').forEach(b => b.onclick = () => { S.zoom = +b.dataset.z; layout(); push(); });
 addEventListener('resize', () => { if (!S.zoom) layout(); });
 $('reduced').checked = S.reduced; $('reduced').onchange = () => { S.reduced = $('reduced').checked; push(); };
-for (const side of ['own', 'opp']) {
+$('up').checked = S.up; $('up').onchange = () => { S.up = $('up').checked; push(); };
+for (const side of SIDES) {
   const r = $(side), n = $(side + 'N');
   r.value = n.value = S[side];
   r.oninput = () => { n.value = S[side] = +r.value; push(); };
@@ -171,15 +165,15 @@ $('ref').onpointermove = e => { if (!drag) return; const k = scale();
 $('ref').onpointerup = () => { drag = null; save(); };
 
 // --- the values ---
-const PARTS = {pt: ['x', 'y'], size: ['ширина', 'высота'], rect: ['x', 'y', 'ширина', 'высота']};
+const PARTS = {pt: ['x', 'y'], size: ['ширина', 'высота'], rect: ['x', 'y', 'ширина', 'высота'], v3: ['x', 'y', 'z']};
 const lim = (f, i, w) => Array.isArray(f[w]) ? f[w][i] : f[w];
 function hex2(a){ return Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0'); }
 function render(){
   document.querySelectorAll('[data-side]').forEach(b => b.classList.toggle('on', b.dataset.side === S.side));
-  $('sideNote').textContent = S.side === 'opp' ? 'Колода соперника: изменённое здесь станет её собственным значением (полоска слева); «как у моей» его убирает.' :
-    'Колода соперника берёт эти значения, кроме места и своих (переключатель выше).';
+  $('copyOwn').style.display = S.side === 'opp' ? '' : 'none';
+  $('sideNote').textContent = S.side === 'opp' ? 'Колода соперника: у неё все значения свои.' : 'Моя колода: у неё все значения свои; колода соперника их не берёт.';
   const box = $('groups'); box.innerHTML = '';
-  D.groups.forEach((g, gi) => {
+  D.groups.forEach(g => {
     const el = document.createElement('div'); el.className = 'grp';
     el.innerHTML = `<div class="hd"><h2></h2><button title="Вернуть значения группы из игры">Сбросить группу</button></div>`;
     el.querySelector('h2').textContent = g.title;
@@ -191,7 +185,7 @@ function render(){
 }
 function field(f){
   const d = document.createElement('div'); d.className = 'f'; d.dataset.k = f.key;
-  const val = get(f.key, S.side);
+  const val = get(f.key);
   d.innerHTML = '<div class="l"><span></span><code></code></div>';
   d.querySelector('span').textContent = f.label; d.querySelector('code').textContent = f.key;
   mark(d, f);
@@ -208,11 +202,11 @@ function field(f){
     pick.oninput = set; link(ar, an, set);
     c.append(pick, Object.assign(document.createElement('i'), {textContent: 'прозрачн.'}), ar, an);
   } else {
-    const parts = f.kind === 'num' ? [''] : (f.kind === 'pt' && (f.key === 'size' || f.key === 'card') ? PARTS.size : PARTS[f.kind]);
+    const parts = f.kind === 'num' ? [''] : PARTS[f.kind];
     parts.forEach((p, i) => {
       const c = row(p), cur = f.kind === 'num' ? +val : +val[i];
       const r = slider(lim(f, i, 'min'), lim(f, i, 'max'), f.step, cur), n = num(f.step, cur);
-      link(r, n, () => { if (f.kind === 'num') put(f.key, +n.value); else { const v = clone(get(f.key, S.side)); v[i] = +n.value; put(f.key, v); } mark(d, f); });
+      link(r, n, () => { if (f.kind === 'num') put(f.key, +n.value); else { const v = clone(get(f.key)); v[i] = +n.value; put(f.key, v); } mark(d, f); });
       c.append(r, n);
     });
   }
@@ -221,29 +215,13 @@ function field(f){
 function slider(min, max, step, v){ const r = document.createElement('input'); Object.assign(r, {type: 'range', min, max, step}); r.value = v; return r; }
 function num(step, v){ const n = document.createElement('input'); Object.assign(n, {type: 'number', step}); n.value = Math.round(v * 1000) / 1000; return n; }
 function link(r, n, set){ r.oninput = () => { n.value = r.value; set(); }; n.oninput = () => { if (n.value !== '' && !isNaN(+n.value)) { r.value = n.value; set(); } }; }
-// a field changed from the game's value: its label in the accent; the opponent's own value: a bar and "как у моей"
-function mark(d, f){
-  const own = S.side === 'opp' && sided(f.key) && f.key in S.values.opp;
-  d.classList.toggle('chg', JSON.stringify(get(f.key, S.side)) !== JSON.stringify(baseOf(f.key)) || own);
-  d.classList.toggle('ovr', own);
-  if (own && !d.querySelector('.same')) {
-    const b = document.createElement('button'); b.className = 'same'; b.textContent = 'как у моей';
-    b.onclick = () => { delete S.values.opp[f.key]; changed(); render(); }; d.querySelector('.l').append(b);
-  }
-}
-function resetGroup(g){
-  for (const f of g.fields) {
-    if (f.key.startsWith('opp.')) { const n = f.key.slice(4); if (BASE.opp && n in BASE.opp) S.values.opp[n] = clone(BASE.opp[n]); else delete S.values.opp[n]; }
-    else if (S.side === 'opp' && sided(f.key)) delete S.values.opp[f.key];
-    else S.values[f.key] = clone(BASE[f.key]);
-  }
-  changed(); render();
-}
+// a field changed from the game's value: its label in the accent
+function mark(d, f){ d.classList.toggle('chg', JSON.stringify(get(f.key)) !== JSON.stringify(baseOf(f.key))); }
+function resetGroup(g){ for (const f of g.fields) S.values[S.side][f.key] = clone(baseOf(f.key)); changed(); render(); }
 function changed(){ status(); push(); }
 function status(){
   let n = 0;
-  for (const f of FIELDS) if (JSON.stringify(get(f.key, 'own')) !== JSON.stringify(baseOf(f.key))) n++;
-  n += Object.keys(S.values.opp).filter(k => sided(k)).length;
+  for (const s of SIDES) for (const f of FIELDS) if (JSON.stringify(S.values[s][f.key]) !== JSON.stringify(BASE[s][f.key])) n++;
   $('status').textContent = n ? 'изменено значений: ' + n : 'значения игры';
   if (document.activeElement !== $('json')) $('json').value = text();
 }
@@ -253,7 +231,14 @@ function text(){
 }
 function load(x){ if (!x || typeof x !== 'object' || Array.isArray(x)) throw new Error('не объект JSON'); S.values = over(x); changed(); render(); }
 document.querySelectorAll('[data-side]').forEach(b => b.onclick = () => { S.side = b.dataset.side; save(); render(); });
-$('resetAll').onclick = () => { if (confirm('Вернуть все значения из игры (data/deck_pile.json)?')) { S.values = clone(BASE); S.values.opp = clone(BASE.opp || {}); changed(); render(); } };
+$('copyOwn').onclick = () => { if (!confirm('Взять для колоды соперника все значения моей колоды, кроме места на столе?')) return;
+  const pos = S.values.opp.pos; S.values.opp = clone(S.values.own); S.values.opp.pos = pos; changed(); render(); };
+for (const [name, x] of Object.entries(D.presets || {})) {
+  const b = document.createElement('button'); b.textContent = name;
+  b.onclick = () => { if (confirm(`Поставить заготовку «${name}» для обеих колод? Свои изменения пропадут (выгрузите их сначала).`)) load(x); };
+  $('presets').append(b);
+}
+$('resetAll').onclick = () => { if (confirm('Вернуть все значения обеих колод из игры (data/deck_pile.json)?')) { S.values = clone(BASE); changed(); render(); } };
 $('export').onclick = e => {
   const t = text(), btn = e.target, was = btn.textContent;
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], {type: 'application/json'})); a.download = 'deck_pile.json'; a.click();

@@ -151,7 +151,7 @@ func test_reduced_effects_turn_the_shaders_off() -> void:
 	check(c.material == null, "no glint, no tilt")
 	check(Tactile.board_lamp() == null, "no lamp over the board")
 	var d := DeckPile.new()
-	check(d._stack.material == null, "no glint on the deck")
+	eq(d._mat.get_shader_parameter("gloss"), 0.0, "no glint on the deck")
 	d.free()
 	c.free()
 	_teardown()

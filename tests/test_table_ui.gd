@@ -57,18 +57,18 @@ func test_deck_pile_shows_count_on_hover() -> void:
 	var v := _view({"hero": "HERO_08", "deck": ["VAN_CS2_120", "VAN_CS2_120", "VAN_CS2_120"]})
 	var pile := v.find_child("Deck0", true, false) as DeckPile
 	eq(pile.count, 3, "count")
-	eq(pile.tooltip_text, "Cards in deck: 3\nCards in hand: 0", "exact numbers on hover: deck and hand")
+	eq(pile.hint_text(), "Cards in deck: 3\nCards in hand: 0", "exact numbers on hover: deck and hand")
+	eq(pile.accessibility_name, pile.hint_text(), "its accessible name")
 	var enemy := v.find_child("Deck1", true, false) as DeckPile
-	check(enemy.tooltip_text.ends_with("Cards in hand: %d" % v.g.players[1].hand.size()), "the opponent's hand by the opponent's deck")
+	check(enemy.hint_text().ends_with("Cards in hand: %d" % v.g.players[1].hand.size()), "the opponent's hand by the opponent's deck")
 	v.free()
 
 
-## A finger held on a deck shows the numbers the mouse shows on hover (touch has no hover);
-## the deck stands up in its slot, thicker with more cards.
-func test_a_finger_on_a_deck_shows_its_count() -> void:
+## The deck stands up in its niche, thicker with more cards (a finger held on it shows the numbers as the mouse does:
+## the emulated mouse enters it, DeckPile's own hint).
+func test_a_deck_stands_in_its_niche() -> void:
 	var v := _view({"hero": "HERO_08", "deck": ["VAN_CS2_120", "VAN_CS2_120", "VAN_CS2_120"]})
 	var pile := v.find_child("Deck1", true, false) as DeckPile
-	eq(TouchInput.tooltip_at(pile, pile.get_global_rect().get_center()), pile.tooltip_text, "a finger held on it shows the numbers")
 	pile.count = 30
 	var t30 := pile.thickness()
 	pile.count = 2
@@ -77,23 +77,23 @@ func test_a_finger_on_a_deck_shows_its_count() -> void:
 	eq(pile.thickness(), 0.0, "an empty slot")
 	var clock := v.find_child("Clock", true, false) as Label
 	var own := v.find_child("Deck0", true, false) as DeckPile
-	var tip := own.position.y + own.back_quad()[0].y
+	var q := own.quad
+	var tip := own.position.y + minf(q[0].y, q[1].y)
 	check(tip >= clock.position.y + clock.size.y, "the deck stays below the clock (its turn line too): %s" % tip)
-	var q := own.back_quad()
-	eq(q[3].y - q[0].y, own.card.y, "it stands whole, as the original's: the back a whole card tall")
-	var niche := own.niche()
-	for p in q + own.side_quad():
+	check(q[3].y - q[0].y > own.card.y * 0.9, "it stands whole, as the original's: the back about a whole card tall")
+	var niche := own.opening()
+	for p in q:
 		check(niche.has_point(p), "in its niche in the table's right edge: %s in %s" % [p, niche])
 	var end_turn := v.find_child("EndTurn", true, false) as Control
 	if end_turn:
 		var enemy := v.find_child("Deck1", true, false) as DeckPile
-		check(enemy.position.y + enemy.niche().end.y <= end_turn.position.y, "the opponent's deck above End Turn")
+		check(enemy.position.y + enemy.opening().end.y <= end_turn.position.y, "the opponent's deck above End Turn")
 		check(own.position.y + niche.position.y >= end_turn.position.y + end_turn.size.y, "the player's below it")
 	v.free()
 
 
-## A drawn card comes off the deck in its niche: it starts as the deck's top card (its foot at the deck's foot, as
-## big), lifts out and goes to the hand.
+## A drawn card comes off the deck in its niche: it starts laid over the deck's top card as it is seen (its centre on
+## the back's, as big, turned as it), lifts out and goes to the hand.
 func test_a_drawn_card_comes_up_out_of_the_slot() -> void:
 	var v := _view({"hero": "HERO_08", "deck": ["VAN_CS2_120", "VAN_CS2_120"]})
 	Anim.instant = false
@@ -102,8 +102,11 @@ func test_a_drawn_card_comes_up_out_of_the_slot() -> void:
 	v.g._ents[999] = card
 	v._reconcile({999: {"kind": "hand", "pos": Vector2(500, 600), "scale": 1.0, "rot": 0.0, "own": true}})
 	var cv: CardView = v._views[card.id]
-	check(cv.position.distance_to(v._piles[0].mouth() - cv.pivot_offset) < 1.0, "its foot at the deck's foot: %s" % [cv.position + cv.pivot_offset])
-	check(absf(cv.scale.y - cv.scale.x) < 0.01 and absf(cv.size.x * cv.scale.x - v._piles[0].card.x) < 2.0, "as big as the deck's card: %s" % cv.scale)
+	var fit := v._piles[0].top_fit(cv.size)
+	var mid := cv.get_transform() * (cv.size / 2.0)
+	check(mid.distance_to(fit.center) < 1.0, "its centre on the back's: %s, %s" % [mid, fit.center])
+	check(absf(cv.scale.y - cv.scale.x) < 0.01 and absf(cv.scale.x - fit.scale) < 0.001, "as big as the deck's card seen: %s" % cv.scale)
+	eq(cv.rotation, fit.rot, "turned as the back")
 	Anim.instant = true
 	v.free()
 
@@ -621,20 +624,20 @@ func test_concede_asks_in_a_popup_window() -> void:
 	v.free()
 
 
-## The deck stands straight up, seen a little turned: its back a quad with vertical left and right edges, the right
-## one shorter (farther), the cards' thickness a strip on its right.
+## The deck stands straight up, seen in perspective: its back a quad with vertical left and right edges, the cards'
+## thickness a strip on its right.
 func test_the_deck_stands_straight_in_perspective() -> void:
 	var pile := DeckPile.new()
 	pile.count = 30
-	var q := pile.back_quad()  # top left, top right, bottom right, bottom left
-	eq([q[0].x, q[1].x], [q[3].x, q[2].x], "its left and right edges are vertical")
-	check(q[2].y - q[1].y < q[3].y - q[0].y, "the right edge shorter: %s" % [q])
-	check(q[1].y > q[0].y and q[2].y < q[3].y, "both its ends lean in on the right")
-	var side := pile.side_quad()
-	check(side[0].x == q[1].x and side[1].x > side[0].x, "the thickness on its right")
-	var full := side[1].x - side[0].x
+	var q := pile.quad  # top left, top right, bottom right, bottom left
+	check(absf(q[0].x - q[3].x) < 0.01 and absf(q[1].x - q[2].x) < 0.01, "its left and right edges are vertical: %s" % [q])
+	var side: Array = pile.ops["in"].filter(func(o): return o[0] == "poly")
+	eq(side.size(), 1, "one strip of the cards' edges")
+	var xs: Array = Array(side[0][1]).map(func(p): return p.x)
+	check(xs.min() >= q[1].x - 0.01 and xs.max() > q[1].x + 5.0, "the thickness on its right: %s" % [xs])
 	pile.count = 3
-	check(pile.side_quad()[1].x - pile.side_quad()[0].x < full, "thinner with fewer cards")
+	var thin: Array = Array(pile.ops["in"].filter(func(o): return o[0] == "poly")[0][1]).map(func(p): return p.x)
+	check(thin.max() < xs.max(), "thinner with fewer cards")
 	pile.free()
 
 

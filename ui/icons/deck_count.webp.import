@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cobe8c3ir525p"
+path="res://.godot/imported/deck_count.webp-ddbfaff13810ac94ac4010d90c1b332d.image"
+
+[deps]
+
+source_file="res://ui/icons/deck_count.webp"
+dest_files=["res://.godot/imported/deck_count.webp-ddbfaff13810ac94ac4010d90c1b332d.image"]
+
+[params]
+

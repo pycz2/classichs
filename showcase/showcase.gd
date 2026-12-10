@@ -50,12 +50,12 @@ func _ready() -> void:
 ## The request from the hash's words: {effect, card, reduced, loop, n} (mode=deck: deck()'s words too).
 static func parse(words: String) -> Dictionary:
 	var out := {"effect": "", "card": "", "reduced": false, "loop": true, "n": "", "mode": "", "own": "30", "opp": "30",
-		"draw": "", "who": "own", "v": "", "area": ""}
+		"draw": "", "who": "own", "v": "", "area": "", "up": ""}
 	for w in words.trim_prefix("#").split("&", false):
 		var kv := w.split("=")
 		var v := kv[1].uri_decode() if kv.size() > 1 else ""
 		match kv[0]:
-			"effect", "card", "n", "mode", "own", "opp", "draw", "who", "v", "area":
+			"effect", "card", "n", "mode", "own", "opp", "draw", "who", "v", "area", "up":
 				out[kv[0]] = v
 			"reduced", "loop":
 				out[kv[0]] = v == "1" or v == "true"
@@ -90,6 +90,7 @@ func start(r: Dictionary) -> void:
 		_deck = {}
 		_crop("")
 		DeckPile.tune(DeckPile._load())
+		DeckPile.show_up(false)
 	var e: Dictionary = effects.get(r.effect, effects[order[0]])
 	subject = str(e.get("subject", ""))
 	var want := str(r.card)
@@ -115,14 +116,17 @@ func start(r: Dictionary) -> void:
 
 ## The decks in their niches (mode=deck): the real table, each deck with `own` / `opp` cards (0…30), cropped to `area`
 ## ("x,y,w,h" of the 1280x720 table; the page sizes the demo to show it bigger), the decks' look from `v` (JSON in
-## data/deck_pile.json's form: DeckPile.tune, live); a new `draw` (a counter) draws a card from `who`'s deck (own|opp)
-## with the game's own animation: the table set again with the other player to move, who ends the turn.
+## data/deck_pile.json's form: DeckPile.tune, live), `up=1` shows which way the backs' pictures are laid
+## (DeckPile.show_up); a new `draw` (a counter) draws a card from `who`'s deck (own|opp) with the game's own animation:
+## the table set again with the other player to move, who ends the turn.
 func deck(r: Dictionary) -> void:
 	var was := _deck
 	_deck = r
 	if r.v != was.get("v", "-"):
 		var d = JSON.parse_string(r.v) if r.v != "" else null
 		DeckPile.tune(d if d is Dictionary else DeckPile._load())
+	if (r.up == "1") != DeckPile.up_mark:
+		DeckPile.show_up(r.up == "1")
 	_crop(r.area)
 	var draw: bool = r.draw not in ["", "0", was.get("draw", "")]
 	if view == null or draw or [r.own, r.opp, r.reduced] != [was.get("own"), was.get("opp"), was.get("reduced")]:

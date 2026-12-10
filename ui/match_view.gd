@@ -1583,10 +1583,12 @@ func _reconcile(want: Dictionary) -> void:
 			elif from.has(id) or _moved.has(id):  # a card that became a minion, a bounced or transformed one
 				start = from.get(id, _moved.get(id)) - v.size / 2.0
 				s0 = 0.9
-			elif spec.kind == "hand":  # drawn from the deck: the deck's top card (its foot on the deck's), it lifts off
+			elif spec.kind == "hand":  # drawn from the deck: laid over the deck's top card as it is seen, it lifts off
 				var pile: DeckPile = _piles[0] if spec.own else _piles[1]
-				start = pile.mouth() - v.pivot_offset
-				s0 = pile.card.x / CardView.SIZE.x
+				var fit := pile.top_fit(v.size)
+				s0 = fit.scale
+				v.rotation = fit.rot
+				start = fit.center - v.pivot_offset - (v.size / 2.0 - v.pivot_offset).rotated(fit.rot) * s0
 				rise = true
 			else:
 				s0 = 0.3
@@ -3301,7 +3303,7 @@ func _deck_less(p: int) -> void:
 
 ## The centre of the top card of player p's deck.
 func _pile_center(p: int) -> Vector2:
-	return _pile_of(p).top() + Vector2(36, 52)
+	return _pile_of(p).center()
 
 
 ## Where a card shuffled into a deck comes from: a card of the other deck (King Togwaggle's swap), the

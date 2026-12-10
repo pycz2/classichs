@@ -69,7 +69,7 @@ func test_the_hash_words() -> void:
 func test_the_deck_niches() -> void:
 	var s := _showcase()
 	var root := (Engine.get_main_loop() as SceneTree).root
-	var look := JSON.stringify({"back_w": 50, "opp": {"pos": [1150, 170]}}).uri_encode()
+	var look := JSON.stringify({"own": {"yaw": 20}, "opp": {"pos": [1150, 170]}}).uri_encode()
 	var words := "#mode=deck&own=12&opp=5&area=1040,120,240,480&v=" + look
 	s.show_request(s.parse(words))
 	eq(s.error, "", "a table")
@@ -77,11 +77,12 @@ func test_the_deck_niches() -> void:
 	eq([view._piles[0].count, view._piles[1].count], [12, 5], "the asked counts")
 	eq(root.content_scale_size, Vector2i(240, 480), "the window shows the niches only")
 	eq(s.position, Vector2(-1040, -120), "the table moved under it")
-	eq(view._piles[0].back_w, 50.0, "the page's values")
+	eq(float(view._piles[0].v.yaw), 20.0, "the page's values")
 	eq(view._piles[1].position, Vector2(1150, 170), "the opponent's own place")
-	s.show_request(s.parse(words.replace(look, JSON.stringify({"back_w": 40}).uri_encode())))
+	s.show_request(s.parse(words.replace(look, JSON.stringify({"own": {"yaw": 40}}).uri_encode()) + "&up=1"))
 	check(s.view == view, "new values: the same table")
-	eq(view._piles[0].back_w, 40.0, "redrawn with them")
+	eq(float(view._piles[0].v.yaw), 40.0, "redrawn with them")
+	eq(DeckPile.up_mark, true, "the backs' way up shown")
 	s.show_request(s.parse(words + "&draw=1&who=opp"))
 	check(s.view != view and s.plan.size() == 1, "a draw: the table again, its end of turn to come")
 	for p in s.plan.duplicate():
@@ -90,5 +91,6 @@ func test_the_deck_niches() -> void:
 	eq(s.m.game.players[1].hand.size(), 1, "into the hand")
 	s.start({"effect": "divine_shield", "card": "", "reduced": false, "loop": false, "n": ""})
 	eq(root.content_scale_size, Vector2i(1280, 720), "an effect: the whole table again")
-	eq(DeckPile.V.back_w, DeckPile._load().back_w, "the game's own look")
+	eq(DeckPile.V.own.yaw, DeckPile._load().own.yaw, "the game's own look")
+	eq(DeckPile.up_mark, false, "no way-up marks")
 	s.free()
