@@ -278,8 +278,8 @@ func test_debug_add_card_with_broken_players() -> void:
 
 
 func test_long_card_text_uses_smaller_font() -> void:
-	var short := CardLayout.of("VAN_CS2_029", "en")  # Fireball
-	var long := CardLayout.of("VAN_EX1_295", "en")  # Ice Block
+	var short := CardLayout.at("VAN_CS2_029", "en")  # Fireball
+	var long := CardLayout.at("VAN_EX1_295", "en")  # Ice Block
 	check(int(long.text) < int(short.text), "long text is smaller: %s %s" % [short, long])
 
 func test_hidden_history_follows_new_moves() -> void:
