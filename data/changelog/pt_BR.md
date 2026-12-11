@@ -4,7 +4,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões: 
 
 ## [Unreleased]
 
-## [0.81.0] - 2026-12-10
+## [0.81.0] - 2026-12-11
 
 ### Adicionado
 - O nicho de um baralho vazio brilha: um magma laranja uniforme sob uma névoa leve, uma borda clara que tremula e uma luz suave que sai do nicho. O fogo acende devagar quando o último card é comprado e se apaga quando um card volta para o baralho.

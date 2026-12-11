@@ -4,7 +4,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versiones: [S
 
 ## [Unreleased]
 
-## [0.81.0] - 2026-12-10
+## [0.81.0] - 2026-12-11
 
 ### Añadido
 - El hueco de un mazo vacío brilla: un magma naranja uniforme bajo una ligera bruma, un borde claro que tiembla y una luz suave que sale del hueco. El fuego se enciende despacio cuando se roba la última carta y se apaga cuando una carta vuelve al mazo.

@@ -4,7 +4,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versioni: [Se
 
 ## [Unreleased]
 
-## [0.81.0] - 2026-12-10
+## [0.81.0] - 2026-12-11
 
 ### Aggiunto
 - La nicchia di un mazzo vuoto risplende: un magma arancione uniforme sotto una leggera foschia, un bordo chiaro che tremola e una luce morbida che esce dalla nicchia. Il fuoco si accende piano quando si pesca l'ultima carta e si spegne quando una carta torna nel mazzo.

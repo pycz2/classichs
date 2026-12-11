@@ -4,7 +4,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Wersjonowanie:
 
 ## [Unreleased]
 
-## [0.81.0] - 2026-12-10
+## [0.81.0] - 2026-12-11
 
 ### Dodano
 - Wnęka pustej talii świeci: równa pomarańczowa magma pod lekką mgiełką, jasna drżąca krawędź i miękkie światło, które wychodzi z wnęki. Ogień powoli się rozpala, gdy ktoś dobiera ostatnią kartę, i gaśnie, gdy karta wraca do talii.

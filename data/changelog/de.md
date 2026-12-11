@@ -4,7 +4,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/). Versionen: [Se
 
 ## [Unreleased]
 
-## [0.81.0] - 2026-12-10
+## [0.81.0] - 2026-12-11
 
 ### Hinzugefügt
 - Die Nische eines leeren Decks glüht: gleichmäßiges orangefarbenes Magma unter leichtem Dunst, ein heller, zitternder Rand und ein weiches Licht, das aus der Nische kommt. Das Feuer flammt langsam auf, wenn die letzte Karte gezogen wird, und erlischt, wenn eine Karte ins Deck zurückkommt.

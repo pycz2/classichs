@@ -4,7 +4,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 
 ## [Unreleased]
 
-## [0.81.0] - 2026-12-10
+## [0.81.0] - 2026-12-11
 
 ### Added
 - An empty deck's niche glows: an even orange magma under a light haze, a bright quivering rim and a soft light coming out of the niche. The fire slowly lights up when the last card is drawn and goes out when a card comes back into the deck.

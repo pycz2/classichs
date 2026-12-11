@@ -4,7 +4,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## [Unreleased]
 
-## [0.81.0] - 2026-12-10
+## [0.81.0] - 2026-12-11
 
 ### Ajouté
 - La niche d’un deck vide rougeoie : un magma orange régulier sous une légère brume, un bord clair qui frémit et une douce lumière qui sort de la niche. Le feu s’allume lentement quand la dernière carte est piochée et s’éteint quand une carte revient dans le deck.
